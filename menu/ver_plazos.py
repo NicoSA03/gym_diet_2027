@@ -113,6 +113,14 @@ m_adh2 = caso("inicio miércoles: adherencia 2 de 3", "adherencia", R_X2, LUN)
 m_sem3 = caso("inicio miércoles: 3 de 3", "propuestaSemana", R_X3, HOY)
 m_sem2 = caso("inicio miércoles: 2 de 3", "propuestaSemana", R_X2, HOY)
 m_sem1 = caso("inicio miércoles: 1 de 3", "propuestaSemana", R_X1, HOY)
+# parón apuntado a mano («He estado parado»)
+q_una = caso("parón 1 semana", "propuestaParon", R_DOS, HOY, 1)
+q_tres = caso("parón 3 semanas", "propuestaParon", R_DOS, HOY, 3)
+q_cero = caso("parón 0 semanas", "propuestaParon", R_DOS, HOY, 0)
+q_nueve = caso("parón 9 semanas", "propuestaParon", R_DOS, HOY, 9)
+q_sin = caso("parón sin fecha de inicio", "propuestaParon", reg(inicio=None), HOY, 1)
+q_hoy = caso("parón con inicio hoy", "propuestaParon", reg(inicio=HOY), HOY, 1)
+q_tope = caso("parón más largo que el ciclo hecho", "propuestaParon", reg(inicio="2026-10-07"), HOY, 2)
 m_sab = caso("inicio en sábado: nada previsto", "propuestaSemana", reg(inicio="2026-10-10"), HOY)
 
 # cambio de año: lunes 28 dic 2026 a domingo 3 ene 2027
@@ -237,7 +245,8 @@ g_rev_otra = caso("revisar: otra semana no tiene ajustes", "revisarAjustes", G_A
 FNS = {"adherencia": P.adherencia, "propuestaSemana": P.propuesta_semana, "propuestaDia": P.propuesta_dia,
        "propuestaPeso": P.propuesta_peso, "dietaDelDia": P.dieta_del_dia, "kcalActividad": P.kcal_actividad,
        "deshacerAjuste": P.deshacer_ajuste, "kcalEntrada": P.kcal_entrada,
-       "corregirDia": P.corregir_dia, "revisarAjustes": P.revisar_ajustes}
+       "corregirDia": P.corregir_dia, "revisarAjustes": P.revisar_ajustes,
+       "propuestaParon": P.propuesta_paron}
 
 
 def resumen(res, r):
@@ -450,6 +459,22 @@ ok(R[g_dieta_antes] == R[g_dieta_ref] and R[g_dieta_ref]["factor"] != 1, "correg
 ok(R[g_ree] is None or R[g_ree]["tipo"] != "reentrada", "corregir: una sesión marcada a mano corta la reentrada")
 ok(R[g_rev1] == [0] and R[g_rev0] == [] and R[g_rev_otra] == [], f"revisar ajustes: {R[g_rev1]}, {R[g_rev0]}, {R[g_rev_otra]}")
 ok(P.deshacer_ajuste(G_ALARGADO, R[g_rev1][0])["inicio"] == INICIO if R[g_rev1] else False, "revisar ajustes: deshacer el alargar devuelve el inicio")
+
+# parón
+q = R[q_una]
+ok(q and q["tipo"] == "alargar" and q["aplicado"]["inicio"] == "2026-09-14" and q["deshecho"]["inicio"] == INICIO,
+   "parón 1 semana: el inicio pasa una semana y deshacer lo devuelve")
+ok(q and q["aplicado"]["ajustes"][-1]["parado"] == 1 and q["aplicado"]["sesiones"] == R_DOS["sesiones"],
+   "parón: apunta el ajuste y no toca lo guardado")
+ok(R[q_tres] and R[q_tres]["aplicado"]["inicio"] == "2026-09-28", "parón 3 semanas: el inicio pasa tres semanas")
+ok(R[q_cero] is None and R[q_nueve] is None and R[q_sin] is None and R[q_hoy] is None, "parón: semanas fuera de 1 a 8, sin inicio o con inicio hoy no hace nada")
+ok(R[q_tope] and R[q_tope]["aplicado"]["inicio"] == HOY, "parón: el inicio nunca pasa de hoy")
+AP_PARON = ida_y_vuelta(P.propuesta_paron(R_DOS, HOY, 1)["aplicar"](R_DOS))
+ok(P.propuesta_semana(AP_PARON, HOY) is None, "parón: la semana floja ya no propone alargar otra vez")
+ok(P.propuesta_semana(AP_PARON, "2026-10-19") is None, "parón: tampoco el lunes siguiente")
+ok(P.propuesta_paron(AP_PARON, HOY, 1) is None, "parón: uno al día como mucho")
+ok(P.propuesta_paron(AP_PARON, HOY, 1) is None and P.propuesta_paron(R_DOS, HOY, 1)["aplicar"](AP_PARON) == AP_PARON,
+   "parón: aplicar dos veces no mueve más el inicio")
 
 # ---------------------------------------------------------------- comparar con Node
 node = shutil.which("node")

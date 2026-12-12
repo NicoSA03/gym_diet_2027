@@ -263,6 +263,8 @@ Una otra actividad del mismo tipo que la sesión prevista cuenta entera; de otro
 
 **Alargar un bloque** es mover la fecha de inicio una semana hacia delante, así que **se retrasa el final** del ciclo (no se recortan los bloques siguientes). Lo aplicado queda en `registro_v1.ajustes` con la fecha anterior, para deshacerlo.
 
+**Tras un parón** (v3.9): en **El entreno**, «¿Has estado parado?» (plegado, debajo de los avisos) deja elegir de 1 a 8 semanas y «Alargar el plan» mueve la fecha de inicio esas semanas hacia delante: el bloque en curso se alarga y el final se retrasa. Nunca deja la fecha de inicio después de hoy, se aplica una vez al día como mucho y sale la tarjeta con «Deshacer» (también en el calendario, día de hoy). Queda en `registro_v1.ajustes` como un «alargar» con `parado` (semanas). Después, el aviso automático de semana floja no vuelve a alargar por esa semana ni por la siguiente. Lógica en `PLAZOS.propuestaParon(registro, hoy, semanas)` (`menu/plazos.js` y `menu/plazos.py`, constante `MAX_PARON`), con casos en `menu/ver_plazos.py`. Lo guardado (sesiones, carreras, pesos, días) no se toca; las sesiones ya hechas guardan su bloque.
+
 **Corregir un día pasado** (v3.2): `PLAZOS.corregirDia(registro, fecha, dia, hoy)` marca o cambia lo que hiciste un día de hoy hacia atrás (nunca un día futuro) y devuelve un registro nuevo. Sirve para apuntar otro día una actividad que olvidaste, o para decir «esa sesión la hice, pero no apunté las series» (`hecho:true`, cuenta 1 en la semana con vía «manual»). Tres reglas: la comida de un día pasado no se recalcula (si aquel día ya habías marcado algo, se guarda en `comida` y la dieta de ese día sigue saliendo de ahí); quitar la corrección devuelve el día a como estaba; y si al corregir una semana deja de tener sentido un «repetir» o un «alargar» ya aplicado, `PLAZOS.revisarAjustes(registro, fecha)` dice cuáles son para ofrecer «Deshacer», sin deshacer nada sola.
 
 **El peso:** la regla de «Cuándo tocar las calorías» de la sección «Peso de la semana» la comprueba la app sola con la media de 7 días y te propone los ±100 kcal. Compara las tres últimas semanas (21 días) y necesita al menos 10 pesajes en total y 3 en cada semana; si no, no propone nada. Tras aplicar un ajuste, no propone otro hasta pasados 14 días.
@@ -693,6 +695,7 @@ Cosas que conviene saber:
 | v3.6 | Definición (B4) sin agresividad: suelo de 200 kcal a los recortes por peso, freno al bajar más de 0,4 kg por semana, primera semana de B4 con 250 kcal más y sin avisos de peso en las dos primeras semanas de cada bloque. Lógica en `menu/plazos.js` y `menu/plazos.py`; Menús y el calendario suman la entrada suave |
 | v3.7 | Pestaña Usuario en la barra (sustituye a «Más»): perfil con nombre y correo, cifras, Progreso, Historial y Reloj salen de Registro, y las guías quedan abajo. La fecha de inicio también pasa a Usuario. En Progreso, «Últimas sesiones» con los pesos de cada ejercicio. Zoom bloqueado. Tras guardar el peso, la caja queda vacía. Claves nuevas del móvil: `usuario_v1` (nombre y correo) y `usr_vista`; el correo no sale del móvil |
 | v3.8 | El calentamiento de cada día es una sola línea, «Calentamiento» y sus minutos, igual que un ejercicio (`cal_min` en `DIAS`, `menu/entreno.py`): 10 min lunes, miércoles, jueves y viernes y 15 el martes. Los ejercicios que traía pasan a `obsoleto/v3.8_calentamiento/`. Pendiente, tarea 21: definir los ejercicios del calentamiento de cada día |
+| v3.9 | Tras un parón, «¿Has estado parado?» en El entreno: eliges cuántas semanas y la fecha de inicio se mueve esas semanas, así el bloque en curso se alarga y el final del ciclo se retrasa. Se puede deshacer y lo guardado no cambia (`PLAZOS.propuestaParon`, sección 3) |
 
 
 ## 12. Conectar el reloj (v3.0)
@@ -785,4 +788,4 @@ Hoy no hay cuentas: la app es un archivo estático en GitHub Pages y todo se gua
 - Con otra cuenta no se ve nada de la primera.
 - Salir de la cuenta no borra lo guardado en el móvil.
 
-*Versión del sistema: v3.7, noviembre de 2026. Ciclo de 39 semanas sin fechas fijas; peso y tiempos de partida en `datos/perfil.json`.*
+*Versión del sistema: v3.9, diciembre de 2026. Ciclo de 39 semanas sin fechas fijas; peso y tiempos de partida en `datos/perfil.json`.*
