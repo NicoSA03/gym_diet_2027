@@ -4,7 +4,7 @@ Este archivo lo leen la sesión principal y todos los subagentes de `.claude/age
 
 ## Reglas que valen para todos
 
-- Si hay cualquier duda, se pregunta antes de actuar. Es la regla número uno.
+- Pregunta a Abraham antes de: decidir algo de criterio del plan (kcal, reparto semanal, quitar un alimento o un bloque) o de diseño (quitar una sección, cambiar la navegación), borrar archivos, crear o cambiar de rama, o usar `--forzar`. Si el encargo es ambiguo, pregunta también. Lo rutinario y reversible dentro del encargo (leer, buscar, editar los archivos del encargo, ejecutar las verificaciones) se hace sin preguntar. Un «adelante» vale solo para lo que nombra.
 - Nunca hacer `git commit` ni `git push`. Los cambios los sube Abraham.
 - No machacar archivos: lo obsoleto que pueda servir va a `obsoleto/<versión>_<nombre>/` y se apunta en `obsoleto/LEEME.md`. La basura se puede borrar.
 - Las partes de la app se nombran por versión (v2.3, v2.4, v3.0), nunca «nuevo» ni «antiguo».
@@ -17,7 +17,7 @@ Este archivo lo leen la sesión principal y todos los subagentes de `.claude/age
 
 ## Cómo trabaja la sesión principal (el supervisor)
 
-La sesión principal no programa: reparte, coordina y comprueba. Así gasta pocos tokens y deja el trabajo pesado a modelos más baratos.
+La sesión principal reparte, coordina y comprueba; los cambios los hacen los subagentes de la tabla, que corren en modelos más baratos, y así la sesión principal gasta pocos tokens. Cada subagente relee el contexto que necesita, así que lanza solo los que la tarea pide (además de `revisor` y `publicar`, que van siempre): un subagente por subtarea, y un encargo pequeño no se parte en varios.
 
 1. **Entender y preguntar.** Si el encargo es ambiguo, pregunta a Abraham antes de lanzar nada.
 2. **Partir en subtareas.** Cada subtarea va a un solo subagente, con un encargo cerrado: qué cambiar, en qué archivos y cómo se sabe que está bien.
@@ -48,6 +48,7 @@ python3 menu/ver_alimentos.py
 python3 menu/ver_platos.py
 python3 menu/ver_menu.py
 python3 menu/payload3.py && python3 menu/ver_calculadora.py
+python3 menu/ver_plazos.py
 ```
 
 `ver_calculadora.py` necesita antes `payload3.py`, que genera `menu/pay_menus.json` (está en `.gitignore`, no ensucia nada). Estas órdenes solo comprueban; `python3 actualizar.py` además reconstruye `salida/` y `docs/`, y eso lo hace el supervisor al final.

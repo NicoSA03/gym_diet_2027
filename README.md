@@ -528,7 +528,7 @@ En el pie del archivo aparece `versión xxxxxxxx`: una huella de todo su conteni
 
 ## 7. La verificación
 
-`actualizar.py` ejecuta cinco baterías de comprobaciones antes de construir nada.
+`actualizar.py` ejecuta seis baterías de comprobaciones antes de construir nada.
 
 **Entreno** (`ver_entreno.py`):
 
@@ -584,7 +584,7 @@ python3 menu/ver_entreno.py
 python3 menu/ver_alimentos.py
 python3 menu/ver_platos.py
 python3 menu/ver_menu.py
-python3 menu/ver_calculadora.py
+python3 menu/payload3.py && python3 menu/ver_calculadora.py
 python3 menu/ver_plazos.py
 ```
 
