@@ -25,6 +25,7 @@ const PLAZOS = (function(){
   // Semana: buena con el 80 % o más, repetir cargas con el 60 % o más, alargar por debajo.
   // Con 5 sesiones: 4 o 5 bien, 3 repetir, 2 o menos alargar.
   const DIAS_SIN_ENTRENAR = 10; // a partir de aquí, semana de reentrada
+  const MAX_PARON = 8;           // semanas que se pueden alargar de una vez por un parón
   const PESAJES_MIN = 10;       // pesajes en 21 días (y 3 por semana) para opinar del peso
   const PASO_KCAL = 100;
   // Para que la definición no se vuelva agresiva (v3.6):
@@ -364,6 +365,8 @@ const PLAZOS = (function(){
     const ant = sumaDias(lunesDe(hoy), -7);
     if(ant < lunesDe(r.inicio)) return null;
     if(desde && sumaDias(ant, 6) < desde) return null;
+    // Si ya alargaste a mano por un parón (propuestaParon) esa semana o la siguiente, no se repite
+    if(hayParon(r, ant)) return null;
     const ad = adherencia(r, ant, plan, desde);
     if(!ad.previstas) return null;
     // en múltiplos de 0,5: sin errores de coma flotante
@@ -393,6 +396,38 @@ const PLAZOS = (function(){
         return c;
       },
       deshacer: reg => deshacerUltimo(reg, hoy, "alargar", ant)
+    };
+  }
+
+  // Parón apuntado a mano entre el lunes de esa semana y el domingo de la siguiente
+  const hayParon = (r, lun) => ajustesDe(r).some(a => !a.deshecho && a.que === "alargar" && a.parado &&
+                                                   a.f >= lun && a.f <= sumaDias(lun, 13));
+
+  // propuestaParon(registro, hoy, semanas) -> null | {tipo, texto, aplicar(r), deshacer(r)}
+  //   Lo pide el usuario («He estado parado»): mueve la fecha de inicio `semanas`
+  //   semanas hacia delante, así el bloque en curso se alarga y el final se retrasa.
+  //   Nunca deja un inicio posterior a hoy. Uno al día como mucho (se deshace y se repite).
+  function propuestaParon(registro, hoy, semanas){
+    const r = registro || {}, n = semanas;
+    if(!esIso(hoy) || !esIso(r.inicio) || r.inicio > hoy) return null;
+    if(!(typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= MAX_PARON)) return null;
+    if(ajustesDe(r).some(a => !a.deshecho && a.que === "alargar" && a.f === hoy)) return null;
+    const mueve = ini => { const x = sumaDias(ini, 7 * n); return x > hoy ? hoy : x; };
+    const nuevo = mueve(r.inicio);
+    if(nuevo === r.inicio) return null;
+    const ant = sumaDias(lunesDe(hoy), -7);
+    return {
+      tipo:"alargar",
+      texto:"Has estado parado " + n + (n === 1 ? " semana" : " semanas") + ". El plan se alarga: la fecha de inicio pasa al " + corta(nuevo) + " y el final se retrasa.",
+      aplicar: reg => {
+        const p = propuestaParon(reg, hoy, n);
+        if(!p) return clon(reg);
+        const nv = mueve(reg.inicio);
+        const c = conAjuste(reg, {f:hoy, que:"alargar", semana:ant, parado:n, antes:{inicio:reg.inicio}, despues:{inicio:nv}, deshecho:false});
+        c.inicio = nv;
+        return c;
+      },
+      deshacer: reg => deshacerUltimo(reg, hoy, "alargar")
     };
   }
 
@@ -455,7 +490,7 @@ const PLAZOS = (function(){
     };
   }
 
-  return {kcalActividad, dietaDelDia, adherencia, propuestaDia, propuestaSemana, propuestaPeso,
+  return {kcalActividad, dietaDelDia, adherencia, propuestaDia, propuestaSemana, propuestaPeso, propuestaParon,
           deshacerAjuste, kcalExtra, kcalEntrada, corregirDia, revisarAjustes, PLAN};
 })();
 if (typeof module !== "undefined") module.exports = PLAZOS;

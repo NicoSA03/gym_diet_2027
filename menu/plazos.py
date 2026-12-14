@@ -18,6 +18,7 @@ import unicodedata
 # Semana: buena con el 80 % o más, repetir cargas con el 60 % o más, alargar por debajo.
 # Con 5 sesiones: 4 o 5 bien, 3 repetir, 2 o menos alargar.
 DIAS_SIN_ENTRENAR = 10  # a partir de aquí, semana de reentrada
+MAX_PARON = 8  # semanas que se pueden alargar de una vez por un parón
 PESAJES_MIN = 10        # pesajes en 21 días (y 3 por semana) para opinar del peso
 PASO_KCAL = 100
 # Para que la definición no se vuelva agresiva (v3.6)
@@ -504,6 +505,9 @@ def propuesta_semana(registro, hoy, plan=None, desde=None):
         return None
     if desde and _suma_dias(ant, 6) < desde:
         return None
+    # Si ya alargaste a mano por un parón (propuesta_paron) esa semana o la siguiente, no se repite
+    if _hay_paron(r, ant):
+        return None
     ad = adherencia(r, ant, plan, desde)
     if not ad["previstas"]:
         return None
@@ -542,6 +546,52 @@ def propuesta_semana(registro, hoy, plan=None, desde=None):
             "texto": "La semana pasada hiciste %s sesiones. Alarga el bloque una semana: la fecha de inicio pasa al %s y el final se retrasa." % (txt, _corta(mueve(r["inicio"]))),
             "aplicar": aplicar,
             "deshacer": lambda reg: _deshacer_ultimo(reg, hoy, "alargar", ant)}
+
+
+def _hay_paron(r, lun):
+    """Parón apuntado a mano entre el lunes de esa semana y el domingo de la siguiente."""
+    fin = _suma_dias(lun, 13)
+    return any(not a.get("deshecho") and a.get("que") == "alargar" and a.get("parado")
+               and lun <= (a.get("f") or "") <= fin for a in _ajustes(r))
+
+
+def propuesta_paron(registro, hoy, semanas):
+    """None o {tipo, texto, aplicar(r), deshacer(r)}. Lo pide el usuario («He estado parado»):
+       mueve la fecha de inicio `semanas` semanas hacia delante (nunca después de hoy),
+       así el bloque en curso se alarga y el final se retrasa. Uno al día como mucho."""
+    r = registro or {}
+    n = semanas
+    if not _es_iso(hoy) or not _es_iso(r.get("inicio")) or r["inicio"] > hoy:
+        return None
+    if isinstance(n, bool) or not isinstance(n, (int, float)) or n != int(n) or not 1 <= n <= MAX_PARON:
+        return None
+    n = int(n)
+    if any(not a.get("deshecho") and a.get("que") == "alargar" and a.get("f") == hoy for a in _ajustes(r)):
+        return None
+
+    def mueve(ini):
+        x = _suma_dias(ini, 7 * n)
+        return hoy if x > hoy else x
+
+    nuevo = mueve(r["inicio"])
+    if nuevo == r["inicio"]:
+        return None
+    ant = _suma_dias(_lunes_de(hoy), -7)
+
+    def aplicar(reg, ahora=None):
+        if not propuesta_paron(reg, hoy, n):
+            return copy.deepcopy(reg)
+        nv = mueve(reg["inicio"])
+        c = _con_ajuste(reg, {"f": hoy, "que": "alargar", "semana": ant, "parado": n, "antes": {"inicio": reg["inicio"]},
+                              "despues": {"inicio": nv}, "deshecho": False})
+        c["inicio"] = nv
+        return c
+
+    return {"tipo": "alargar",
+            "texto": "Has estado parado %d %s. El plan se alarga: la fecha de inicio pasa al %s y el final se retrasa."
+                     % (n, "semana" if n == 1 else "semanas", _corta(nuevo)),
+            "aplicar": aplicar,
+            "deshacer": lambda reg: _deshacer_ultimo(reg, hoy, "alargar")}
 
 
 def kcal_extra(registro, bloque):

@@ -434,6 +434,26 @@ function pintaAvisos(){
   ]));
 }
 
+// ---- parón: alarga el plan tantas semanas como estuviste sin entrenar (PLAZOS.propuestaParon)
+function pintaParon(){
+  const d = document.getElementById("paron"), box = document.getElementById("paron-cuerpo");
+  const r = leeReg();
+  if(!r || !PLAZOS.propuestaParon(r, hoy(), 1)){ d.hidden = true; return; }
+  d.hidden = false; box.replaceChildren();
+  box.append(el("p",null,"Mueve la fecha de inicio hacia delante: el bloque en curso se alarga y el final se retrasa. Lo guardado no se toca y se puede deshacer."));
+  const f = el("div","hq-form"), lab = el("label","full","Semanas sin entrenar"), sel = document.createElement("select");
+  for(let n = 1; n <= 8; n++){ const o = document.createElement("option"); o.value = String(n); o.textContent = n + (n===1 ? " semana" : " semanas"); sel.append(o); }
+  lab.append(sel); f.append(lab); box.append(f);
+  const fila = el("div","hq-fila"), b = el("button","hq-btn prim","Alargar el plan"); b.type = "button";
+  b.addEventListener("click", ()=>{
+    const r2 = leeReg(); if(!r2) return;
+    const p = PLAZOS.propuestaParon(r2, hoy(), Number(sel.value)); if(!p) return;
+    let n; try{ n = p.aplicar(r2); }catch(e){ return; }
+    if(guardaReg(n)){ hechos.push({texto:p.texto, tipo:p.tipo, prop:p}); d.open = false; render(); }
+  });
+  fila.append(b); box.append(fila);
+}
+
 // ---- calendario
 let calMes = null, calSel = null;
 function mesDeHoy(){ const d = new Date(); return {a:d.getFullYear(), m:d.getMonth()}; }
@@ -834,7 +854,7 @@ function pintaCambio(c, f, r, h, ctx, dd){
 document.getElementById("calen").addEventListener("toggle", pintaCalendario);
 
 function pintaV26(){
-  try{ pintaPregunta(); pintaAvisos(); pintaCalendario(); }catch(e){ if(window.console) console.error(e); }
+  try{ pintaPregunta(); pintaAvisos(); pintaParon(); pintaCalendario(); }catch(e){ if(window.console) console.error(e); }
 }
 // Si Registro o Menús cambian algo (un entreno, el peso), se repinta aquí
 window.addEventListener("gd:peso", ()=>{ if(!silencio) pintaV26(); });
