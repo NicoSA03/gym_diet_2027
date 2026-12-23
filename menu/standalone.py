@@ -5,10 +5,10 @@
 import re, json, hashlib, datetime as dt
 
 SECCIONES = [
-    ("menus",   "Menús",        "menu/a2_menus.html",   ("menu/plazos.js", "menu/calculadora.js", "menu/escaner.js", "menu/mis_platos.js", "menu/a2.js"), "menu/pay_menus.json",   "M"),
+    ("menus",   "Menús",        "menu/a2_menus.html",   ("menu/plazos.js", "menu/calculadora.js", "menu/escaner.js", "menu/mis_platos.js", "menu/modulos.js", "menu/a2.js"), "menu/pay_menus.json",   "M"),
     ("compra",  "La compra",    "menu/a3_compra.html",  "menu/a3.js", "menu/pay_compra.json",  "C"),
-    ("entreno", "El entreno",   "menu/a4_entreno.html", ("menu/plazos.js", "menu/a4.js"), "menu/pay_entreno.json", "E"),
-    ("registro","Registro",     "menu/a6_registro.html",("menu/conectividad.js", "menu/garmin.js", "menu/a6.js"), "menu/pay_registro.json","R"),
+    ("entreno", "El entreno",   "menu/a4_entreno.html", ("menu/plazos.js", "menu/modulos.js", "menu/a4.js"), "menu/pay_entreno.json", "E"),
+    ("registro","Registro",     "menu/a6_registro.html",("menu/conectividad.js", "menu/garmin.js", "menu/modulos.js", "menu/a6.js"), "menu/pay_registro.json","R"),
     ("teoria",  "La teoría",    "menu/a5_teoria.html",  "menu/a5.js", "menu/pay_entreno.json", "T"),
     ("info",    "Cómo funciona","menu/a1_info.html",    "menu/a1.js", "menu/pay_info.json",    "I"),
 ]
@@ -102,9 +102,18 @@ NAV_JS = """
 (function(){
   var SEC = %(lista)s, BARRA = %(barra)s, CORTO = %(corto)s, ICO = %(iconos)s;
   var nav = document.getElementById('appnav'), titulo = document.getElementById('apptit');
-  var botones = {};
+  var botones = {}, actual = '';
+  // Qué usa la persona (modulos_v1, menu/modulos.js): con solo entreno o solo dieta se ocultan botones
+  var OCULTAS = {entreno:['menus','compra'], dieta:['entreno','registro']};
+  function visible(id){
+    var uso = '';
+    try{ var m = JSON.parse(localStorage.getItem('modulos_v1')); if(m && m.v===1) uso = m.uso; }catch(e){}
+    return !((uso==='entreno' || uso==='dieta') && OCULTAS[uso].indexOf(id)>=0);
+  }
+  function filtra(){ BARRA.forEach(function(k){ botones[k].style.display = visible(k) ? '' : 'none'; }); }
   // «usuario» no es una sección propia: enseña s-registro en modo usuario (una sola copia del registro)
   function ir(id, guardar){
+    actual = id;
     var real = id==='usuario' ? 'registro' : id;
     var marca = (id==='teoria' || id==='info') ? 'usuario' : id;
     SEC.forEach(function(s){
@@ -130,6 +139,11 @@ NAV_JS = """
     b.addEventListener('click', function(){ ir(k, true); });
     botones[k] = b;
   });
+  filtra();
+  window.addEventListener('gd:modulos', function(){
+    filtra();
+    if(!visible(actual)) ir(BARRA.filter(visible)[0], true);
+  });
   document.addEventListener('click', function(e){
     var a = e.target.closest && e.target.closest('[data-ir]');
     if(a){ e.preventDefault(); ir(a.getAttribute('data-ir'), true); }
@@ -145,6 +159,7 @@ NAV_JS = """
   var ini = SEC[0][0];
   try{ var g = localStorage.getItem('app_sec');
        if(g && (g==='usuario' || SEC.some(function(s){return s[0]===g;}))) ini = g; }catch(e){}
+  if(!visible(ini)) ini = BARRA.filter(visible)[0];
   ir(ini, false);
 })();
 """

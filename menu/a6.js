@@ -73,7 +73,11 @@ function esqAj(f, t){
   const p = f.esquema[t];
   return marcaSemana() ? [Math.max(1, p[0]-1), p[1], String(p[2]).replace(/\d+/g, n=>String(+n+1))] : p;
 }
-function diaDe(s){ const w=(deIso(s).getDay()+6)%7; return w<5 ? w : null; }
+// v3.9.4: las sesiones pueden cambiar de día (menu/modulos.js). semana(fecha) es el plan de esa semana
+// (índice 0 = lunes); diaDe devuelve el índice en R.dias de la sesión que cae ese día, o null.
+const semana = s=>MODULOS.aplicar(R.dias, MODULOS.lee(), s);
+const idxCod = cod=>R.dias.findIndex(x=>x.cod===cod);
+function diaDe(s){ const w=(deIso(s).getDay()+6)%7; return w<5 ? idxCod(semana(s)[w].cod) : null; }
 function fmtDur(seg){
   seg = Math.max(0, Math.floor(seg));
   const h=Math.floor(seg/3600), m=Math.floor(seg%3600/60), s=seg%60;
@@ -180,6 +184,7 @@ function pintaPerfil(){
   }
   c.append(el("p","nota","Se guarda solo en este móvil. La cuenta con correo llegará más adelante."));
   box.append(c);
+  box.append(tarjetaUso());
   const km = D.carrera.reduce((a,x)=>a+(x.km||0),0);
   const ult = D.peso.length ? D.peso[D.peso.length-1].kg : null;
   const st = el("div","r-stats");
@@ -187,6 +192,21 @@ function pintaPerfil(){
     const d=el("div"); d.append(el("span","v",v), el("span","k",k)); st.append(d);
   });
   box.append(st);
+}
+// v3.9.4: entreno y dieta, o solo una de las dos (la barra oculta lo que no uses)
+function tarjetaUso(){
+  const c = el("div","r-card"), mod = MODULOS.lee();
+  c.append(el("h3",null,"Qué usas"));
+  [["ambos","Entreno y dieta"],["entreno","Solo entreno"],["dieta","Solo dieta"]].forEach(([k,t])=>{
+    const b = el("button","r-btn full"+(mod.uso===k ? "" : " sec"), t); b.type = "button";
+    b.setAttribute("aria-pressed", mod.uso===k ? "true":"false");
+    b.addEventListener("click", ()=>{
+      if(!MODULOS.guarda(MODULOS.conUso(MODULOS.lee(), k))){ aviso("No se ha podido guardar."); return; }
+      window.dispatchEvent(new CustomEvent("gd:modulos"));
+    });
+    c.append(b);
+  });
+  return c;
 }
 function guias(box){
   const c = el("div","r-card u-guias");
@@ -238,7 +258,7 @@ function vEntrenar(box){
   const h = hoy();
   if(selFase===null) selFase = faseHoy();
   if(selDia===null){ const d=diaDe(h); selDia = d===null ? 0 : d; }
-  const f = R.fases[selFase], d = R.dias[selDia];
+  const f = R.fases[selFase], sem = semana(h), d = sem.find(x=>x.cod===R.dias[selDia].cod);
 
   const card = el("div","r-card");
   card.append(el("p","eyebrow","Bloque"));
@@ -251,7 +271,8 @@ function vEntrenar(box){
   });
   card.append(fc, el("p","eyebrow","Día"));
   const dg = el("div","r-dias");
-  R.dias.forEach((x,i)=>{
+  sem.forEach(x=>{
+    const i = idxCod(x.cod);
     const b = el("button","dia-btn");
     b.setAttribute("aria-selected", i===selDia?"true":"false");
     b.append(el("span",null,x.dia.slice(0,3)), el("small",null, x.tipo==="fuerza" ? x.n : "Carrera"));
@@ -286,7 +307,7 @@ function vEntrenar(box){
 }
 
 function empezar(fk, di){
-  const d = R.dias[di], f = R.fases[fk];
+  const d = semana(hoy()).find(x=>x.cod===R.dias[di].cod), f = R.fases[fk];
   D.activa = {
     id: Date.now(), inicio: Date.now(), fecha: hoy(), fase: fk, dia: d.cod, nombre: d.dia+": "+d.n,
     abd: d.tabata ? {n:R.tabatas[d.tabata], hecha:false} : null,
@@ -942,6 +963,8 @@ document.getElementById("r-desc-saltar").addEventListener("click", paraDescanso)
 render();
 // Menús también guarda el peso del día en registro_v1: al hacerlo avisa y aquí se recarga.
 window.addEventListener("gd:registro", ()=>{ D = cargaDatos(); render(); });
+// v3.9.4: cambió lo que usas o el orden de las sesiones
+window.addEventListener("gd:modulos", ()=>{ selDia = null; render(); });
 // v3.9.1: Garmin al abrir la app y al volver a ella
 garminSync(false);
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible") garminSync(false); });

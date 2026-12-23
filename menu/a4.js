@@ -31,7 +31,7 @@ function pintaFases(){
 function pintaDias(){
   const box = document.getElementById("dias");
   box.replaceChildren();
-  E.dias.forEach((d,i)=>{
+  diasDe(hoy()).forEach((d,i)=>{
     const b = el("button","dia-btn");
     b.setAttribute("role","tab");
     b.setAttribute("aria-selected", i===dia?"true":"false");
@@ -55,7 +55,7 @@ function pintaSesion(){
     box.append(c);
     return;
   }
-  const d = E.dias[dia], f = E.fases[fase];
+  const d = diasDe(hoy())[dia], f = E.fases[fase];
 
   const top = el("div","ses-top");
   const izq = el("div");
@@ -233,7 +233,6 @@ const MES_C = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov"
 const DIA_L = ["lunes","martes","miércoles","jueves","viernes","sábado","domingo"];
 const TIPOS_ACT = [["caminar","Caminar"],["carrera","Carrera"],["bici","Bici"],["fuerza","Fuerza"],["natacion","Natación"],["deporte","Deporte"],["otro","Otro"]];
 const INTS_ACT = [["suave","Suave"],["media","Media"],["alta","Alta"]];
-const PLAN_E = {dias: E.dias.map(d=>({cod:d.cod, n:d.n, tipo:d.tipo}))};
 const z2 = n=>String(n).padStart(2,"0");
 const isoF = d=>d.getFullYear()+"-"+z2(d.getMonth()+1)+"-"+z2(d.getDate());
 const deIso = s=>{ const [a,m,d]=s.split("-").map(Number); return new Date(a,m-1,d); };
@@ -243,7 +242,21 @@ const lunesDe = s=>{ const d=deIso(s); d.setDate(d.getDate()-(d.getDay()+6)%7); 
 const cortaF = s=>{ const d=deIso(s); return d.getDate()+" "+MES_C[d.getMonth()]; };
 const nfe = n=>Math.round(n).toLocaleString("es-ES");
 const esFecha = s=>typeof s==="string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
-const idxDia = cod=>E.dias.findIndex(x=>x.cod===cod);
+// v3.9.4: las sesiones pueden cambiar de día (menu/modulos.js). diasDe(fecha) es el plan de esa semana,
+// con el índice igual al día de la semana (0 = lunes). El contenido de una sesión se busca por cod.
+let cacheDias = {};
+function diasDe(f){
+  const l = lunesDe(f);
+  return cacheDias[l] || (cacheDias[l] = MODULOS.aplicar(E.dias, MODULOS.lee(), l));
+}
+const planDe = f=>({dias: diasDe(f).map(d=>({cod:d.cod, n:d.n, tipo:d.tipo}))});
+const sesionCod = cod=>E.dias.find(x=>x.cod===cod);
+const idxHoy = cod=>diasDe(hoy()).findIndex(x=>x.cod===cod);
+// Sesión apuntada hoy: «Lo que toca» sigue a la sesión de hoy aunque se haya movido después
+function codApuntado(d){
+  const w = (new Date().getDay()+6)%7;
+  return d.modo==="plan" && d.sesion && w<5 ? diasDe(hoy())[w].cod : d.sesion;
+}
 
 function leeJ(k){ try{ const t=localStorage.getItem(k); if(t){ const d=JSON.parse(t); if(d) return d; } }catch(e){} return null; }
 function leeReg(){ const d = leeJ(KEY_REG); return d && d.v===1 ? d : null; }
@@ -284,8 +297,8 @@ let editandoQ = false, subQ = null;
 function textoDia(d){
   if(d.modo==="descanso") return "Descanso";
   if(d.modo==="otra" && d.act) return (d.act.nombre || "Otra actividad")+", "+d.act.min+" min";
-  const i = idxDia(d.sesion);
-  return i>=0 ? E.dias[i].n : "Descanso";
+  const s = sesionCod(codApuntado(d));
+  return s ? s.n : "Descanso";
 }
 function guardaDia(d){
   const r = leeReg() || regVacio(), h = hoy();
@@ -294,7 +307,7 @@ function guardaDia(d){
   if(!esFecha(r.plazos_desde)) r.plazos_desde = h;
   if(!guardaReg(r)) return false;
   editandoQ = false; subQ = null;
-  const i = idxDia(d.sesion); if(i>=0) dia = i;
+  const i = idxHoy(d.sesion); if(i>=0) dia = i;
   render();
   return true;
 }
@@ -302,7 +315,7 @@ function pintaPregunta(){
   const box = document.getElementById("hoyq"); box.replaceChildren();
   if(registroIlegible()){ box.append(el("p","hq-err","No se puede leer el registro: no se guarda nada.")); return; }
   const r = leeReg(), h = hoy(), d = r && r.dias && r.dias[h];
-  const w = (new Date().getDay()+6)%7, cod = w<5 ? E.dias[w].cod : null;
+  const w = (new Date().getDay()+6)%7, semana = diasDe(h), cod = w<5 ? semana[w].cod : null;
   if(d && d.modo && !editandoQ){
     const f = el("div","hq-lin");
     f.append(el("span","et","Hoy"), el("b",null,textoDia(d)));
@@ -320,14 +333,14 @@ function pintaPregunta(){
     b.addEventListener("click", fn); ops.append(b);
   };
   const m = d && d.modo;
-  op("Lo que toca", cod ? E.dias[w].n : "Fin de semana", m==="plan", ()=>guardaDia({modo:"plan", sesion:cod}));
+  op("Lo que toca", cod ? semana[w].n : "Fin de semana", m==="plan", ()=>guardaDia({modo:"plan", sesion:cod}));
   op("Otro entreno", "del plan", subQ==="otro" || m==="otro_plan", ()=>{ subQ = "otro"; pintaPregunta(); });
   op("Otra actividad", null, subQ==="otra" || m==="otra", ()=>{ subQ = "otra"; pintaPregunta(); });
   op("Descanso", null, m==="descanso", ()=>guardaDia({modo:"descanso", sesion:null}));
   c.append(ops);
   if(subQ==="otro"){
     const ch = el("div","hq-chips");
-    E.dias.forEach(x=>{
+    semana.forEach(x=>{
       const b = el("button","chip",x.n); b.type = "button";
       b.setAttribute("aria-selected", d && d.modo==="otro_plan" && d.sesion===x.cod ? "true":"false");
       b.addEventListener("click", ()=>guardaDia({modo:"otro_plan", sesion:x.cod}));
@@ -386,7 +399,8 @@ function propuestas(r){
   const h = hoy(), des = desdeDe(r), out = [];
   try{
     // primero la del día (reentrada o recuperar) y luego la de la semana (repetir o alargar)
-    [PLAZOS.propuestaDia(r, h, PLAN_E, des), PLAZOS.propuestaSemana(r, h, PLAN_E, des)].forEach(p=>{
+    // cada una con el orden de la semana que mira: la de hoy y la anterior
+    [PLAZOS.propuestaDia(r, h, planDe(h), des), PLAZOS.propuestaSemana(r, h, planDe(sumaDias(lunesDe(h), -7)), des)].forEach(p=>{
       if(p && !(r.descartes && r.descartes[claveAviso(p)])) out.push(p);
     });
   }catch(e){}
@@ -421,7 +435,7 @@ function pintaAvisos(){
       let n; try{ n = p.aplicar(r2); }catch(e){ return; }
       if(guardaReg(n)){
         hechos.push({texto:p.texto, tipo:p.tipo, prop:p});
-        const dd = n.dias && n.dias[hoy()]; const i = dd ? idxDia(dd.sesion) : -1; if(i>=0) dia = i;
+        const dd = n.dias && n.dias[hoy()]; const i = dd ? idxHoy(dd.sesion) : -1; if(i>=0) dia = i;
         render();
       }
     }, true],
@@ -481,11 +495,14 @@ function extraDesde(r, bloque, f){
     (a && !a.deshecho && a.que==="kcal" && a.bloque===bloque && typeof a.f==="string" && a.f<=f && a.antes && a.despues) ? s+(a.despues.kcal-a.antes.kcal) : s, 0);
 }
 function kcTipo(fase, tipo){ const o = MO.obj[fase+"|"+tipo], t = MO.tipos[tipo]; return o && t ? t.tomas.reduce((a,b)=>a+(o[b]?o[b][0]:0), 0) : 0; }
-// Sesión prevista cuando el tipo del día se cambió a mano en Menús (undefined = la que toca por fecha). Igual que en a2.js
+// Sesión prevista de un día (undefined = la que toca por fecha en el plan): la que cae ese día si
+// las sesiones se han movido, u otra si el tipo del día se cambió a mano en Menús. Igual que en a2.js
 function sesionDeTipo(t, f){
-  const wd = deIso(f).getDay();
-  if(t === ({1:"A",2:"B",3:"A",4:"B",5:"C",6:"D",0:"E"})[wd]) return undefined;
-  const nat = ["L","M","X","J","V"][(wd+6)%7];
+  const k = (deIso(f).getDay()+6)%7, mod = MODULOS.lee();
+  const tipos = E.dias.reduce((o,d)=>{ o[d.cod] = d.tipo; return o; }, {});
+  const orden = MODULOS.ordenDe(mod, f, E.dias);
+  if(t === MODULOS.tipoDieta(mod, f, tipos, E.dias)) return orden && k<5 ? orden[k] : undefined;
+  const nat = (orden || ["L","M","X","J","V"])[k];
   return t==="A" ? (nat==="L"||nat==="X" ? nat : "L") : t==="B" ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
 }
 function pesoDe(r, f){ let p = null; (Array.isArray(r.peso) ? r.peso : []).forEach(x=>{ if(x && x.f<=f && (!p || x.f>p.f)) p = x; }); return p ? p.kg : 0; }
@@ -530,7 +547,7 @@ function contexto(r){
   return ctx;
 }
 function adhDe(lun, ctx){
-  if(!ctx.adh[lun]){ try{ ctx.adh[lun] = PLAZOS.adherencia(ctx.r, lun, PLAN_E); }catch(e){ ctx.adh[lun] = {detalle:[]}; } }
+  if(!ctx.adh[lun]){ try{ ctx.adh[lun] = PLAZOS.adherencia(ctx.r, lun, planDe(lun)); }catch(e){ ctx.adh[lun] = {detalle:[]}; } }
   return ctx.adh[lun];
 }
 function marcasDia(f, h, ctx){
@@ -540,7 +557,7 @@ function marcasDia(f, h, ctx){
              falta:false, prev:null, ajuste:false, dieta:dietaDe(f, h, ctx)};
   const hecho = m.fuerza || m.carrera || m.otra;
   if(k<5 && !hecho && !m.descanso){
-    if(f >= h) m.prev = E.dias[k].tipo==="carrera" ? "pc" : "pf";
+    if(f >= h) m.prev = diasDe(f)[k].tipo==="carrera" ? "pc" : "pf";
     else if(esFecha(r.inicio)){
       const det = adhDe(lunesDe(f), ctx).detalle[k];
       if(det && det.prevista && det.valor===0) m.falta = true;
@@ -613,12 +630,12 @@ function detalleDia(f, r, h, ctx){
       x.cal===true ? ()=>quitaApunte("carrera", x.id, "esta carrera") : null));
   const dd = r.dias && r.dias[f];
   if(dd && dd.hecho && !(ctx.ses[f]||[]).length && !(ctx.car[f]||[]).length){
-    const ih = idxDia(dd.sesion);
-    linea((ih>=0 ? E.dias[ih].n : "Entreno")+", marcada a mano");
+    const sm = sesionCod(dd.sesion);
+    linea((sm ? sm.n : "Entreno")+", marcada a mano");
   }
   if(dd && dd.modo==="otra" && dd.act) linea("Otra: "+(dd.act.nombre||"actividad")+", "+dd.act.min+" min, "+dd.act.int);
   if(dd && dd.modo==="descanso") linea("Descanso");
-  if(m.falta) linea("Tocaba "+E.dias[k].n+" y no se hizo.");
+  if(m.falta) linea("Tocaba "+diasDe(f)[k].n+" y no se hizo.");
   if(m.dieta){
     linea("Dieta: "+nfe(m.dieta.kc)+" de "+nfe(m.dieta.obj)+" kcal, proteína "+nfe(m.dieta.p)+" de "+nfe(m.dieta.objP)+" g"+
           (m.dieta.estado ? ", "+({ok:"cumplida", corta:"corta", pasada:"pasada"})[m.dieta.estado] : ""));
@@ -664,7 +681,7 @@ let apF = null, apTipo = null, apCod = null, apEj = [], apDur = "", apAb = {0:tr
 function apNuevaSesion(r, f, cod){
   apCod = cod;
   const fe = E.fases[faseDeFecha(r, f)];
-  const d = E.dias[idxDia(cod)];
+  const d = sesionCod(cod);
   apEj = d.ej.map(([t,n])=>({n:n, t:t, series:Array.from({length:fe.esquema[t][0]}, ()=>({kg:"", reps:""}))}));
   apAb = {0:true};
 }
@@ -680,9 +697,13 @@ function pintaApuntar(c, f, r){
       else{
         apTipo = tipo;
         if(tipo==="entreno"){
-          const nat = k<5 && E.dias[k].tipo==="fuerza" ? E.dias[k].cod : E.dias.find(x=>x.tipo==="fuerza").cod;
+          const toca = k<5 ? diasDe(f)[k] : null;
+          const nat = toca && toca.tipo==="fuerza" ? toca.cod : E.dias.find(x=>x.tipo==="fuerza").cod;
           apNuevaSesion(r, f, nat); apDur = "";
-        } else apCar = {tipo: k===1 ? "Calidad" : k===3 ? "Tirada larga" : "Rodaje", km:"", min:""};
+        } else {
+          const toca = k<5 ? diasDe(f)[k].cod : null;
+          apCar = {tipo: toca==="M" ? "Calidad" : toca==="J" ? "Tirada larga" : "Rodaje", km:"", min:""};
+        }
       }
       pintaCalendario();
     });
@@ -727,7 +748,7 @@ function formApEntreno(f, r){
   const w = el("div","hq-form");
   const l1 = el("label","full","Sesión del plan");
   const sel = el("select");
-  E.dias.filter(x=>x.tipo==="fuerza").forEach(x=>{ const o = el("option",null,x.dia+": "+x.n); o.value = x.cod; sel.append(o); });
+  diasDe(f).filter(x=>x.tipo==="fuerza").forEach(x=>{ const o = el("option",null,x.dia+": "+x.n); o.value = x.cod; sel.append(o); });
   sel.value = apCod; l1.append(sel); w.append(l1);
   sel.addEventListener("change", ()=>{ apNuevaSesion(r, f, sel.value); pintaCalendario(); });
   const l2 = el("label","full","Duración en minutos (opcional)");
@@ -761,7 +782,7 @@ function formApEntreno(f, r){
     if(!ej.length) return apAviso(f, "Apunta las repeticiones de al menos una serie.");
     if(registroIlegible()) return apAviso(f, "No se puede leer el registro.");
     const r2 = leeReg() || regVacio();
-    const d = E.dias[idxDia(apCod)], mn = numA(apDur);
+    const d = diasDe(f).find(x=>x.cod===apCod), mn = numA(apDur);
     r2.sesiones = Array.isArray(r2.sesiones) ? r2.sesiones : [];
     const nueva = {id:Date.now(), fecha:f, fase:faseDeFecha(r2, f), dia:d.cod, nombre:d.dia+": "+d.n,
       dur: mn>0 ? Math.round(mn*60) : 0, ej:ej, abd:null, cal:true};
@@ -787,7 +808,7 @@ function guardaCambio(f, dia){
   if(!nr){ cambMsg = {f:f, t:"No se puede guardar este cambio."}; pintaCalendario(); return; }
   if(!guardaReg(nr)){ cambMsg = {f:f, t:"No se pudo guardar."}; pintaCalendario(); return; }
   let idx = [];
-  try{ idx = PLAZOS.revisarAjustes(nr, f, PLAN_E, esFecha(nr.plazos_desde) ? nr.plazos_desde : undefined) || []; }catch(e){}
+  try{ idx = PLAZOS.revisarAjustes(nr, f, planDe(f), esFecha(nr.plazos_desde) ? nr.plazos_desde : undefined) || []; }catch(e){}
   cambF = null; cambSub = null; cambMsg = null;
   cambAv = idx.length ? {f:f, idx:idx} : null;
   render();
@@ -821,7 +842,7 @@ function pintaCambio(c, f, r, h, ctx, dd){
     }
     c.append(fila); return;
   }
-  const k = (deIso(f).getDay()+6)%7, cod = k<5 ? E.dias[k].cod : null;
+  const k = (deIso(f).getDay()+6)%7, semana = diasDe(f), cod = k<5 ? semana[k].cod : null;
   const pasado = f < h, sinSes = !(ctx.ses[f]||[]).length && !(ctx.car[f]||[]).length;
   const manual = pasado && sinSes ? {hecho:true} : {};
   const cuerpo = el("div","hq");
@@ -834,14 +855,14 @@ function pintaCambio(c, f, r, h, ctx, dd){
     b.setAttribute("aria-pressed", activo ? "true":"false");
     b.addEventListener("click", fn); ops.append(b);
   };
-  op("Lo que toca", cod ? E.dias[k].n : "Fin de semana", m==="plan", ()=>guardaCambio(f, Object.assign({modo:"plan", sesion:cod}, manual)));
+  op("Lo que toca", cod ? semana[k].n : "Fin de semana", m==="plan", ()=>guardaCambio(f, Object.assign({modo:"plan", sesion:cod}, manual)));
   op("Otro entreno", "del plan", cambSub==="otro" || m==="otro_plan", ()=>{ cambSub = "otro"; pintaCalendario(); });
   op("Otra actividad", null, cambSub==="otra" || m==="otra", ()=>{ cambSub = "otra"; pintaCalendario(); });
   op("Descanso", null, m==="descanso", ()=>guardaCambio(f, {modo:"descanso", sesion:null}));
   cuerpo.append(ops);
   if(cambSub==="otro"){
     const ch = el("div","hq-chips");
-    E.dias.forEach(x=>{
+    semana.forEach(x=>{
       const b = el("button","chip",x.n); b.type = "button";
       b.setAttribute("aria-selected", dd && dd.modo==="otro_plan" && dd.sesion===x.cod ? "true":"false");
       b.addEventListener("click", ()=>guardaCambio(f, Object.assign({modo:"otro_plan", sesion:x.cod}, manual)));
@@ -864,7 +885,38 @@ function pintaV26(){
 window.addEventListener("gd:peso", ()=>{ if(!silencio) pintaV26(); });
 window.addEventListener("gd:registro", ()=>{ if(!silencio) pintaV26(); });
 
-function render(){ pintaFases(); pintaDias(); pintaSesion(); pintaKm(); pintaV26(); }
+// ---- v3.9.4: cambiar las sesiones de día (lunes a viernes), desde esta semana
+let moverSel = null, moverMsg = "";
+function guardaOrden(mod){
+  moverSel = null;
+  moverMsg = MODULOS.guarda(mod) ? "" : "No se pudo guardar.";
+  if(moverMsg){ pintaMover(); return; }
+  window.dispatchEvent(new CustomEvent("gd:modulos"));
+}
+function pintaMover(){
+  const box = document.getElementById("mover-cuerpo"); box.replaceChildren();
+  const h = hoy();
+  box.append(el("p","nota","Toca dos días para intercambiarlos. Vale desde esta semana. De lunes a jueves la comida sigue a la sesión."));
+  diasDe(h).forEach((d,i)=>{
+    const b = el("button","hq-op"); b.type = "button";
+    b.append(document.createTextNode(d.dia), el("small",null,d.n));
+    b.setAttribute("aria-pressed", moverSel===i ? "true":"false");
+    b.addEventListener("click", ()=>{
+      if(moverSel===null || moverSel===i){ moverSel = moverSel===i ? null : i; pintaMover(); return; }
+      guardaOrden(MODULOS.mover(MODULOS.lee(), h, moverSel, i, E.dias));
+    });
+    box.append(b);
+  });
+  if(MODULOS.ordenDe(MODULOS.lee(), h, E.dias)){
+    const v = el("button","hq-btn","Volver al plan"); v.type = "button";
+    v.addEventListener("click", ()=>guardaOrden(MODULOS.restablecer(MODULOS.lee(), h, E.dias)));
+    box.append(v);
+  }
+  if(moverMsg) box.append(el("p","nota",moverMsg));
+}
+window.addEventListener("gd:modulos", ()=>{ cacheDias = {}; render(); });
+
+function render(){ pintaMover(); pintaFases(); pintaDias(); pintaSesion(); pintaKm(); pintaV26(); }
 
 // Al abrir: el día de hoy (sábado y domingo, descanso) y el bloque que toca hoy
 // según la fecha de inicio del Registro (misma cuenta que menu/a6.js). Sin fecha
@@ -885,5 +937,5 @@ try{
 }catch(e){}
 try{ const h = faseDeHoy(); if(h) fase = h; }catch(e){}
 { const w = (new Date().getDay()+6)%7; dia = w < 5 ? w : -1;
-  try{ const r = leeReg(), d = r && r.dias && r.dias[hoy()]; const i = d && (d.modo==="plan" || d.modo==="otro_plan") ? idxDia(d.sesion) : -1; if(i>=0) dia = i; }catch(e){} }
+  try{ const r = leeReg(), d = r && r.dias && r.dias[hoy()]; const i = d && (d.modo==="plan" || d.modo==="otro_plan") ? idxHoy(codApuntado(d)) : -1; if(i>=0) dia = i; }catch(e){} }
 pintaZonas(); pintaVariantes(); render();

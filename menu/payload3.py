@@ -47,7 +47,7 @@ for b in ORDEN_TOMAS:
 
 # Semanas de cada bloque de dieta, para saber cuál toca a partir de la fecha de
 # inicio que guardas en el Registro.
-from entreno import calendario
+from entreno import calendario, DIAS
 SEM={c["dieta"]:(c["s0"],c["s1"]) for c in calendario()}
 
 PAY={
@@ -64,6 +64,8 @@ PAY={
  "tipos":{k:{"n":v[0],"d":v[1],"mult":v[2],"tomas":v[3]} for k,v in TIPOS.items()},
  "obj":OBJ,
  "base":BASE,
+ # tipo de cada sesión de la semana, para que la dieta siga a la sesión si se mueve (modulos.js)
+ "sesiones":{d["cod"]:d["tipo"] for d in DIAS},
 }
 json.dump(PAY, open('menu/pay_menus.json','w'), ensure_ascii=False, separators=(',',':'))
 print("menús:", len(open('menu/pay_menus.json',encoding='utf8').read())//1024, "KB")
