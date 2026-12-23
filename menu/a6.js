@@ -414,6 +414,7 @@ function terminar(){
     const ahora = Math.max(0, ...e.series.filter(cuenta).map(s=>e1rm(carga(e.n,s.kg,ses.fecha), s.reps)));
     if(antes>0 && ahora>antes+0.05) recs.push({n:e.n, ahora, antes});
   });
+  Garmin.preguntaRepetida(D, "fuerza", ses);
   D.sesiones.push(ses);
   D.sesiones.sort((x,y)=>x.fecha<y.fecha ? -1 : x.fecha>y.fecha ? 1 : x.id-y.id);
   D.activa = null; guarda(); paraDescanso();
@@ -467,7 +468,9 @@ function formCarrera(tipoDef){
   b.addEventListener("click", ()=>{
     const k=num(km.value), m=num(mi.value);
     if(!(k>0) || !(m>0)){ aviso("Pon los km y los minutos."); return; }
-    D.carrera.push({id:Date.now(), f:f.value||hoy(), tipo:tp.value, km:k, min:m});
+    const nueva = {id:Date.now(), f:f.value||hoy(), tipo:tp.value, km:k, min:m};
+    Garmin.preguntaRepetida(D, "carrera", nueva);
+    D.carrera.push(nueva);
     D.carrera.sort((x,y)=>x.f<y.f?-1:x.f>y.f?1:0);
     guarda(); aviso("Carrera guardada, "+ritmo(k,m)); render();
   });

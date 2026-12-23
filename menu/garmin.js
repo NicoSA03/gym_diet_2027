@@ -159,6 +159,29 @@ function marcar(ids){
   d.pasados = Array.from(new Set((d.pasados||[]).concat(ids))).filter(x=>vivos.has(x)); guarda(d);
 }
 
+/* Al apuntar a mano: la entrada del reloj de ese día que más se parece, o null.
+   Si hay varias, la más cercana en km (carrera) o en duración (fuerza). */
+function parecida(reg, que, x){
+  if(que==="carrera"){
+    const dif = y=>Math.abs((y.km||0)-x.km);
+    return (reg.carrera||[]).filter(y=>y.origen==="reloj" && y.f===x.f).sort((a,b)=>dif(a)-dif(b))[0] || null;
+  }
+  const dif = y=>Math.abs((y.dur||0)-(x.dur||0));
+  return (reg.sesiones||[]).filter(y=>y.origen==="reloj" && y.fecha===x.fecha).sort((a,b)=>dif(a)-dif(b))[0] || null;
+}
+/* Pregunta si es la misma. Con un sí, quita la del reloj de reg (la escrita a mano la sustituye);
+   con un no, se quedan las dos. No guarda: lo hace quien la llama, a la vez que añade x. */
+function preguntaRepetida(reg, que, x){
+  const y = parecida(reg, que, x); if(!y) return false;
+  const n = v=>String(Math.round(v*10)/10).replace(".", ",");
+  const txt = que==="carrera" ? "una carrera de "+n(y.km)+" km en "+n(y.min)+" min" : "una fuerza de "+n((y.dur||0)/60)+" min";
+  if(!confirm("El reloj ya trajo "+txt+" ese día. ¿Es la misma?\n\nAceptar: se queda solo la tuya.\nCancelar: se guardan las dos.")) return false;
+  const k = que==="carrera" ? "carrera" : "sesiones";
+  reg[k] = reg[k].filter(z=>z!==y);
+  if(que!=="carrera" && !(x.dur>0) && y.dur>0) x.dur = y.dur;      /* si no pusiste duración, vale la del reloj */
+  return true;
+}
+
 /* Junta lo nuevo de Garmin con lo que ya había en reloj_v1 (archivos subidos), sin quitar nada */
 function conLoLeido(viejo, nuevo){
   if(!viejo) return nuevo;
@@ -183,6 +206,7 @@ function conectar(proxy, clave){
 }
 function desconectar(){ guarda(null); }
 
-return {KEY, CADA_MIN, lee, conectado, toca, leer, mezclar, sincronizar, pendientes, marcar, conLoLeido, conectar, desconectar};
+return {KEY, CADA_MIN, lee, conectado, toca, leer, mezclar, sincronizar, pendientes, marcar, conLoLeido, parecida, preguntaRepetida, conectar, desconectar};
 })();
+if(typeof window!=="undefined") window.Garmin = Garmin;      /* El entreno (menu/a4.js) también pregunta por las repetidas */
 if(typeof module!=="undefined") module.exports = Garmin;

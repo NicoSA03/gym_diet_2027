@@ -1445,7 +1445,7 @@ body{padding-top:0;padding-bottom:calc(72px + env(safe-area-inset-bottom));font-
 </main>
 <nav class="appnav"><div class="tiras" id="appnav"></div></nav>
 <div class="sello">
-  versión 8302a3c8, 23 de diciembre de 2026
+  versión a6f4f68f, 23 de diciembre de 2026
 </div>
 <script>
 
@@ -4800,7 +4800,9 @@ function formApCarrera(f){
     if(registroIlegible()) return apAviso(f, "No se puede leer el registro.");
     const r = leeReg() || regVacio();
     r.carrera = Array.isArray(r.carrera) ? r.carrera : [];
-    r.carrera.push({id:Date.now(), f:f, tipo:tp.value, km:kk, min:mm, cal:true});
+    const nueva = {id:Date.now(), f:f, tipo:tp.value, km:kk, min:mm, cal:true};
+    if(window.Garmin) window.Garmin.preguntaRepetida(r, "carrera", nueva);
+    r.carrera.push(nueva);
     r.carrera.sort((x,y)=>x.f<y.f ? -1 : x.f>y.f ? 1 : 0);
     if(!guardaReg(r)) return apAviso(f, "No se pudo guardar.");
     apTipo = null; apMsg = ""; render();
@@ -4849,8 +4851,10 @@ function formApEntreno(f, r){
     const r2 = leeReg() || regVacio();
     const d = E.dias[idxDia(apCod)], mn = numA(apDur);
     r2.sesiones = Array.isArray(r2.sesiones) ? r2.sesiones : [];
-    r2.sesiones.push({id:Date.now(), fecha:f, fase:faseDeFecha(r2, f), dia:d.cod, nombre:d.dia+": "+d.n,
-      dur: mn>0 ? Math.round(mn*60) : 0, ej:ej, abd:null, cal:true});
+    const nueva = {id:Date.now(), fecha:f, fase:faseDeFecha(r2, f), dia:d.cod, nombre:d.dia+": "+d.n,
+      dur: mn>0 ? Math.round(mn*60) : 0, ej:ej, abd:null, cal:true};
+    if(window.Garmin) window.Garmin.preguntaRepetida(r2, "fuerza", nueva);
+    r2.sesiones.push(nueva);
     r2.sesiones.sort((x,y)=>x.fecha<y.fecha ? -1 : x.fecha>y.fecha ? 1 : x.id-y.id);
     if(!guardaReg(r2)) return apAviso(f, "No se pudo guardar.");
     apTipo = null; apMsg = ""; render();
@@ -5616,6 +5620,29 @@ function marcar(ids){
   d.pasados = Array.from(new Set((d.pasados||[]).concat(ids))).filter(x=>vivos.has(x)); guarda(d);
 }
 
+/* Al apuntar a mano: la entrada del reloj de ese día que más se parece, o null.
+   Si hay varias, la más cercana en km (carrera) o en duración (fuerza). */
+function parecida(reg, que, x){
+  if(que==="carrera"){
+    const dif = y=>Math.abs((y.km||0)-x.km);
+    return (reg.carrera||[]).filter(y=>y.origen==="reloj" && y.f===x.f).sort((a,b)=>dif(a)-dif(b))[0] || null;
+  }
+  const dif = y=>Math.abs((y.dur||0)-(x.dur||0));
+  return (reg.sesiones||[]).filter(y=>y.origen==="reloj" && y.fecha===x.fecha).sort((a,b)=>dif(a)-dif(b))[0] || null;
+}
+/* Pregunta si es la misma. Con un sí, quita la del reloj de reg (la escrita a mano la sustituye);
+   con un no, se quedan las dos. No guarda: lo hace quien la llama, a la vez que añade x. */
+function preguntaRepetida(reg, que, x){
+  const y = parecida(reg, que, x); if(!y) return false;
+  const n = v=>String(Math.round(v*10)/10).replace(".", ",");
+  const txt = que==="carrera" ? "una carrera de "+n(y.km)+" km en "+n(y.min)+" min" : "una fuerza de "+n((y.dur||0)/60)+" min";
+  if(!confirm("El reloj ya trajo "+txt+" ese día. ¿Es la misma?\n\nAceptar: se queda solo la tuya.\nCancelar: se guardan las dos.")) return false;
+  const k = que==="carrera" ? "carrera" : "sesiones";
+  reg[k] = reg[k].filter(z=>z!==y);
+  if(que!=="carrera" && !(x.dur>0) && y.dur>0) x.dur = y.dur;      /* si no pusiste duración, vale la del reloj */
+  return true;
+}
+
 /* Junta lo nuevo de Garmin con lo que ya había en reloj_v1 (archivos subidos), sin quitar nada */
 function conLoLeido(viejo, nuevo){
   if(!viejo) return nuevo;
@@ -5640,8 +5667,9 @@ function conectar(proxy, clave){
 }
 function desconectar(){ guarda(null); }
 
-return {KEY, CADA_MIN, lee, conectado, toca, leer, mezclar, sincronizar, pendientes, marcar, conLoLeido, conectar, desconectar};
+return {KEY, CADA_MIN, lee, conectado, toca, leer, mezclar, sincronizar, pendientes, marcar, conLoLeido, parecida, preguntaRepetida, conectar, desconectar};
 })();
+if(typeof window!=="undefined") window.Garmin = Garmin;      /* El entreno (menu/a4.js) también pregunta por las repetidas */
 if(typeof module!=="undefined") module.exports = Garmin;
 
 // Registro al estilo Hevy. Los datos del plan (R) los genera menu/payload_registro.py;
@@ -6060,6 +6088,7 @@ function terminar(){
     const ahora = Math.max(0, ...e.series.filter(cuenta).map(s=>e1rm(carga(e.n,s.kg,ses.fecha), s.reps)));
     if(antes>0 && ahora>antes+0.05) recs.push({n:e.n, ahora, antes});
   });
+  Garmin.preguntaRepetida(D, "fuerza", ses);
   D.sesiones.push(ses);
   D.sesiones.sort((x,y)=>x.fecha<y.fecha ? -1 : x.fecha>y.fecha ? 1 : x.id-y.id);
   D.activa = null; guarda(); paraDescanso();
@@ -6113,7 +6142,9 @@ function formCarrera(tipoDef){
   b.addEventListener("click", ()=>{
     const k=num(km.value), m=num(mi.value);
     if(!(k>0) || !(m>0)){ aviso("Pon los km y los minutos."); return; }
-    D.carrera.push({id:Date.now(), f:f.value||hoy(), tipo:tp.value, km:k, min:m});
+    const nueva = {id:Date.now(), f:f.value||hoy(), tipo:tp.value, km:k, min:m};
+    Garmin.preguntaRepetida(D, "carrera", nueva);
+    D.carrera.push(nueva);
     D.carrera.sort((x,y)=>x.f<y.f?-1:x.f>y.f?1:0);
     guarda(); aviso("Carrera guardada, "+ritmo(k,m)); render();
   });

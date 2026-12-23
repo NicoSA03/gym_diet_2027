@@ -81,6 +81,17 @@ global.fetch = async (url, o)=>{ llamadas.push(url);
   ok(G.conectar("https://ejemplo.com", clave)!==null, "rechaza una dirección que no sea .workers.dev");
   G.conectar("https://garmin.ejemplo.workers.dev", clave);
   ok(G.lee().pasados.length===2 && G.lee().acts.length===4, "cambiar la clave conserva lo ya traído");
+  console.log("   Apuntar a mano lo que Garmin ya trajo");
+  const reg = ()=>({carrera:[{id:1,f:dia(0),km:8,min:45,origen:"reloj"},{id:2,f:dia(0),km:3,min:16.7,origen:"reloj"},{id:3,f:dia(1),km:8,min:45}], sesiones:[{id:4,fecha:dia(0),dur:3600,origen:"reloj"}]});
+  let preg = []; global.confirm = t=>{ preg.push(t); return true; };
+  let r = reg(); G.preguntaRepetida(r, "carrera", {f:dia(0), km:8.2, min:46});
+  ok(preg.length===1 && /8 km en 45 min/.test(preg[0]) && r.carrera.map(x=>x.id).join()==="2,3", "pregunta por la más parecida y, si es la misma, quita solo esa");
+  r = reg(); const fz = {fecha:dia(0), dur:0}; G.preguntaRepetida(r, "fuerza", fz);
+  ok(r.sesiones.length===0 && fz.dur===3600, "fuerza: la sustituye y hereda la duración si falta");
+  preg = []; r = reg(); G.preguntaRepetida(r, "carrera", {f:dia(1), km:8, min:45});
+  ok(preg.length===0 && r.carrera.length===3, "ni pregunta ni toca nada si la otra también es a mano");
+  global.confirm = ()=>false; G.preguntaRepetida(r, "carrera", {f:dia(0), km:8, min:45}); G.preguntaRepetida(r, "fuerza", {fecha:dia(0), dur:60});
+  ok(r.carrera.length===3 && r.sesiones.length===1, "si dices que no, se quedan las dos");
   console.log("5. Clave rechazada");
   const d = G.lee(); d.token=null; localStorage.setItem(G.KEY, JSON.stringify(d)); clave = "otra";
   let msg = ""; try{ await G.sincronizar(); }catch(e){ msg = e.message; }
