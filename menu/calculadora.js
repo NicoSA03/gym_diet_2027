@@ -111,6 +111,22 @@ const CALC = (function(){
             cortar: toma==="N" && (n==="Pan de semillas" || f[4]==="grasa")};
   }
 
-  return {resolver, suma, item};
+  // Platos de otra toma (v3.9.2): no se reparte por macros, porque la receta se
+  // deformaría (en una toma pequeña dejaría ingredientes a 0 g). Se escala toda la
+  // receta, verdura incluida, con un solo factor hasta las kcal del objetivo. Solo
+  // lo fijado (a mano o la creatina) no se toca. Redondeo: de 5 en 5 desde 30 g (de 1 en 1 si pasa de 300 kcal por 100 g,
+  // como los frutos secos) y nunca por debajo de 1 g.
+  function escalar(items, obj){
+    let kFijo = 0, kLibre = 0;
+    items.forEach(it=>{ const k = it.m[0]*it.g/100; if(it.fijo) kFijo += k; else kLibre += k; });
+    const f = kLibre>0 ? Math.max(0, obj[0]-kFijo)/kLibre : 0;
+    return items.map(it=>{
+      if(it.fijo) return it.g;
+      const x = it.g*f;
+      if(!(it.g>0) || f<=0) return 0;
+      return x>=30 && it.m[0]<300 ? Math.round(x/5)*5 : Math.max(1, Math.round(x));
+    });
+  }
+  return {resolver, suma, item, escalar};
 })();
 if (typeof module !== "undefined") module.exports = CALC;

@@ -273,7 +273,9 @@ function calcula(f, b, obj){
   const st = estado(f, b);
   obj = obj || objetivo(f, b);
   const its = st.it.filter(x=>ficha(x[0])).map(([n,g,fij,gf])=>CALC.item(n, fij ? gf : g, ficha(n), b, fij));
-  const g = CALC.resolver(its, obj);
+  // Un plato de otra comida (clave «X...») se escala entero, sin deformar la receta.
+  // Con varios platos (v3.9.3) basta con que uno sea de otra comida.
+  const g = clavesDe(st).some(c=>String(c).charAt(0)==="X") ? CALC.escalar(its, obj) : CALC.resolver(its, obj);
   return {its, g, tot:CALC.suma(its, g), obj};
 }
 function totalesDia(f, d){
