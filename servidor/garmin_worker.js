@@ -27,7 +27,7 @@ export default {
     let r;
     try{
       r = await fetch(GARMIN + u.pathname + u.search, {method:req.method,
-        headers:{"Authorization":req.headers.get("Authorization") || "", "Accept":"application/json"}});
+        headers:{"Authorization":req.headers.get("Authorization") || "", "Accept": esToken ? "*/*" : "application/json"}});      /* el acceso llega como texto: con json Garmin da 406 */
     }catch(e){ return new Response("Garmin no responde", {status:502, headers:cors}); }
     const h = new Headers(cors);
     h.set("Content-Type", r.headers.get("Content-Type") || "text/plain");
