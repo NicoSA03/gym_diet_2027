@@ -28,15 +28,29 @@ function pintaFases(){
     "Semanas " + f.s0 + "-" + f.s1;
 }
 
+// ---------------------------------------------------------------- v3.9.5: rutina propia y tiempos
+// Todo vive en rutina_v1 y lo calcula RUTINA (menu/rutina.js). El plan (E.dias) no se toca.
+const KEY_RUT = "rutina_v1";
+function leeRut(){ try{ return RUTINA.valida(JSON.parse(localStorage.getItem(KEY_RUT))); }catch(e){ return RUTINA.vacia(); } }
+function guardaRut(r){
+  try{ localStorage.setItem(KEY_RUT, JSON.stringify(r)); }catch(e){ return false; }
+  window.dispatchEvent(new CustomEvent("gd:rutina"));   // Registro se repinta
+  return true;
+}
+// Primero el orden de los días (MODULOS, v3.9.4) y encima tu rutina
+function diasEf(){ const b = diasDe(hoy()); try{ return RUTINA.aplicar(b, leeRut()); }catch(e){ return b; } }
+const mmss = s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+const boton = (txt, fn, cl)=>{ const b = el("button", cl || "hq-btn", txt); b.type = "button"; b.addEventListener("click", fn); return b; };
+
 function pintaDias(){
   const box = document.getElementById("dias");
   box.replaceChildren();
-  diasDe(hoy()).forEach((d,i)=>{
+  diasEf().forEach((d,i)=>{
     const b = el("button","dia-btn");
     b.setAttribute("role","tab");
     b.setAttribute("aria-selected", i===dia?"true":"false");
     b.append(el("span",null,d.dia.slice(0,3)),
-             el("small",null, d.tipo==="fuerza" ? d.n : "Carrera"));
+             el("small",null, d.tipo==="fuerza" ? d.n : d.tipo==="descanso" ? "Libre" : "Carrera"));
     b.addEventListener("click", ()=>{ dia=i; render(); });
     box.append(b);
   });
@@ -55,13 +69,31 @@ function pintaSesion(){
     box.append(c);
     return;
   }
-  const d = diasDe(hoy())[dia], f = E.fases[fase];
+  const d = diasEf()[dia], f = E.fases[fase];
+  if(d.tipo==="descanso"){
+    const c = el("div","descanso");
+    c.append(el("h3",null,"Día libre"), el("p","nota",d.dia), boton("Volver al plan", ()=>vuelvePlan(d.cod)));
+    box.append(c);
+    return;
+  }
 
   const top = el("div","ses-top");
   const izq = el("div");
   izq.append(el("h3",null, d.dia + ": " + d.n), el("p","sub", d.sub));
-  top.append(izq, el("span","dur", d.cod==="J" ? f.largo[0]+"-"+f.largo[1]+" min" : d.dur));
+  // Sin tocar nada se ve la duración del plan (cuenta con las superseries); al editar, la prevista
+  const mins = d.tipo==="fuerza" && d.editado ? RUTINA.minutos(d, f.esquema) : null;
+  const dur = mins ? "≈ "+mins+" min"
+    : d.minCarrera ? d.minCarrera+" min"
+    : d.cod==="J" ? f.largo[0]+"-"+f.largo[1]+" min" : d.dur;
+  top.append(izq, el("span","dur", dur));
   box.append(top);
+  const barra = el("div","rut-barra");
+  if(d.propia) barra.append(el("span","rut-et","Rutina propia"));
+  if(mins > RUTINA.MAX_MIN) barra.append(el("span","rut-aviso","Pasa de "+RUTINA.MAX_MIN+" min"));
+  if(d.propia) barra.append(boton("Volver al plan", ()=>vuelvePlan(d.cod)));
+  barra.append(boton("Editar tiempos", ()=>{ editaT = editaT===d.cod ? null : d.cod; pintaSesion(); }));
+  box.append(barra);
+  if(editaT===d.cod) box.append(panelTiempos(d, f));
   const marca = marcaVigente();
   if(marca) box.append(el("p","ses-marca", (marca==="reentrada" ? "Reentrada" : "Repetir cargas")+": no subas peso, una serie menos, RIR +1."));
 
@@ -74,25 +106,31 @@ function pintaSesion(){
   }
 
   if(d.tipo==="fuerza"){
-    box.append(rirAyuda(f, marca));
-    d.ej.forEach(([tier,nombre])=>{
-      const ej = E.ej[nombre], es = estructura(nombre);
-      const p0 = f.esquema[tier];
+    box.append(rirAyuda(f, marca, d.propia));
+    d.ej.forEach(([tier,nombre,propia])=>{
+      // un ejercicio escrito a mano no está en E.ej: sale sin indicaciones ni animación
+      const ej = Object.prototype.hasOwnProperty.call(E.ej, nombre) ? E.ej[nombre] : {};
+      const es = d.propia ? null : estructura(nombre);
+      const p0 = propia || f.esquema[tier];
       const p = marca ? [Math.max(1, p0[0]-1), p0[1], String(p0[2]).replace(/\d+/g, n=>String(+n+1))] : p0;
       const row = el("div","ejer");
       const fila = el("div","fila");
       fila.append(el("span","t "+tier.toLowerCase(), TAG[tier]), el("h4",null,nombre));
       const pres = el("div","pres", p[0]+" × "+p[1]);
       pres.append(el("small",null,p[2]));
+      pres.append(el("small",null,"Descanso "+mmss((d.desc || RUTINA.DESC)[tier])));
       fila.append(pres);
-      row.append(fila, el("p","cue", ej.cue));
-      const est = el("div","est");
-      est.append(el("b",null,es[0]), document.createTextNode(es[1]));
-      row.append(est);
+      row.append(fila);
+      if(ej.cue) row.append(el("p","cue", ej.cue));
+      if(es){
+        const est = el("div","est");
+        est.append(el("b",null,es[0]), document.createTextNode(es[1]));
+        row.append(est);
+      }
       if(ej.gif) row.append(comoSeHace(nombre, ej.gif));
       box.append(row);
     });
-    if(d.tabata){
+    if(d.tabata && E.tabata[d.tabata]){
       const t = E.tabata[d.tabata];
       const c = el("div","tab");
       c.append(el("span","reloj","Abdominales, tabata 20-20, "+t.dur), el("h5",null,t.n));
@@ -117,8 +155,8 @@ function pintaSesion(){
     }
   } else {
     const c = el("div","carrera-caja");
-    c.append(el("p","ppal", d.cod==="M" ? f.mar : f.jue));
-    c.append(el("p","nota", d.cod==="M"
+    c.append(el("p","ppal", d.texto || (d.cod==="M" ? f.mar : f.jue)));
+    if(!d.propia) c.append(el("p","nota", d.cod==="M"
       ? "Diez minutos de trote suave antes de la primera serie. A las siete de la mañana no es opcional."
       : "Toda en Z2: si no puedes hablar frases completas, vas demasiado rápido."));
     box.append(c);
@@ -128,7 +166,7 @@ function pintaSesion(){
 
 // ¿Qué es el RIR? (v3.4): desplegable de consulta, una vez por sesión. Los RIR de cada
 // tipo de ejercicio salen del esquema del bloque; la regla de series, del plan (entreno.py).
-function rirAyuda(f, marca){
+function rirAyuda(f, marca, propia){
   const d = el("details","rir-ayuda");
   d.append(el("summary",null,"¿Qué es el RIR?"));
   const c = el("div","rir-cuerpo");
@@ -137,6 +175,7 @@ function rirAyuda(f, marca){
   p("RIR 2: paras cuando aún podrías hacer 2 repeticiones más con buena técnica. RIR 0: no podrías hacer ni una más.");
   p("Ejemplo: haces 8 repeticiones y sabes que podrías hacer 2 más. Esa serie es de RIR 2.");
   p("Cómo saber si vas bien: si la última repetición sale rápida, te has quedado lejos del RIR que toca. Sube primero repeticiones y, cuando llegues al tope del rango, el peso. Si pierdes la técnica o se frena del todo, te has pasado.");
+  if(propia){ d.append(c); return d; }   // en una rutina propia cada ejercicio lleva su RIR
   const h = el("h5",null,"En este bloque ("+fase.replace(/^F/,"B")+")");
   c.append(h);
   const ul = el("ul");
@@ -221,6 +260,236 @@ function pintaVariantes(){
     d.append(c);
     box.append(d);
   });
+}
+
+// ---- v3.9.5: editar tiempos de la sesión
+let editaT = null;
+function vuelvePlan(cod){
+  const r = leeRut(); delete r.dia[cod]; guardaRut(r); editaT = null; render();
+}
+function campoR(txt, nodo, cl){ const l = el("label", cl || null, txt); l.append(nodo); return l; }
+function entrada(valor, modo){
+  const i = el("input"); i.type = "text"; i.inputMode = modo || "numeric";
+  i.value = valor == null ? "" : String(valor); return i;
+}
+function lista(ops, valor){
+  const s = el("select");
+  ops.forEach(([v,t])=>{ const o = el("option",null,t); o.value = v; s.append(o); });
+  s.value = valor; return s;
+}
+// select que empieza en «Elige», sin opción vacía elegible
+function elige(ops, valor, texto){
+  const s = lista(ops, ""), o = el("option",null,texto || "Elige");
+  o.value = ""; o.disabled = true; s.prepend(o); s.value = valor || ""; return s;
+}
+function panelTiempos(d, f){
+  const fuerza = d.tipo==="fuerza";
+  const w = el("div","rut-panel"), g = el("div","hq-form");
+  // lo que se ve sin tiempos guardados en este día: solo se guarda lo que cambies
+  const sin = leeRut(); delete sin.tiempos[d.cod];
+  let base = d; try{ base = RUTINA.aplicar(diasDe(hoy()), sin)[dia]; }catch(e){}
+  const campos = [];
+  const campo = (clave, txt, valor, lim, cl)=>{
+    const i = entrada(valor); campos.push({clave, i, lim});
+    i.addEventListener("input", vivo);
+    g.append(campoR(txt, i, cl));
+    return i;
+  };
+  const res = el("p","rut-prev"), err = el("p","nota");
+  campo("cal", "Calentamiento (min)", d.calMin, RUTINA.LIM.cal, "full");
+  if(fuerza) RUTINA_TIERS.forEach(t=>campo(t, "Descanso "+TAG[t]+" (s)", d.desc[t], RUTINA.LIM.desc));
+  else {
+    const i = campo("min", "Carrera sin calentamiento (min)", d.minCarrera, RUTINA.LIM.min, "full");
+    i.placeholder = "Según el plan";
+  }
+  function leeCampos(){
+    const v = {}; let mal = false;
+    campos.forEach(c=>{
+      const t = c.i.value.trim(); if(!t) return;
+      const n = Number(t.replace(",","."));
+      if(Number.isFinite(n) && n>=c.lim[0] && n<=c.lim[1]) v[c.clave] = Math.round(n); else mal = c;
+    });
+    return {v, mal};
+  }
+  function vivo(){
+    const {v} = leeCampos();
+    const x = Object.assign({}, d, {calMin: v.cal != null ? v.cal : base.calMin, minCarrera: v.min != null ? v.min : base.minCarrera});
+    if(fuerza){ x.desc = Object.assign({}, base.desc || RUTINA.DESC); RUTINA_TIERS.forEach(t=>{ if(v[t] != null) x.desc[t] = v[t]; }); }
+    const m = RUTINA.minutos(x, f.esquema);
+    res.textContent = m == null ? "Duración según el plan" : "Duración prevista ≈ "+m+" min";
+    if(m > RUTINA.MAX_MIN) res.textContent += ". Pasa de "+RUTINA.MAX_MIN+" min";
+    res.classList.toggle("pasa", m > RUTINA.MAX_MIN);
+    err.textContent = "";
+  }
+  vivo();
+  const acc = el("div","hq-fila");
+  acc.append(boton("Guardar", ()=>{
+    const {v, mal} = leeCampos();
+    if(mal){ err.textContent = "Entre "+mal.lim[0]+" y "+mal.lim[1]+"."; mal.i.focus(); return; }
+    const r = leeRut(), t = {}, desc = {};
+    if(v.cal != null && v.cal !== base.calMin) t.cal = v.cal;
+    if(v.min != null && v.min !== base.minCarrera) t.min = v.min;
+    if(fuerza) RUTINA_TIERS.forEach(k=>{ if(v[k] != null && v[k] !== (base.desc || RUTINA.DESC)[k]) desc[k] = v[k]; });
+    if(Object.keys(desc).length) t.desc = desc;
+    r.tiempos[d.cod] = t;
+    if(!guardaRut(RUTINA.valida(r))){ err.textContent = "No se pudo guardar."; return; }
+    editaT = null; render();
+  }, "hq-btn prim"), boton("Los de siempre", ()=>{
+    const r = leeRut(); delete r.tiempos[d.cod]; guardaRut(r); editaT = null; render();
+  }));
+  w.append(g, res, err, acc);
+  return w;
+}
+
+// ---- v3.9.5: Mis rutinas (lista, crear rutina y plan según tus datos)
+const RUTINA_TIERS = ["T1","T2","T3","TF"];
+const filaNueva = ()=>({t:"T2", n:"", s:"3", r:"8-12", rir:"2"});
+const borradorNuevo = ()=>({n:"", tipo:"fuerza", cal:"10", tabata:"", ej:[filaNueva()], min:"45", texto:""});
+let bor = borradorNuevo(), abCrear = false, abPlan = false, misMsg = "", planM = {dias:"", min:"", objetivo:"", nivel:""}, planRes = null;
+const OBJ_TXT = {musculo:"Ganar músculo", fuerza:"Ganar fuerza", carrera:"Correr mejor", salud:"Salud y forma"};
+const NIV_TXT = {inicio:"Empiezo", medio:"Intermedio", avanzado:"Avanzado"};
+
+function pintaMis(){
+  const box = document.getElementById("mis-cuerpo"); box.replaceChildren();
+  const r = leeRut();
+  box.append(listaRutinas(r), crearRutina(), crearPlan(r));
+}
+function listaRutinas(r){
+  const w = el("div","rut-lista");
+  const ids = Object.keys(r.propias);
+  if(!ids.length) w.append(el("p","nota","Aún no tienes rutinas."));
+  ids.forEach(id=>{
+    const p = r.propias[id], c = el("div","rut-item");
+    const cab = el("div","rut-cab");
+    cab.append(el("b",null,p.n), el("span",null, p.tipo==="fuerza" ? p.ej.length+(p.ej.length===1 ? " ejercicio" : " ejercicios") : p.min+" min"));
+    c.append(cab);
+    const en = diasDe(hoy()).filter(d=>r.dia[d.cod]===id).map(d=>d.dia);
+    if(en.length) c.append(el("p","rut-en", en.join(", ")));
+    const acc = el("div","rut-acc");
+    const sel = elige(diasDe(hoy()).map(d=>[d.cod, d.dia]), "", "Poner el…");
+    sel.setAttribute("aria-label","Poner "+p.n+" el día");
+    sel.addEventListener("change", ()=>{
+      const r2 = leeRut(); r2.dia[sel.value] = id; guardaRut(r2);
+      const i = idxDia(sel.value); if(i>=0) dia = i;
+      render();
+    });
+    acc.append(sel, boton("Borrar", ()=>{
+      if(!confirm("¿Borrar la rutina «"+p.n+"»?")) return;
+      const r2 = leeRut(); delete r2.propias[id];
+      Object.keys(r2.dia).forEach(k=>{ if(r2.dia[k]===id) delete r2.dia[k]; });
+      guardaRut(r2); render();
+    }));
+    c.append(acc);
+    w.append(c);
+  });
+  return w;
+}
+function plegable(titulo, abierto, alCambiar){
+  const d = el("details","ap-ej"); d.open = abierto;
+  d.addEventListener("toggle", ()=>alCambiar(d.open));
+  d.append(el("summary",null,titulo));
+  return d;
+}
+// Minutos previstos del borrador; null si todavía no hay nada que contar
+function durBorrador(){
+  const p = Object.assign({}, bor, {n: bor.n.trim() || "x"});
+  if(!RUTINA.validaPropia(p)) return null;
+  const vacio = {cod:"L", tipo:"fuerza", n:"", ej:[], calMin:0};
+  return RUTINA.minutos(RUTINA.aplicar([vacio], {v:1, propias:{x:p}, dia:{L:"x"}})[0]);
+}
+function crearRutina(){
+  const d = plegable("Crear rutina", abCrear, a=>{ abCrear = a; });
+  const g = el("div","hq-form");
+  const res = el("p","rut-prev full");
+  const vivo = ()=>{
+    const m = durBorrador();
+    res.textContent = m == null ? "" : "Duración prevista ≈ "+m+" min"+(m > RUTINA.MAX_MIN ? ". Pasa de "+RUTINA.MAX_MIN+" min" : "");
+    res.classList.toggle("pasa", m > RUTINA.MAX_MIN);
+  };
+  const liga = (obj, clave, nodo)=>{ nodo.value = obj[clave]; nodo.addEventListener("input", ()=>{ obj[clave] = nodo.value; vivo(); }); return nodo; };
+  g.append(campoR("Nombre", liga(bor, "n", Object.assign(entrada("", "text"), {maxLength:40})), "full"));
+  const tipo = lista([["fuerza","Fuerza"],["carrera","Carrera"]], bor.tipo);
+  tipo.addEventListener("change", ()=>{ bor.tipo = tipo.value; misMsg = ""; pintaMis(); });
+  g.append(campoR("Tipo", tipo), campoR("Calentamiento (min)", liga(bor, "cal", entrada(""))));
+  if(bor.tipo==="fuerza"){
+    const dl = el("datalist"); dl.id = "rut-ejs";
+    Object.keys(E.ej).forEach(n=>{ const o = el("option"); o.value = n; dl.append(o); });
+    g.append(dl);
+    bor.ej.forEach((e, i)=>{
+      const c = el("div","rut-ej full");
+      const nom = liga(e, "n", Object.assign(entrada("", "text"), {maxLength:60}));
+      nom.setAttribute("list","rut-ejs");
+      c.append(campoR("Ejercicio "+(i+1), nom, "full"));
+      const t = lista(RUTINA_TIERS.map(k=>[k, TAG[k]]), e.t);
+      t.addEventListener("change", ()=>{ e.t = t.value; vivo(); });
+      c.append(campoR("Tipo", t), campoR("Series", liga(e, "s", entrada(""))),
+               campoR("Reps", liga(e, "r", Object.assign(entrada("", "text"), {maxLength:10}))), campoR("RIR", liga(e, "rir", entrada(""))));
+      if(bor.ej.length > 1) c.append(boton("Quitar", ()=>{ bor.ej.splice(i,1); pintaMis(); }, "hq-btn full"));
+      g.append(c);
+    });
+    if(bor.ej.length < 12) g.append(boton("+ Ejercicio", ()=>{ bor.ej.push(filaNueva()); pintaMis(); }, "hq-btn full"));
+    const tb = lista([["","Ninguno"]].concat(Object.keys(E.tabata).map(k=>[k, k+": "+E.tabata[k].n])), bor.tabata);
+    tb.addEventListener("change", ()=>{ bor.tabata = tb.value; vivo(); });
+    g.append(campoR("Abdominales (tabata)", tb, "full"));
+  } else {
+    g.append(campoR("Minutos", liga(bor, "min", entrada("")), "full"),
+             campoR("Qué haces", liga(bor, "texto", Object.assign(entrada("", "text"), {maxLength:200, placeholder:"Continuo en Z2"})), "full"));
+  }
+  g.append(res);
+  g.append(boton("Guardar rutina", ()=>{
+    const p = RUTINA.validaPropia(bor);
+    const mi = Number(bor.min), L = RUTINA.LIM.min;
+    misMsg = !bor.n.trim() ? "Falta el nombre."
+      : bor.tipo==="carrera" && !(mi>=L[0] && mi<=L[1]) ? "Minutos entre "+L[0]+" y "+L[1]+"."
+      : !p ? "Falta al menos un ejercicio." : "";
+    if(!misMsg){
+      const r = leeRut(); r.propias["p_"+Date.now()] = p;
+      if(guardaRut(r)){ bor = borradorNuevo(); abCrear = false; }
+      else misMsg = "No se pudo guardar.";
+    }
+    pintaMis();
+  }, "hq-btn prim full"));
+  if(misMsg) g.append(el("p","nota full",misMsg));
+  vivo();
+  d.append(g);
+  return d;
+}
+function crearPlan(r){
+  const d = plegable("Crear plan con mis datos", abPlan, a=>{ abPlan = a; });
+  const g = el("div","hq-form"), sal = el("div","rut-plan full");
+  const cambia = (clave, nodo, evento)=>{
+    nodo.addEventListener(evento, ()=>{ planM[clave] = nodo.value.trim(); planRes = null; sal.replaceChildren(); });
+    return nodo;
+  };
+  const P = RUTINA.PREGUNTAS;
+  g.append(campoR("Días por semana", cambia("dias", elige(P.dias.ops.map(n=>[String(n), String(n)]), planM.dias), "change")),
+           campoR("Minutos por sesión", cambia("min", Object.assign(entrada(planM.min), {placeholder:"30 a 120"}), "input")),
+           campoR("Objetivo", cambia("objetivo", elige(P.objetivo.ops.map(k=>[k, OBJ_TXT[k]]), planM.objetivo), "change"), "full"),
+           campoR("Nivel", cambia("nivel", elige(P.nivel.ops.map(k=>[k, NIV_TXT[k]]), planM.nivel), "change"), "full"));
+  g.append(boton("Generar", ()=>{
+    try{ planRes = RUTINA.generarPlan(planM, E.dias); }catch(e){ planRes = {ok:false, motivo:"No se ha podido generar.", reajuste:""}; }
+    pintaMis();
+  }, "hq-btn prim full"), sal);
+  if(planRes && planRes.faltan) sal.append(el("p","nota","Falta: "+planRes.faltan.map(k=>P[k].txt).join(", ")));
+  else if(planRes && !planRes.ok){
+    const a = el("div","avi"); a.append(el("p",null,planRes.motivo), el("p",null,planRes.reajuste)); sal.append(a);
+  } else if(planRes){
+    const l = el("div","rut-semana");
+    planRes.semana.forEach(s=>{
+      const fl = el("div");
+      fl.append(el("span",null,s.dia), el("b",null, s.p ? s.p.n : "Libre"), el("span",null, s.p ? s.min+" min" : ""));
+      l.append(fl);
+    });
+    sal.append(l, boton("Usar este plan", ()=>{
+      if(!guardaRut(RUTINA.usarPlan(leeRut(), planRes.semana))) return;
+      planRes = null; editaT = null; render();
+    }, "hq-btn prim"));
+  }
+  if(r.antes) g.append(boton("Deshacer plan", ()=>{
+    guardaRut(RUTINA.deshacerPlan(leeRut())); render();
+  }, "hq-btn full"));
+  d.append(g);
+  return d;
 }
 
 // ---------------------------------------------------------------- v2.6: pregunta diaria, avisos y calendario
@@ -923,7 +1192,7 @@ function pintaMover(){
 }
 window.addEventListener("gd:modulos", ()=>{ cacheDias = {}; render(); });
 
-function render(){ pintaMover(); pintaFases(); pintaDias(); pintaSesion(); pintaKm(); pintaV26(); }
+function render(){ pintaMover(); pintaFases(); pintaDias(); pintaSesion(); pintaKm(); pintaMis(); pintaV26(); }
 
 // Al abrir: el día de hoy (sábado y domingo, descanso) y el bloque que toca hoy
 // según la fecha de inicio del Registro (misma cuenta que menu/a6.js). Sin fecha

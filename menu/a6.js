@@ -78,6 +78,26 @@ function esqAj(f, t){
 const semana = s=>MODULOS.aplicar(R.dias, MODULOS.lee(), s);
 const idxCod = cod=>R.dias.findIndex(x=>x.cod===cod);
 function diaDe(s){ const w=(deIso(s).getDay()+6)%7; return w<5 ? idxCod(semana(s)[w].cod) : null; }
+// v3.9.5: rutina propia y tiempos de la pestaña El entreno (rutina_v1, aquí solo se lee)
+function leeRut(){ try{ return RUTINA.valida(JSON.parse(localStorage.getItem("rutina_v1"))); }catch(e){ return RUTINA.vacia(); } }
+// Primero el orden de la semana (MODULOS) y encima tu rutina
+function diasEf(s){ const b = semana(s); try{ return RUTINA.aplicar(b, leeRut()); }catch(e){ return b; } }
+// Pauta [series, reps, RIR]: la de la rutina propia si la hay, con el mismo ajuste de marca
+function pautaDe(f, t, propia){
+  if(!propia) return esqAj(f, t);
+  return marcaSemana() ? [Math.max(1, propia[0]-1), propia[1], String(propia[2]).replace(/\d+/g, n=>String(+n+1))] : propia;
+}
+// La pauta de un ejercicio del entreno en curso (D.activa no la guarda)
+function pautaActiva(f, e){
+  const d = diasEf(D.activa.fecha || hoy()).find(x=>x.cod===D.activa.dia);
+  const x = d && d.propia && d.ej.find(y=>y[0]===e.t && y[1]===e.n);
+  return pautaDe(f, e.t, x && x[2]);
+}
+// Descanso en segundos: el que hayas puesto para ese día y, si no, el del plan
+function descansoDe(t){
+  const x = D.activa && leeRut().tiempos[D.activa.dia];
+  return (x && x.desc && x.desc[t]) || R.descanso[t];
+}
 function fmtDur(seg){
   seg = Math.max(0, Math.floor(seg));
   const h=Math.floor(seg/3600), m=Math.floor(seg%3600/60), s=seg%60;
@@ -243,6 +263,7 @@ function render(){
   ({entrenar:vEntrenar, cuerpo:vCuerpo, progreso:vProgreso, historial:vHistorial, reloj:vReloj})[vista](box);
   if(modo==="usuario") guias(box);
 }
+window.addEventListener("gd:rutina", ()=>render());
 document.addEventListener("gd:modo", e=>{
   const m = e.detail==="usuario" ? "usuario" : "registro";
   if(m===modo) return;
@@ -258,7 +279,7 @@ function vEntrenar(box){
   const h = hoy();
   if(selFase===null) selFase = faseHoy();
   if(selDia===null){ const d=diaDe(h); selDia = d===null ? 0 : d; }
-  const f = R.fases[selFase], sem = semana(h), d = sem.find(x=>x.cod===R.dias[selDia].cod);
+  const f = R.fases[selFase], sem = diasEf(h), d = sem.find(x=>x.cod===R.dias[selDia].cod);
 
   const card = el("div","r-card");
   card.append(el("p","eyebrow","Bloque"));
@@ -275,7 +296,7 @@ function vEntrenar(box){
     const i = idxCod(x.cod);
     const b = el("button","dia-btn");
     b.setAttribute("aria-selected", i===selDia?"true":"false");
-    b.append(el("span",null,x.dia.slice(0,3)), el("small",null, x.tipo==="fuerza" ? x.n : "Carrera"));
+    b.append(el("span",null,x.dia.slice(0,3)), el("small",null, x.tipo==="fuerza" ? x.n : x.tipo==="descanso" ? "Libre" : "Carrera"));
     b.addEventListener("click", ()=>{ selDia=i; render(); });
     dg.append(b);
   });
@@ -289,14 +310,16 @@ function vEntrenar(box){
   if(d.tipo==="fuerza"){
     const lm = lineaMarca(); if(lm) card.append(lm);
     const l = el("div","r-prev");
-    d.ej.forEach(([t,n])=>{ const p=esqAj(f,t); const r=el("div"); r.append(el("span",null,n), el("b",null,p[0]+" × "+p[1])); l.append(r); });
-    if(d.tabata){ const r=el("div"); r.append(el("span",null,"Abdominales, "+R.tabatas[d.tabata]), el("b",null,"8 × 20 s")); l.append(r); }
+    d.ej.forEach(([t,n,x])=>{ const p=pautaDe(f,t,x); const r=el("div"); r.append(el("span",null,n), el("b",null,p[0]+" × "+p[1])); l.append(r); });
+    if(d.tabata && R.tabatas[d.tabata]){ const r=el("div"); r.append(el("span",null,"Abdominales, "+R.tabatas[d.tabata]), el("b",null,"8 × 20 s")); l.append(r); }
     card.append(l);
     const b = el("button","r-btn full","Empezar entreno");
     b.addEventListener("click", ()=>empezar(selFase, selDia));
     card.append(b);
+  } else if(d.tipo==="descanso"){
+    card.append(el("p",null,"Día libre"));
   } else {
-    card.append(el("p",null, d.cod==="M" ? f.mar : f.jue));
+    card.append(el("p",null, d.texto || (d.cod==="M" ? f.mar : f.jue)));
     card.append(formCarrera(d.cod==="M" ? "Calidad" : "Tirada larga"));
   }
   box.append(card);
@@ -307,12 +330,13 @@ function vEntrenar(box){
 }
 
 function empezar(fk, di){
-  const d = semana(hoy()).find(x=>x.cod===R.dias[di].cod), f = R.fases[fk];
+  const d = diasEf(hoy()).find(x=>x.cod===R.dias[di].cod), f = R.fases[fk];
+  if(!d || d.tipo==="descanso") return;
   D.activa = {
     id: Date.now(), inicio: Date.now(), fecha: hoy(), fase: fk, dia: d.cod, nombre: d.dia+": "+d.n,
-    abd: d.tabata ? {n:R.tabatas[d.tabata], hecha:false} : null,
-    ej: d.ej.map(([t,n])=>({ n, t, notas:"",
-      series: Array.from({length:esqAj(f,t)[0]}, ()=>({kg:"", reps:"", tipo:"N", hecha:false})) }))
+    abd: d.tabata && R.tabatas[d.tabata] ? {n:R.tabatas[d.tabata], hecha:false} : null,
+    ej: d.ej.map(([t,n,x])=>({ n, t, notas:"",
+      series: Array.from({length:pautaDe(f,t,x)[0]}, ()=>({kg:"", reps:"", tipo:"N", hecha:false})) }))
   };
   resumen = null; guarda(); render(); window.scrollTo(0,0);
 }
@@ -360,7 +384,7 @@ function vSesion(box){
 }
 
 function bloqueEj(e, f){
-  const p = esqAj(f, e.t), ant = anterior(e.n) || [], cor = corporal(e.n);
+  const p = pautaActiva(f, e), ant = anterior(e.n) || [], cor = corporal(e.n);
   const minReps = String(p[1]).split("-")[0];
   const w = el("div","r-ej");
   w.append(el("h3",null,e.n));
@@ -371,7 +395,7 @@ function bloqueEj(e, f){
   const notas = el("textarea","r-notas"); notas.rows=1; notas.placeholder="Agregar notas aquí…"; notas.value=e.notas;
   notas.addEventListener("input", ()=>{ e.notas=notas.value; guarda(); });
   w.append(notas);
-  const ds = el("p","r-desc"); ds.innerHTML = RELOJ; ds.append(document.createTextNode("Descanso: "+fmtDesc(R.descanso[e.t])));
+  const ds = el("p","r-desc"); ds.innerHTML = RELOJ; ds.append(document.createTextNode("Descanso: "+fmtDesc(descansoDe(e.t))));
   w.append(ds);
   const hd = el("div","r-fila r-hd");
   ["Serie","Anterior", cor ? "+kg" : "kg","Reps"].forEach(t=>hd.append(el("span",null,t)));
@@ -412,7 +436,7 @@ function filaSerie(e, s, etiqueta, a, minReps, cor){
       kg.value = s.kg; rp.value = s.reps;
     }
     s.hecha = !s.hecha; f.classList.toggle("hecha", s.hecha); guarda(); actualizaTop();
-    if(s.hecha) empiezaDescanso(R.descanso[e.t]);
+    if(s.hecha) empiezaDescanso(descansoDe(e.t));
   });
   f.append(nb, an, kg, rp, ok);
   return f;
