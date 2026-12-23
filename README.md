@@ -68,6 +68,8 @@ gym_diet_2027/
 │   ├── ver_plazos.py    ← verificación del reajuste: casos fijos y plazos.js igual que plazos.py
 │   ├── modulos.js       ← mover sesiones de día y elegir solo entreno o solo dieta (sección 3, v3.9.4)
 │   ├── ver_modulos.py   ← verificación de modulos.js
+│   ├── rutina.js        ← tiempos editables, rutina propia y plan según métricas (sección 3, A tu medida)
+│   ├── ver_rutina.py    ← verificación de rutina.js con casos fijos (necesita Node)
 │   ├── escaner.js       ← la cámara que lee códigos de barras en Menús (sección 5, Mis productos)
 │   ├── ejercicios.py    ← carga datos/ejercicios.csv para El entreno y la verificación
 │   ├── ver_alimentos.py ← verificación de la base de datos y lista de datos que faltan
@@ -284,6 +286,17 @@ La comida sigue a la sesión de lunes a jueves: un día con fuerza es tipo A y u
 **Qué usas.** En **Usuario**, la tarjeta «Qué usas» tiene «Entreno y dieta» (lo de siempre), «Solo entreno» (oculta Menús y Compra) y «Solo dieta» (oculta El entreno y Registro). Usuario siempre se ve. No borra nada: solo oculta pestañas.
 
 Las dos cosas se guardan en el móvil en la clave `modulos_v1` (`{v:1, uso, cambios:[{desde, orden}]}`), sin tocar ninguna otra. Sin esa clave la app es exactamente la de siempre. La lógica está en `menu/modulos.js` (`MODULOS.aplicar`, `mover`, `restablecer`, `tipoDieta`) y se comprueba con `menu/ver_modulos.py`.
+### A tu medida: tiempos, rutina propia y plan según métricas (v3.9.5)
+
+Todo se hace en el móvil, en **El entreno**, y se guarda en una clave aparte (`rutina_v1`). Tu plan y tus registros no cambian: sin nada guardado ahí la app es la de siempre, y «Volver al plan» o «Los de siempre» lo deshacen.
+
+- **Editar tiempos**: en la sesión del día, «Editar tiempos» cambia los minutos de calentamiento, el descanso entre series de cada tipo (T1, T2, T3 y Fijo) y, en carrera, los minutos. La cabecera muestra la duración: en un día del plan es su rango («65-80 min») movido lo que sumen o resten tus cambios; avisa si pasa de 80 min, pero deja guardar. El temporizador del Registro usa tus descansos.
+- **Mis rutinas** (plegado, al final): «Crear rutina» con nombre, ejercicios de la lista (o el que escribas), tipo, series, repeticiones y RIR, o una carrera con minutos. «Poner el…» la coloca en un día: ese día se ve y se registra con tu rutina.
+- **Crear plan con mis datos**: pide solo días por semana (2 a 5), minutos por sesión (35 a 120), objetivo y nivel. Usa como base Fuerza A, B y C y recorta para que quepa: primero el tabata, luego los accesorios (mínimo 3 ejercicios) y luego una serie de cada uno (mínimo 2). Si no cabe dice «Imposible» y qué reajustar. «Usar este plan» lo pone en los días y «Deshacer plan» vuelve a lo de antes.
+
+Con «Cambiar días» (v3.9.4), tus tiempos y tu rutina van con la sesión: si mueves Fuerza B al lunes, lo que pusiste en Fuerza B se ve el lunes. El orden de los días se aplica primero y tu rutina encima.
+
+La cuenta está en `menu/rutina.js` (objeto `RUTINA`, sin pantalla): descansos por defecto los del Registro (`DESC`), 35 s por serie, 30 s de cambio de ejercicio y 6 min de tabata. Límite conocido: con un plan de menos de 5 días, los avisos de semana floja (sección «Cuando fallas») siguen esperando 5 sesiones.
 
 ### El Registro
 
@@ -598,6 +611,13 @@ En el pie del archivo aparece `versión xxxxxxxx`: una huella de todo su conteni
 - Aplicar y deshacer nunca cambian el registro que reciben (en JS y en Python); deshacer devuelve la fecha de inicio o las kcal a su valor anterior y deja el apunte marcado como deshecho.
 - Si tienes Node instalado, comprueba que `plazos.js` y `plazos.py` dan lo mismo.
 
+**Rutina propia y tiempos** (`ver_rutina.py`, necesita Node; sin él avisa y no prueba nada):
+
+- Sin nada guardado el plan sale igual y la cabecera del lunes da 65-80 min.
+- Tiempos editados, rutina propia, día libre y datos basura descartados.
+- Plan según métricas: pide lo que falta, da «Imposible» con su reajuste y, con 2 a 5 días y 35 a 90 min, cabe en todos los objetivos y niveles. Usar y deshacer el plan.
+- Ninguna función cambia lo que recibe.
+
 Si algo falla verás líneas que empiezan por `FALLO` con el motivo. Puedes ejecutar cualquiera por separado para ver el informe completo:
 
 ```bash
@@ -608,6 +628,7 @@ python3 menu/ver_menu.py
 python3 menu/ver_calculadora.py
 python3 menu/ver_plazos.py
 python3 menu/ver_modulos.py
+python3 menu/ver_rutina.py
 ```
 
 `--forzar` construye aunque haya fallos. Úsalo solo si entiendes exactamente qué falla y por qué no importa.
@@ -722,6 +743,7 @@ Cosas que conviene saber:
 | v3.9.2 | Cualquier alimento en cualquier comida: en la lista de platos de cada toma salen también los de las demás comidas; «Añadir alimento» busca además en Open Food Facts y se puede usar con la comida ya apuntada; al crear un plato se pueden usar alimentos de tienda (catálogo, Mis productos y Open Food Facts) y ese plato se queda solo en el móvil (`menu/a2.js`, `menu/mis_platos.js`). Tus kcal, tu plan y lo ya guardado no cambian |
 | v3.9.3 | Menús: varios platos en comida y cena (el **+** suma un plato al que ya tienes y la calculadora mantiene tus kcal), **Editar** en cualquier plato (en los del plan crea tu versión en Mis platos sin tocar el plan) y la **hora** de cada toma editable, guardada en el móvil (`horario_v1`). Todo en `menu/a2.js`; lo guardado antes se ve igual |
 | v3.9.4 | Dieta y entreno modulares: el plan sale del código a `datos/plan_entreno.json` y `datos/plan_dieta.json` (la app generada es idéntica); «Cambiar días» en El entreno mueve sesiones entre lunes y viernes y la comida de lunes a jueves sigue a la sesión; «Qué usas» en Usuario deja usar solo entreno o solo dieta. Clave nueva del móvil: `modulos_v1` (sección 3) |
+| v3.9.5 | A tu medida, en El entreno: editar los tiempos de cada día (calentamiento, descansos y minutos de carrera) con la duración prevista y aviso a partir de 80 min; crear rutinas propias y ponerlas en un día (se ven y se registran así); y crear un plan con 4 datos (días, minutos, objetivo y nivel) o un «Imposible» con qué reajustar. Todo en la clave `rutina_v1`; sin ella la app es la de siempre. Lógica en `menu/rutina.js`, verificada con `menu/ver_rutina.py` |
 
 
 ## 12. Conectar el reloj (v3.0)

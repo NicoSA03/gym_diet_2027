@@ -107,6 +107,31 @@
   font-variant-numeric:tabular-nums}
 @media (max-width:560px){.zmini{grid-template-columns:repeat(2,1fr)}}
 
+/* v3.9.5: rutina propia, tiempos y plan */
+.dia-btn{min-width:0}
+.dia-btn small{max-width:100%;text-align:center;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.ejer h4,.ses-top h3{min-width:0;overflow-wrap:break-word}
+.rut-barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;padding:8px 20px;border-bottom:1px solid var(--line)}
+.rut-et{font-family:var(--mono);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--accent-ink);margin-right:auto}
+.rut-aviso,.rut-prev.pasa{color:var(--amber);font-weight:700}
+.rut-aviso{font-size:13px}
+.rut-barra .hq-btn{font-size:12px;padding:6px 10px}
+.rut-panel{padding:12px 20px;display:flex;flex-direction:column;gap:8px;background:var(--surface-2);border-bottom:1px solid var(--line)}
+.rut-prev{font-size:14px}
+.rut-lista,.rut-plan{display:flex;flex-direction:column;gap:8px}
+.rut-item,.rut-ej{border:1px solid var(--line-2);border-radius:3px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.rut-ej{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.rut-cab{display:flex;justify-content:space-between;gap:8px;font-size:14.5px}
+.rut-cab b{min-width:0;overflow-wrap:anywhere}
+.rut-cab span,.rut-en{font-family:var(--mono);font-size:11px;color:var(--ink-3);white-space:nowrap}
+.rut-acc{display:flex;gap:8px}
+.rut-acc select{flex:1;min-width:0;font-family:var(--sans);font-size:16px;padding:8px;border-radius:3px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--ink)}
+.rut-semana{display:flex;flex-direction:column;gap:4px}
+.rut-semana div{display:grid;grid-template-columns:82px 1fr auto;gap:8px;font-size:14px}
+.rut-semana b{min-width:0;overflow-wrap:anywhere}
+.hq-btn.full{grid-column:1/-1}
+.hq-form .avi p{text-transform:none}
+
 /* v2.6: pregunta diaria, avisos y calendario */
 .hq{--ok:#3DDC84;background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:14px 16px;
   display:flex;flex-direction:column;gap:10px}
@@ -257,6 +282,11 @@
 <section>
   <div class="sec-head"><span class="num">03</span><h2>Si no puedes seguir el plan</h2></div>
   <div id="variantes"></div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="num">04</span><h2>A tu medida</h2></div>
+  <details class="calen" id="mis"><summary>Mis rutinas</summary><div class="cal-cuerpo" id="mis-cuerpo"></div></details>
 </section>
 
 </div>
