@@ -895,12 +895,16 @@ function guardaOrden(mod){
 }
 function pintaMover(){
   const box = document.getElementById("mover-cuerpo"); box.replaceChildren();
-  const h = hoy();
-  box.append(el("p","nota","Toca dos días para intercambiarlos. Vale desde esta semana. De lunes a jueves la comida sigue a la sesión."));
+  // Los días que ya pasaron no se tocan: entre semana se mueve de hoy en adelante;
+  // el sábado y el domingo, la semana que viene.
+  const w = (new Date().getDay()+6)%7, finde = w >= 5;
+  const h = finde ? sumaDias(lunesDe(hoy()), 7) : hoy(), desde = finde ? 0 : w;
+  box.append(el("p","nota","Toca dos días para intercambiarlos. Vale "+(finde ? "desde el lunes que viene" : "desde hoy")+". De lunes a jueves la comida sigue a la sesión."));
   diasDe(h).forEach((d,i)=>{
     const b = el("button","hq-op"); b.type = "button";
     b.append(document.createTextNode(d.dia), el("small",null,d.n));
     b.setAttribute("aria-pressed", moverSel===i ? "true":"false");
+    if(i < desde){ b.disabled = true; box.append(b); return; }
     b.addEventListener("click", ()=>{
       if(moverSel===null || moverSel===i){ moverSel = moverSel===i ? null : i; pintaMover(); return; }
       guardaOrden(MODULOS.mover(MODULOS.lee(), h, moverSel, i, E.dias));
@@ -909,7 +913,10 @@ function pintaMover(){
   });
   if(MODULOS.ordenDe(MODULOS.lee(), h, E.dias)){
     const v = el("button","hq-btn","Volver al plan"); v.type = "button";
-    v.addEventListener("click", ()=>guardaOrden(MODULOS.restablecer(MODULOS.lee(), h, E.dias)));
+    // Si algún día ya pasado de esta semana va movido, volver al plan vale desde el lunes que viene
+    const o = MODULOS.ordenDe(MODULOS.lee(), h, E.dias), limpio = o.slice(0, desde).every((c,i)=>c===E.dias[i].cod);
+    const f = limpio ? h : sumaDias(lunesDe(h), 7);
+    v.addEventListener("click", ()=>guardaOrden(MODULOS.restablecer(MODULOS.lee(), f, E.dias)));
     box.append(v);
   }
   if(moverMsg) box.append(el("p","nota",moverMsg));
