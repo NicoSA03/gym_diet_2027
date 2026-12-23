@@ -1484,7 +1484,7 @@ body{padding-top:0;padding-bottom:calc(72px + env(safe-area-inset-bottom));font-
 </main>
 <nav class="appnav"><div class="tiras" id="appnav"></div></nav>
 <div class="sello">
-  versión d1bd2662, 23 de diciembre de 2026
+  versión b891e499, 23 de diciembre de 2026
 </div>
 <script>
 
@@ -5296,7 +5296,7 @@ function listaRutinas(r){
     sel.setAttribute("aria-label","Poner "+p.n+" el día");
     sel.addEventListener("change", ()=>{
       const r2 = leeRut(); r2.dia[sel.value] = id; guardaRut(r2);
-      const i = idxDia(sel.value); if(i>=0) dia = i;
+      const i = idxHoy(sel.value); if(i>=0) dia = i;
       render();
     });
     acc.append(sel, boton("Borrar", ()=>{

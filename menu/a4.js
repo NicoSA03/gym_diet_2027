@@ -372,7 +372,7 @@ function listaRutinas(r){
     sel.setAttribute("aria-label","Poner "+p.n+" el día");
     sel.addEventListener("change", ()=>{
       const r2 = leeRut(); r2.dia[sel.value] = id; guardaRut(r2);
-      const i = idxDia(sel.value); if(i>=0) dia = i;
+      const i = idxHoy(sel.value); if(i>=0) dia = i;
       render();
     });
     acc.append(sel, boton("Borrar", ()=>{
