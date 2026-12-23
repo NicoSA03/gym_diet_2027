@@ -1113,6 +1113,7 @@ body{padding-top:0;padding-bottom:calc(72px + env(safe-area-inset-bottom));font-
     <div class="fase-nota"><b id="f-n"></b><span id="f-f"></span></div>
     <div class="dia-grid" id="dias"></div>
     <button type="button" class="finde" id="finde" role="tab" aria-selected="false">Sábado y domingo, descanso completo</button>
+    <details class="calen" id="mover"><summary>Cambiar días</summary><div class="cal-cuerpo" id="mover-cuerpo"></div></details>
     <div class="ses" id="sesion"></div>
   </div>
 </section>
@@ -1453,16 +1454,25 @@ body{padding-top:0;padding-bottom:calc(72px + env(safe-area-inset-bottom));font-
 </main>
 <nav class="appnav"><div class="tiras" id="appnav"></div></nav>
 <div class="sello">
-  versión abdad416, 23 de diciembre de 2026
+  versión 7382ea50, 23 de diciembre de 2026
 </div>
 <script>
 
 (function(){
   var SEC = [["menus", "Menús"], ["compra", "La compra"], ["entreno", "El entreno"], ["registro", "Registro"], ["teoria", "La teoría"], ["info", "Cómo funciona"]], BARRA = ["menus", "entreno", "registro", "compra", "usuario"], CORTO = {"menus": "Menús", "entreno": "Entreno", "registro": "Registro", "compra": "Compra", "usuario": "Usuario"}, ICO = {"menus": "<svg viewBox=\"0 0 24 24\"><path d=\"M5 3v7a2.5 2.5 0 0 0 5 0V3M7.5 3v18M17 3c-2 1.5-3 4-3 7 0 1.5 1 2.5 3 2.5V21\"/></svg>", "entreno": "<svg viewBox=\"0 0 24 24\"><path d=\"M3 9v6M6.5 6.5v11M17.5 6.5v11M21 9v6M6.5 12h11\"/></svg>", "registro": "<svg viewBox=\"0 0 24 24\"><path d=\"M4 20V10M10 20V4M16 20v-7M21 20H3\"/></svg>", "compra": "<svg viewBox=\"0 0 24 24\"><path d=\"M3 4h2.5l2.2 11h10.6L20.5 7H7\"/><circle cx=\"9.5\" cy=\"19\" r=\"1.4\"/><circle cx=\"17\" cy=\"19\" r=\"1.4\"/></svg>", "usuario": "<svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"8\" r=\"3.6\"/><path d=\"M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6\"/></svg>"};
   var nav = document.getElementById('appnav'), titulo = document.getElementById('apptit');
-  var botones = {};
+  var botones = {}, actual = '';
+  // Qué usa la persona (modulos_v1, menu/modulos.js): con solo entreno o solo dieta se ocultan botones
+  var OCULTAS = {entreno:['menus','compra'], dieta:['entreno','registro']};
+  function visible(id){
+    var uso = '';
+    try{ var m = JSON.parse(localStorage.getItem('modulos_v1')); if(m && m.v===1) uso = m.uso; }catch(e){}
+    return !((uso==='entreno' || uso==='dieta') && OCULTAS[uso].indexOf(id)>=0);
+  }
+  function filtra(){ BARRA.forEach(function(k){ botones[k].style.display = visible(k) ? '' : 'none'; }); }
   // «usuario» no es una sección propia: enseña s-registro en modo usuario (una sola copia del registro)
   function ir(id, guardar){
+    actual = id;
     var real = id==='usuario' ? 'registro' : id;
     var marca = (id==='teoria' || id==='info') ? 'usuario' : id;
     SEC.forEach(function(s){
@@ -1488,6 +1498,11 @@ body{padding-top:0;padding-bottom:calc(72px + env(safe-area-inset-bottom));font-
     b.addEventListener('click', function(){ ir(k, true); });
     botones[k] = b;
   });
+  filtra();
+  window.addEventListener('gd:modulos', function(){
+    filtra();
+    if(!visible(actual)) ir(BARRA.filter(visible)[0], true);
+  });
   document.addEventListener('click', function(e){
     var a = e.target.closest && e.target.closest('[data-ir]');
     if(a){ e.preventDefault(); ir(a.getAttribute('data-ir'), true); }
@@ -1503,6 +1518,7 @@ body{padding-top:0;padding-bottom:calc(72px + env(safe-area-inset-bottom));font-
   var ini = SEC[0][0];
   try{ var g = localStorage.getItem('app_sec');
        if(g && (g==='usuario' || SEC.some(function(s){return s[0]===g;}))) ini = g; }catch(e){}
+  if(!visible(ini)) ini = BARRA.filter(visible)[0];
   ir(ini, false);
 })();
 
@@ -1518,7 +1534,7 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
 (function(){
 var ROOT=document.getElementById('s-menus');
 var $=function(id){return ROOT.querySelector('#'+id);};
-const M = {"foods":{"Aceite de oliva virgen ex.":[900.0,0.0,100.0,0.0,"grasa","B","−5 procesado: NOVA 2, ingrediente culinario. ±0 azúcares bajo: 0 g/100 g. ±0 sal bajo: 0 g/100 g. −15 grasa saturada alto: 14 g/100 g",5,28],"Aguacate":[160.0,2.0,15.0,2.0,"grasa","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0.7 g/100 g. ±0 sal bajo: 0.01 g/100 g. −6 grasa saturada medio: 2.1 g/100 g. +8 fibra: 6.7 g/100 g",50,150],"Almendras":[600.0,21.0,53.0,5.0,"grasa","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 4.4 g/100 g. ±0 sal bajo: 0 g/100 g. −6 grasa saturada medio: 4 g/100 g. +8 fibra: 12.5 g/100 g",15,50],"Alubias cocidas (bote)":[100.0,7.0,0.6,15.0,"base","","Faltan datos de la etiqueta",200,395],"Arroz redondo Hacendado":[344.0,8.2,1.0,75.0,"base","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0.5 g/100 g. ±0 sal bajo: 0 g/100 g. ±0 grasa saturada bajo: 0.2 g/100 g",50,220],"Atún claro al natural":[110.0,25.0,1.0,0.0,"proteina","","Faltan datos de la etiqueta",80,135],"Batata doce congelada":[163.0,1.6,5.0,26.0,"base","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. −10 azúcares medio: 9.5 g/100 g. ±0 sal bajo: 0.3 g/100 g. ±0 grasa saturada bajo: 0.5 g/100 g. +4 fibra: 3.2 g/100 g",80,345],"Batido proteínas (botella)":[60.0,6.0,1.5,5.5,"proteina","","Faltan datos de la etiqueta",330,330],"Bolsita de fruta":[65.0,0.4,0.2,15.0,"fruta","","Faltan datos de la etiqueta",100,200],"Carne picada vacuno y cerdo":[230.0,18.0,17.0,0.5,"proteina","C","−20 procesado: NOVA 3, procesado. ±0 azúcares bajo: 0.3 g/100 g. −8 sal medio: 1.2 g/100 g. −15 grasa saturada alto: 7 g/100 g",100,250],"Champiñón laminado":[22.0,3.0,0.3,1.0,"verdura","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0.5 g/100 g. ±0 sal bajo: 0.01 g/100 g. ±0 grasa saturada bajo: 0.05 g/100 g",100,250],"Claras de huevo (brik)":[48.0,11.0,0.2,0.7,"proteina","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0.7 g/100 g. −8 sal medio: 0.4 g/100 g. ±0 grasa saturada bajo: 0 g/100 g",100,300],"Copos de avena Hacendado":[375.0,13.5,7.0,59.9,"base","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 1 g/100 g. ±0 sal bajo: 0.02 g/100 g. ±0 grasa saturada bajo: 1.3 g/100 g. +8 fibra: 10 g/100 g",30,60],"Creatina monohidrato":[0.0,0.0,0.0,0.0,"lacteo","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0 g/100 g. ±0 sal bajo: 0 g/100 g. ±0 grasa saturada bajo: 0 g/100 g",3,10],"Crema de cacahuete":[600.0,25.0,50.0,12.0,"grasa","","Faltan datos de la etiqueta",8,35],"Fajitas 100% integrales":[271.0,9.3,5.8,41.0,"base","C","−35 procesado: NOVA 4, ultraprocesado. ±0 azúcares bajo: 2.1 g/100 g. −8 sal medio: 1.5 g/100 g. −6 grasa saturada medio: 1.9 g/100 g. +8 fibra: 8.5 g/100 g",100,500],"Filete de pavo":[105.0,22.0,1.5,0.0,"proteina","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0 g/100 g. ±0 sal bajo: 0.15 g/100 g. ±0 grasa saturada bajo: 0.4 g/100 g",110,215],"Fuet":[440.0,25.0,37.0,2.0,"grasa","D","−35 procesado: NOVA 4, ultraprocesado. ±0 azúcares bajo: 1 g/100 g. −20 sal alto: 4 g/100 g. −15 grasa saturada alto: 14 g/100 g",15,40],"Garbanzos cocidos (bote)":[120.0,7.0,2.5,16.0,"base","","Faltan datos de la etiqueta",200,560],"Gazpacho (brik)":[40.0,0.8,2.5,3.5,"verdura","","Faltan datos de la etiqueta",150,300],"Guisantes congelados":[80.0,5.5,0.4,11.0,"verdura","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 3.5 g/100 g. ±0 sal bajo: 0.02 g/100 g. ±0 grasa saturada bajo: 0.1 g/100 g. +4 fibra: 5 g/100 g",100,220],"Huevos":[150.0,12.5,11.1,0.5,"proteina","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0.5 g/100 g. −8 sal medio: 0.4 g/100 g. −6 grasa saturada medio: 3.1 g/100 g",60,200],"Jamón serrano (lonchas)":[245.0,31.0,13.0,0.5,"proteina","C","−20 procesado: NOVA 3, procesado. ±0 azúcares bajo: 0.5 g/100 g. −20 sal alto: 4.5 g/100 g. −6 grasa saturada medio: 4.5 g/100 g",20,80],"Judías verdes congeladas":[31.0,1.9,0.2,4.2,"verdura","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 3 g/100 g. ±0 sal bajo: 0.01 g/100 g. ±0 grasa saturada bajo: 0 g/100 g",100,250],"Kéfir natural":[74.0,3.9,4.2,5.1,"lacteo","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 2.3 g/100 g. ±0 sal bajo: 0.1 g/100 g. −6 grasa saturada medio: 2.9 g/100 g",125,375],"Leche semidesnatada":[46.0,3.2,1.6,4.8,"lacteo","","Faltan datos de la etiqueta",150,450],"Lentejas cocidas (bote)":[95.0,7.0,0.5,14.0,"base","","Faltan datos de la etiqueta",200,560],"Manzana":[52.0,0.3,0.2,12.0,"fruta","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. −10 azúcares medio: 10.4 g/100 g. ±0 sal bajo: 0 g/100 g. ±0 grasa saturada bajo: 0.03 g/100 g",100,250],"Merluza congelada":[82.0,18.0,1.2,0.5,"proteina","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0.5 g/100 g. ±0 sal bajo: 0.2 g/100 g. ±0 grasa saturada bajo: 0.3 g/100 g",120,215],"Nueces":[654.0,15.0,65.0,7.0,"grasa","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 2.6 g/100 g. ±0 sal bajo: 0 g/100 g. −15 grasa saturada alto: 6.1 g/100 g. +8 fibra: 6.7 g/100 g",15,50],"Pan de semillas":[271.0,11.0,5.1,43.0,"base","C","−35 procesado: NOVA 4, ultraprocesado. ±0 azúcares bajo: 2.6 g/100 g. −8 sal medio: 1 g/100 g. ±0 grasa saturada bajo: 0.7 g/100 g. +8 fibra: 6.2 g/100 g",30,110],"Pasta integral":[350.0,13.0,2.5,63.0,"base","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 3 g/100 g. ±0 sal bajo: 0.02 g/100 g. ±0 grasa saturada bajo: 0.5 g/100 g. +8 fibra: 8 g/100 g",50,220],"Patata":[80.0,2.0,0.1,17.0,"base","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0.8 g/100 g. ±0 sal bajo: 0.01 g/100 g. ±0 grasa saturada bajo: 0.02 g/100 g",150,700],"Pavo en lonchas":[124.0,20.0,5.0,1.0,"proteina","C","−35 procesado: NOVA 4, ultraprocesado. ±0 azúcares bajo: 0 g/100 g. −8 sal medio: 0.4 g/100 g. −6 grasa saturada medio: 1.7 g/100 g",60,130],"Pechuga de pollo":[108.0,22.0,1.8,0.5,"proteina","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0 g/100 g. ±0 sal bajo: 0.2 g/100 g. ±0 grasa saturada bajo: 0.6 g/100 g",110,215],"Pimiento y cebolla":[30.0,1.0,0.2,5.5,"verdura","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 4 g/100 g. ±0 sal bajo: 0.01 g/100 g. ±0 grasa saturada bajo: 0.03 g/100 g",100,250],"Plátano":[89.0,1.1,0.3,20.0,"fruta","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. −10 azúcares medio: 12.2 g/100 g. ±0 sal bajo: 0 g/100 g. ±0 grasa saturada bajo: 0.1 g/100 g",80,110],"Proteína en polvo":[366.0,78.0,3.3,6.3,"proteina","C","−35 procesado: NOVA 4, ultraprocesado. ±0 azúcares bajo: 5 g/100 g. −8 sal medio: 0.79 g/100 g. −6 grasa saturada medio: 2.4 g/100 g",10,35],"Queso rallado (ingred.)":[380.0,26.0,29.0,2.0,"grasa","","Faltan datos de la etiqueta",8,35],"Salmón congelado hacendado":[223.0,20.0,16.0,0.0,"proteina","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0 g/100 g. ±0 sal bajo: 0.1 g/100 g. −6 grasa saturada medio: 2.3 g/100 g",110,200],"Ternera magra (babilla)":[130.0,21.0,5.0,0.5,"proteina","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0.5 g/100 g. ±0 sal bajo: 0.2 g/100 g. −6 grasa saturada medio: 2.3 g/100 g",100,190],"Tomate cherry":[20.0,1.0,0.2,3.0,"verdura","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 2.8 g/100 g. ±0 sal bajo: 0.01 g/100 g. ±0 grasa saturada bajo: 0.03 g/100 g",80,200],"Tomate frito Hacendado":[74.0,1.4,3.2,9.2,"verdura","D","−35 procesado: NOVA 4, ultraprocesado. −10 azúcares medio: 7.1 g/100 g. −8 sal medio: 1.1 g/100 g. ±0 grasa saturada bajo: 0.4 g/100 g",100,250],"Tortitas de arroz integral":[380.0,8.0,2.8,80.0,"base","B","−20 procesado: NOVA 3, procesado. ±0 azúcares bajo: 0.5 g/100 g. ±0 sal bajo: 0.02 g/100 g. ±0 grasa saturada bajo: 0.6 g/100 g. +4 fibra: 3.5 g/100 g",15,60],"Verdura congelada":[40.0,2.5,0.4,5.0,"verdura","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 2.5 g/100 g. ±0 sal bajo: 0.05 g/100 g. ±0 grasa saturada bajo: 0.1 g/100 g. +4 fibra: 3 g/100 g",100,250],"Verduras asadas (batch)":[45.0,1.5,2.0,5.0,"verdura","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 3.5 g/100 g. ±0 sal bajo: 0.1 g/100 g. ±0 grasa saturada bajo: 0.3 g/100 g",100,250],"Yogur natural":[60.0,4.0,3.0,4.5,"lacteo","","Faltan datos de la etiqueta",125,375],"Zumo de naranja exprimido":[45.0,0.7,0.2,10.4,"fruta","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. −10 azúcares medio: 8.4 g/100 g. ±0 sal bajo: 0 g/100 g. ±0 grasa saturada bajo: 0 g/100 g",150,250],"Ñoquis de patata":[174.0,4.5,0.4,37.6,"base","B","−20 procesado: NOVA 3, procesado. ±0 azúcares bajo: 0.2 g/100 g. −8 sal medio: 0.9 g/100 g. ±0 grasa saturada bajo: 0.2 g/100 g",150,500]},"bloques":{"P":{"n":"Pre-entreno","hora":"06:30","nota":"En casa, 15 min antes de salir","ops":[{"n":"Plátano y batido","it":[["Plátano",100],["Proteína en polvo",13],["Tortitas de arroz integral",30]]},{"n":"Avena líquida","it":[["Leche semidesnatada",250],["Copos de avena Hacendado",22],["Tortitas de arroz integral",20]]},{"n":"De bolsillo","it":[["Pan de semillas",50],["Crema de cacahuete",9],["Proteína en polvo",10]]}]},"D":{"n":"Desayuno post-entreno","hora":"08:45","nota":"En casa, al volver del entreno","ops":[{"n":"Tortitas de avena","it":[["Copos de avena Hacendado",55],["Claras de huevo (brik)",150],["Huevos",65],["Leche semidesnatada",150],["Plátano",100],["Pan de semillas",100],["Jamón serrano (lonchas)",50],["Aceite de oliva virgen ex.",10],["Crema de cacahuete",20],["Creatina monohidrato",5],["Zumo de naranja exprimido",200]]},{"n":"Salado","it":[["Huevos",180],["Jamón serrano (lonchas)",60],["Fuet",20],["Pan de semillas",100],["Aceite de oliva virgen ex.",15],["Yogur natural",250],["Plátano",100],["Creatina monohidrato",5],["Zumo de naranja exprimido",200]]},{"n":"Batido con prisa","it":[["Leche semidesnatada",150],["Kéfir natural",200],["Copos de avena Hacendado",55],["Plátano",100],["Crema de cacahuete",20],["Proteína en polvo",30],["Creatina monohidrato",5],["Huevos",120],["Pan de semillas",100],["Zumo de naranja exprimido",200]]},{"n":"Avena con kéfir","it":[["Copos de avena Hacendado",55],["Leche semidesnatada",150],["Kéfir natural",210],["Proteína en polvo",20],["Creatina monohidrato",5],["Huevos",120],["Pan de semillas",100],["Aceite de oliva virgen ex.",10],["Jamón serrano (lonchas)",30],["Plátano",100],["Zumo de naranja exprimido",200]]}]},"S1":{"n":"Frutos secos","hora":"17:00","nota":"1 bolsita, en la mochila","ops":[{"n":"Nueces","it":[["Nueces",40]]},{"n":"Almendras","it":[["Almendras",40]]},{"n":"Mezcla","it":[["Nueces",20],["Almendras",20]]}]},"S2":{"n":"Potito de fruta","hora":"19:30","nota":"1 potito, en la mochila","ops":[{"n":"Bolsita de fruta","it":[["Bolsita de fruta",100]]},{"n":"Bolsita grande","it":[["Bolsita de fruta",120]]},{"n":"Plátano","it":[["Plátano",95]]}]},"T2":{"n":"Segunda parada del turno","hora":"21:00","nota":"Solo el sábado, turno de 9 h","ops":[{"n":"Frutos secos y lonchas de pavo","it":[["Nueces",40],["Bolsita de fruta",100],["Tortitas de arroz integral",45],["Pavo en lonchas",70]]},{"n":"Botella y lonchas de pavo","it":[["Batido proteínas (botella)",330],["Almendras",30],["Tortitas de arroz integral",45],["Pavo en lonchas",70]]},{"n":"Fruta, almendras y lonchas de pavo","it":[["Almendras",40],["Manzana",200],["Tortitas de arroz integral",45],["Pavo en lonchas",70]]}]},"T":{"n":"Kit de turno de bar","hora":"01:00","nota":"En la mochila del trabajo","ops":[{"n":"Frutos secos, batido y lonchas de jamón","it":[["Nueces",42],["Plátano",100],["Proteína en polvo",20],["Tortitas de arroz integral",45],["Jamón serrano (lonchas)",60]]},{"n":"Botella, almendras y lonchas de jamón","it":[["Batido proteínas (botella)",330],["Almendras",38],["Bolsita de fruta",100],["Tortitas de arroz integral",45],["Jamón serrano (lonchas)",60]]},{"n":"Mezcla y lonchas de jamón","it":[["Almendras",35],["Nueces",25],["Manzana",200],["Proteína en polvo",16],["Tortitas de arroz integral",45],["Jamón serrano (lonchas)",60]]}]},"Z":{"n":"Antes de dormir","hora":"04:15","nota":"Al llegar del turno","ops":[{"n":"Kéfir con nueces","it":[["Kéfir natural",150],["Proteína en polvo",8],["Nueces",14]]},{"n":"Leche","it":[["Leche semidesnatada",300],["Proteína en polvo",19]]},{"n":"Yogur","it":[["Yogur natural",250],["Proteína en polvo",18]]}]}},"principales":[{"n":"Ñoquis con pollo","de":"C","it":[["Ñoquis de patata",260],["Pan de semillas",80],["Pechuga de pollo",185],["Verdura congelada",200],["Queso rallado (ingred.)",15],["Aceite de oliva virgen ex.",18]]},{"n":"Lentejas con huevo","de":"C","it":[["Lentejas cocidas (bote)",250],["Arroz redondo Hacendado",60],["Pan de semillas",80],["Huevos",180],["Verdura congelada",150],["Aceite de oliva virgen ex.",24]]},{"n":"Pasta con ternera","de":"C","it":[["Pasta integral",110],["Tomate frito Hacendado",100],["Pan de semillas",80],["Ternera magra (babilla)",170],["Champiñón laminado",150],["Queso rallado (ingred.)",15],["Aceite de oliva virgen ex.",10]]},{"n":"Batata con pollo","de":"C","it":[["Batata doce congelada",260],["Pan de semillas",80],["Pechuga de pollo",210],["Guisantes congelados",120],["Aceite de oliva virgen ex.",15]]},{"n":"Arroz con salmón","de":"C","it":[["Arroz redondo Hacendado",110],["Pan de semillas",80],["Salmón congelado hacendado",200],["Verdura congelada",200],["Aceite de oliva virgen ex.",5]]},{"n":"Pollo con patata y arroz","de":"C","it":[["Patata",260],["Arroz redondo Hacendado",60],["Pan de semillas",80],["Pechuga de pollo",210],["Verduras asadas (batch)",200],["Aceite de oliva virgen ex.",20]]},{"n":"Garbanzos con atún","de":"C","it":[["Garbanzos cocidos (bote)",260],["Patata",200],["Pan de semillas",80],["Atún claro al natural",110],["Verduras asadas (batch)",200],["Aceite de oliva virgen ex.",24]]},{"n":"Pasta con pollo","de":"C","it":[["Pasta integral",110],["Tomate frito Hacendado",100],["Pan de semillas",80],["Pechuga de pollo",170],["Champiñón laminado",200],["Aceite de oliva virgen ex.",15]]},{"n":"Arroz con pavo","de":"C","it":[["Arroz redondo Hacendado",110],["Pan de semillas",80],["Filete de pavo",215],["Verdura congelada",250],["Aceite de oliva virgen ex.",20]]},{"n":"Merluza con patata y arroz","de":"C","it":[["Patata",260],["Arroz redondo Hacendado",60],["Pan de semillas",80],["Merluza congelada",195],["Guisantes congelados",220],["Aceite de oliva virgen ex.",25]]},{"n":"Garbanzos con pollo","de":"C","it":[["Garbanzos cocidos (bote)",260],["Patata",200],["Pan de semillas",80],["Pechuga de pollo",170],["Tomate cherry",200],["Aceite de oliva virgen ex.",15]]},{"n":"Batata con ternera","de":"C","it":[["Batata doce congelada",260],["Pan de semillas",80],["Ternera magra (babilla)",175],["Champiñón laminado",250],["Aceite de oliva virgen ex.",20]]},{"n":"Lentejas con pavo","de":"C","it":[["Lentejas cocidas (bote)",250],["Arroz redondo Hacendado",60],["Pan de semillas",80],["Filete de pavo",130],["Verdura congelada",155],["Aceite de oliva virgen ex.",25]]},{"n":"Pasta con atún","de":"C","it":[["Pasta integral",110],["Tomate frito Hacendado",100],["Pan de semillas",80],["Atún claro al natural",135],["Tomate cherry",150],["Aceite de oliva virgen ex.",20]]},{"n":"Fajitas de pollo","de":"C","it":[["Fajitas 100% integrales",150],["Arroz redondo Hacendado",60],["Pechuga de pollo",200],["Pimiento y cebolla",250],["Tomate frito Hacendado",60],["Aceite de oliva virgen ex.",10]]},{"n":"Fajitas de ternera","de":"C","it":[["Fajitas 100% integrales",150],["Arroz redondo Hacendado",50],["Ternera magra (babilla)",170],["Pimiento y cebolla",250],["Tomate frito Hacendado",60],["Yogur natural",100]]},{"n":"Judías verdes con patata y huevo","de":"C","it":[["Judías verdes congeladas",250],["Patata",255],["Pan de semillas",75],["Arroz redondo Hacendado",50],["Huevos",65],["Claras de huevo (brik)",300],["Aceite de oliva virgen ex.",25]]},{"n":"Tortilla de patata con jamón","de":"C","it":[["Patata",255],["Pan de semillas",75],["Arroz redondo Hacendado",55],["Huevos",60],["Claras de huevo (brik)",195],["Jamón serrano (lonchas)",50],["Aceite de oliva virgen ex.",15],["Tomate cherry",200]]},{"n":"Tortilla francesa","de":"C","it":[["Huevos",65],["Claras de huevo (brik)",300],["Patata",265],["Pan de semillas",85],["Arroz redondo Hacendado",50],["Tomate cherry",200],["Aceite de oliva virgen ex.",20]]},{"n":"Gazpacho y pollo","de":"N","it":[["Gazpacho (brik)",250],["Pechuga de pollo",150],["Pan de semillas",85]]},{"n":"Arroz con pollo","de":"N","it":[["Arroz redondo Hacendado",70],["Pechuga de pollo",150],["Verdura congelada",150]]},{"n":"Atún y gazpacho","de":"N","it":[["Gazpacho (brik)",250],["Atún claro al natural",145],["Pan de semillas",85]]},{"n":"Alubias con huevo","de":"N","it":[["Alubias cocidas (bote)",240],["Huevos",120],["Claras de huevo (brik)",150],["Verdura congelada",120]]},{"n":"Ñoquis con pollo","de":"N","it":[["Ñoquis de patata",170],["Pechuga de pollo",150],["Champiñón laminado",150]]},{"n":"Patata y huevos","de":"N","it":[["Patata",230],["Huevos",120],["Filete de pavo",100]]},{"n":"Merluza con batata","de":"N","it":[["Batata doce congelada",125],["Merluza congelada",210],["Guisantes congelados",150]]},{"n":"Pasta con pavo","de":"N","it":[["Pasta integral",60],["Tomate frito Hacendado",80],["Filete de pavo",130],["Guisantes congelados",110],["Aceite de oliva virgen ex.",5]]},{"n":"Arroz con merluza","de":"N","it":[["Arroz redondo Hacendado",55],["Merluza congelada",215],["Verdura congelada",180],["Aceite de oliva virgen ex.",5]]},{"n":"Patata con atún","de":"N","it":[["Patata",275],["Atún claro al natural",105],["Huevos",70],["Tomate cherry",180]]},{"n":"Garbanzos con pavo","de":"N","it":[["Garbanzos cocidos (bote)",270],["Filete de pavo",110],["Verdura congelada",100]]},{"n":"Lentejas con pollo","de":"N","it":[["Lentejas cocidas (bote)",300],["Pechuga de pollo",125],["Champiñón laminado",100]]},{"n":"Alubias con pavo","de":"N","it":[["Alubias cocidas (bote)",330],["Filete de pavo",110],["Champiñón laminado",100]]},{"n":"Ñoquis con ternera","de":"N","it":[["Ñoquis de patata",150],["Ternera magra (babilla)",130],["Champiñón laminado",250]]},{"n":"Ensalada de garbanzos con atún","de":"N","it":[["Garbanzos cocidos (bote)",295],["Atún claro al natural",95],["Pimiento y cebolla",100]]},{"n":"Patata con pollo y verduras asadas","de":"N","it":[["Patata",265],["Pechuga de pollo",155],["Verduras asadas (batch)",100],["Queso rallado (ingred.)",15]]},{"n":"Judías verdes con patata y huevo","de":"N","it":[["Judías verdes congeladas",195],["Patata",240],["Huevos",70],["Claras de huevo (brik)",250]]},{"n":"Tortilla de patata con jamón","de":"N","it":[["Patata",275],["Huevos",60],["Claras de huevo (brik)",225],["Jamón serrano (lonchas)",20],["Tomate cherry",80]]},{"n":"Tortilla francesa","de":"N","it":[["Huevos",60],["Claras de huevo (brik)",240],["Pan de semillas",85],["Tomate cherry",200]]}],"nombres":{"P":"Pre-entreno","D":"Desayuno post-entreno","C":"Comida","S1":"Frutos secos","S2":"Potito de fruta","N":"Cena","T2":"Segunda parada del turno","T":"Kit de turno de bar","Z":"Antes de dormir"},"horas":{"P":"06:30","D":"08:45","C":"14:00","S1":"17:00","S2":"19:30","N":"22:00","T2":"21:00","T":"01:00","Z":"04:15"},"orden":["P","D","C","S1","S2","N","T2","T","Z"],"fases":{"B0":{"n":"Rearranque","f":"Sem 1-4","obj":[3050,170,80,413],"s0":1,"s1":4},"B1":{"n":"Construcción I","f":"Sem 5-12","obj":[3300,175,85,459],"s0":5,"s1":12},"B2":{"n":"Fuerza","f":"Sem 13-17","obj":[3300,178,90,445],"s0":13,"s1":17},"B3":{"n":"Construcción II","f":"Sem 18-23","obj":[3500,185,92,483],"s0":18,"s1":23},"B4":{"n":"Definición","f":"Sem 24-35","obj":[2950,200,72,375],"s0":24,"s1":35},"B5":{"n":"Pico","f":"Sem 36-39","obj":[3050,190,76,401],"s0":36,"s1":39}},"tipos":{"A":{"n":"Fuerza","d":"Lunes y miércoles","mult":0.91,"tomas":["P","D","C","S1","S2","N"]},"B":{"n":"Series y tirada larga","d":"Martes y jueves","mult":1.0,"tomas":["P","D","C","S1","S2","N"]},"C":{"n":"Fuerza y turno","d":"Viernes","mult":1.07,"tomas":["P","D","C","S1","S2","N","T"]},"D":{"n":"Turno de 9 h","d":"Sábado","mult":1.21,"tomas":["P","D","C","S1","S2","T2","T","Z"]},"E":{"n":"Descanso","d":"Domingo","mult":0.88,"tomas":["D","C","S1","S2","N"]}},"obj":{"B0|A":{"P":[236.3,12.7,4.3,35.7],"D":[1097.4,61.1,38.8,122.7],"C":[908.7,51.6,20.7,121.2],"S1":[83.6,2.4,7.9,0.8],"S2":[75.1,0.6,0.2,17.1],"N":[427.0,35.1,8.2,49.4]},"B0|B":{"P":[249.0,13.0,4.4,38.4],"D":[1134.9,63.2,39.7,128.1],"C":[1037.3,56.4,22.2,143.9],"S1":[93.6,2.7,8.8,0.9],"S2":[75.1,0.6,0.2,17.1],"N":[489.0,38.4,8.9,59.7]},"B0|C":{"P":[236.3,12.7,4.3,35.7],"D":[1097.4,61.1,38.8,122.7],"C":[898.3,51.5,19.6,121.1],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[428.0,35.1,8.2,49.6],"T":[488.3,28.8,14.6,59.4]},"B0|D":{"P":[245.2,12.8,4.3,37.7],"D":[1133.5,64.2,39.5,127.0],"C":[1023.7,59.4,21.2,140.1],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"T2":[441.6,22.1,10.6,64.3],"T":[568.0,33.2,16.2,71.1],"Z":[187.2,17.8,7.8,11.9]},"B0|E":{"D":[1113.2,61.3,38.8,126.5],"C":[975.0,53.8,20.3,135.7],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[464.8,36.7,8.6,56.1]},"B1|A":{"P":[249.0,13.0,4.4,38.4],"D":[1118.3,61.5,38.9,127.6],"C":[1009.8,54.6,21.4,141.0],"S1":[72.7,2.1,6.8,0.7],"S2":[75.1,0.6,0.2,17.1],"N":[475.8,37.0,8.7,58.1]},"B1|B":{"P":[264.6,13.5,4.5,41.4],"D":[1166.3,64.2,40.8,132.6],"C":[1140.4,59.2,24.6,160.8],"S1":[114.5,3.3,10.7,1.1],"S2":[75.1,0.6,0.2,17.1],"N":[534.2,40.2,9.4,67.6]},"B1|C":{"P":[249.0,13.0,4.4,38.4],"D":[1120.5,61.5,38.9,128.1],"C":[1011.1,54.9,20.6,142.5],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[480.7,37.3,8.8,59.0],"T":[552.1,30.6,15.2,72.0]},"B1|D":{"P":[260.9,13.3,4.5,40.8],"D":[1156.5,64.6,39.6,132.3],"C":[1131.2,62.2,22.1,161.0],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"T2":[484.4,22.6,10.7,73.9],"T":[621.6,34.1,16.6,82.5],"Z":[187.2,17.8,7.8,11.9]},"B1|E":{"D":[1139.6,61.8,39.0,132.6],"C":[1100.3,57.7,21.5,159.3],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[525.9,39.0,9.2,67.0]},"B2|A":{"P":[249.0,13.0,4.4,38.4],"D":[1131.6,62.2,40.5,126.4],"C":[1011.4,54.2,23.3,137.5],"S1":[114.5,3.3,10.7,1.1],"S2":[75.1,0.6,0.2,17.1],"N":[468.3,36.8,8.7,56.6]},"B2|B":{"P":[264.6,13.5,4.5,41.4],"D":[1174.8,65.0,41.2,133.0],"C":[1138.7,59.9,24.9,159.0],"S1":[125.4,3.6,11.8,1.2],"S2":[75.1,0.6,0.2,17.1],"N":[535.3,41.1,9.5,66.7]},"B2|C":{"P":[249.0,13.0,4.4,38.4],"D":[1127.3,62.0,39.9,126.9],"C":[999.0,54.2,21.8,137.9],"S1":[93.6,2.7,8.8,0.9],"S2":[75.1,0.6,0.2,17.1],"N":[467.7,36.8,8.6,56.6],"T":[562.1,31.0,18.1,67.7]},"B2|D":{"P":[260.9,13.3,4.5,40.8],"D":[1164.4,66.0,39.7,132.7],"C":[1129.3,63.4,22.2,159.2],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"T2":[485.4,23.7,11.0,72.6],"T":[620.4,36.0,16.8,79.9],"Z":[187.2,17.8,7.8,11.9]},"B2|E":{"D":[1149.8,62.3,40.0,132.1],"C":[1103.2,57.5,22.8,157.4],"S1":[93.6,2.7,8.8,0.9],"S2":[75.1,0.6,0.2,17.1],"N":[516.8,38.7,9.1,65.4]},"B3|A":{"P":[263.9,13.4,4.5,41.3],"D":[1152.5,62.5,40.6,131.2],"C":[1108.9,57.3,24.3,155.7],"S1":[114.5,3.3,10.7,1.1],"S2":[75.1,0.6,0.2,17.1],"N":[515.1,38.6,9.1,65.1]},"B3|B":{"P":[260.9,13.3,4.5,40.8],"D":[1202.4,67.4,42.9,133.6],"C":[1175.4,63.7,26.4,160.9],"S1":[125.4,3.6,11.8,1.2],"S2":[75.1,0.6,0.2,17.1],"N":[550.4,43.8,9.7,67.4]},"B3|C":{"P":[252.2,12.0,4.4,40.0],"D":[1150.4,62.3,40.0,132.2],"C":[1109.7,57.5,23.3,158.0],"S1":[93.6,2.7,8.8,0.9],"S2":[75.1,0.6,0.2,17.1],"N":[520.2,38.8,9.2,66.0],"T":[618.6,31.7,18.3,80.5]},"B3|D":{"P":[260.9,13.3,4.5,40.8],"D":[1173.9,67.0,40.0,133.3],"C":[1142.2,64.6,22.4,160.7],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"T2":[522.8,24.7,13.1,76.2],"T":[653.8,38.8,18.5,81.7],"Z":[193.3,19.1,7.8,12.0]},"B3|E":{"D":[1154.3,62.4,40.0,133.1],"C":[1132.5,58.0,24.2,160.9],"S1":[104.5,3.0,9.9,1.0],"S2":[75.1,0.6,0.2,17.1],"N":[529.9,39.2,9.3,67.7]},"B4|A":{"P":[223.9,12.4,4.1,33.4],"D":[1108.5,66.1,39.9,117.8],"C":[851.0,56.7,19.8,104.5],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[414.2,40.1,8.3,41.4]},"B4|B":{"P":[233.0,13.8,4.3,33.9],"D":[1151.7,70.9,40.8,122.0],"C":[959.7,64.7,21.3,119.4],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[474.3,46.1,9.0,48.4]},"B4|C":{"P":[219.8,12.2,4.1,32.7],"D":[1101.4,65.8,39.7,116.8],"C":[823.1,54.5,19.4,100.8],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[399.2,38.4,8.1,39.9],"T":[490.2,35.0,16.1,50.3]},"B4|D":{"P":[236.3,13.7,4.2,35.0],"D":[1144.5,69.6,40.5,122.1],"C":[929.1,61.6,20.8,116.2],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"T2":[404.6,24.0,10.8,52.8],"T":[545.9,38.4,17.3,57.8],"Z":[192.3,19.1,7.8,11.9]},"B4|E":{"D":[1124.8,66.4,39.9,121.6],"C":[930.5,59.2,20.6,119.3],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[451.4,41.4,8.6,48.3]},"B5|A":{"P":[230.2,12.4,4.1,34.9],"D":[1111.0,64.8,39.5,120.9],"C":[894.8,55.5,19.9,115.7],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[432.0,38.6,8.4,46.9]},"B5|B":{"P":[245.2,12.8,4.3,37.7],"D":[1147.7,67.1,40.1,126.4],"C":[1030.4,62.8,21.6,137.5],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[501.9,43.9,9.2,56.7]},"B5|C":{"P":[230.0,12.6,4.2,34.4],"D":[1106.6,63.5,39.2,121.5],"C":[903.0,54.5,19.9,118.7],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[435.6,37.8,8.4,48.5],"T":[504.7,30.9,15.4,59.7]},"B5|D":{"P":[245.2,12.8,4.3,37.7],"D":[1143.8,66.8,40.1,125.8],"C":[1014.4,61.9,21.4,135.0],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"T2":[435.0,23.5,10.9,60.8],"T":[583.0,37.5,17.0,68.7],"Z":[193.3,19.1,7.8,12.0]},"B5|E":{"D":[1129.6,65.1,39.5,125.1],"C":[983.9,58.3,20.8,132.4],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[475.4,40.3,8.8,54.6]}},"base":{"P":{"m":[250.1,13.9,5.0,36.4],"tope":30.0},"D":{"m":[1261.9,72.8,50.8,125.1],"tope":151.4},"C":{"m":[1097.6,64.6,34.4,124.4],"tope":131.7},"S1":{"m":[250.8,7.2,23.6,2.4],"tope":30.1},"S2":{"m":[75.8,0.6,0.2,17.3],"tope":25},"N":{"m":[485.2,45.7,9.3,50.8],"tope":58.2},"T2":{"m":[607.3,31.4,27.7,57.9],"tope":72.9},"T":{"m":[806.0,47.3,38.8,65.5],"tope":96.7},"Z":{"m":[218.4,20.9,9.7,12.4],"tope":26.2}}};
+const M = {"foods":{"Aceite de oliva virgen ex.":[900.0,0.0,100.0,0.0,"grasa","B","−5 procesado: NOVA 2, ingrediente culinario. ±0 azúcares bajo: 0 g/100 g. ±0 sal bajo: 0 g/100 g. −15 grasa saturada alto: 14 g/100 g",5,28],"Aguacate":[160.0,2.0,15.0,2.0,"grasa","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0.7 g/100 g. ±0 sal bajo: 0.01 g/100 g. −6 grasa saturada medio: 2.1 g/100 g. +8 fibra: 6.7 g/100 g",50,150],"Almendras":[600.0,21.0,53.0,5.0,"grasa","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 4.4 g/100 g. ±0 sal bajo: 0 g/100 g. −6 grasa saturada medio: 4 g/100 g. +8 fibra: 12.5 g/100 g",15,50],"Alubias cocidas (bote)":[100.0,7.0,0.6,15.0,"base","","Faltan datos de la etiqueta",200,395],"Arroz redondo Hacendado":[344.0,8.2,1.0,75.0,"base","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0.5 g/100 g. ±0 sal bajo: 0 g/100 g. ±0 grasa saturada bajo: 0.2 g/100 g",50,220],"Atún claro al natural":[110.0,25.0,1.0,0.0,"proteina","","Faltan datos de la etiqueta",80,135],"Batata doce congelada":[163.0,1.6,5.0,26.0,"base","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. −10 azúcares medio: 9.5 g/100 g. ±0 sal bajo: 0.3 g/100 g. ±0 grasa saturada bajo: 0.5 g/100 g. +4 fibra: 3.2 g/100 g",80,345],"Batido proteínas (botella)":[60.0,6.0,1.5,5.5,"proteina","","Faltan datos de la etiqueta",330,330],"Bolsita de fruta":[65.0,0.4,0.2,15.0,"fruta","","Faltan datos de la etiqueta",100,200],"Carne picada vacuno y cerdo":[230.0,18.0,17.0,0.5,"proteina","C","−20 procesado: NOVA 3, procesado. ±0 azúcares bajo: 0.3 g/100 g. −8 sal medio: 1.2 g/100 g. −15 grasa saturada alto: 7 g/100 g",100,250],"Champiñón laminado":[22.0,3.0,0.3,1.0,"verdura","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0.5 g/100 g. ±0 sal bajo: 0.01 g/100 g. ±0 grasa saturada bajo: 0.05 g/100 g",100,250],"Claras de huevo (brik)":[48.0,11.0,0.2,0.7,"proteina","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0.7 g/100 g. −8 sal medio: 0.4 g/100 g. ±0 grasa saturada bajo: 0 g/100 g",100,300],"Copos de avena Hacendado":[375.0,13.5,7.0,59.9,"base","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 1 g/100 g. ±0 sal bajo: 0.02 g/100 g. ±0 grasa saturada bajo: 1.3 g/100 g. +8 fibra: 10 g/100 g",30,60],"Creatina monohidrato":[0.0,0.0,0.0,0.0,"lacteo","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0 g/100 g. ±0 sal bajo: 0 g/100 g. ±0 grasa saturada bajo: 0 g/100 g",3,10],"Crema de cacahuete":[600.0,25.0,50.0,12.0,"grasa","","Faltan datos de la etiqueta",8,35],"Fajitas 100% integrales":[271.0,9.3,5.8,41.0,"base","C","−35 procesado: NOVA 4, ultraprocesado. ±0 azúcares bajo: 2.1 g/100 g. −8 sal medio: 1.5 g/100 g. −6 grasa saturada medio: 1.9 g/100 g. +8 fibra: 8.5 g/100 g",100,500],"Filete de pavo":[105.0,22.0,1.5,0.0,"proteina","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0 g/100 g. ±0 sal bajo: 0.15 g/100 g. ±0 grasa saturada bajo: 0.4 g/100 g",110,215],"Fuet":[440.0,25.0,37.0,2.0,"grasa","D","−35 procesado: NOVA 4, ultraprocesado. ±0 azúcares bajo: 1 g/100 g. −20 sal alto: 4 g/100 g. −15 grasa saturada alto: 14 g/100 g",15,40],"Garbanzos cocidos (bote)":[120.0,7.0,2.5,16.0,"base","","Faltan datos de la etiqueta",200,560],"Gazpacho (brik)":[40.0,0.8,2.5,3.5,"verdura","","Faltan datos de la etiqueta",150,300],"Guisantes congelados":[80.0,5.5,0.4,11.0,"verdura","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 3.5 g/100 g. ±0 sal bajo: 0.02 g/100 g. ±0 grasa saturada bajo: 0.1 g/100 g. +4 fibra: 5 g/100 g",100,220],"Huevos":[150.0,12.5,11.1,0.5,"proteina","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0.5 g/100 g. −8 sal medio: 0.4 g/100 g. −6 grasa saturada medio: 3.1 g/100 g",60,200],"Jamón serrano (lonchas)":[245.0,31.0,13.0,0.5,"proteina","C","−20 procesado: NOVA 3, procesado. ±0 azúcares bajo: 0.5 g/100 g. −20 sal alto: 4.5 g/100 g. −6 grasa saturada medio: 4.5 g/100 g",20,80],"Judías verdes congeladas":[31.0,1.9,0.2,4.2,"verdura","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 3 g/100 g. ±0 sal bajo: 0.01 g/100 g. ±0 grasa saturada bajo: 0 g/100 g",100,250],"Kéfir natural":[74.0,3.9,4.2,5.1,"lacteo","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 2.3 g/100 g. ±0 sal bajo: 0.1 g/100 g. −6 grasa saturada medio: 2.9 g/100 g",125,375],"Leche semidesnatada":[46.0,3.2,1.6,4.8,"lacteo","","Faltan datos de la etiqueta",150,450],"Lentejas cocidas (bote)":[95.0,7.0,0.5,14.0,"base","","Faltan datos de la etiqueta",200,560],"Manzana":[52.0,0.3,0.2,12.0,"fruta","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. −10 azúcares medio: 10.4 g/100 g. ±0 sal bajo: 0 g/100 g. ±0 grasa saturada bajo: 0.03 g/100 g",100,250],"Merluza congelada":[82.0,18.0,1.2,0.5,"proteina","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0.5 g/100 g. ±0 sal bajo: 0.2 g/100 g. ±0 grasa saturada bajo: 0.3 g/100 g",120,215],"Nueces":[654.0,15.0,65.0,7.0,"grasa","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 2.6 g/100 g. ±0 sal bajo: 0 g/100 g. −15 grasa saturada alto: 6.1 g/100 g. +8 fibra: 6.7 g/100 g",15,50],"Pan de semillas":[271.0,11.0,5.1,43.0,"base","C","−35 procesado: NOVA 4, ultraprocesado. ±0 azúcares bajo: 2.6 g/100 g. −8 sal medio: 1 g/100 g. ±0 grasa saturada bajo: 0.7 g/100 g. +8 fibra: 6.2 g/100 g",30,110],"Pasta integral":[350.0,13.0,2.5,63.0,"base","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 3 g/100 g. ±0 sal bajo: 0.02 g/100 g. ±0 grasa saturada bajo: 0.5 g/100 g. +8 fibra: 8 g/100 g",50,220],"Patata":[80.0,2.0,0.1,17.0,"base","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0.8 g/100 g. ±0 sal bajo: 0.01 g/100 g. ±0 grasa saturada bajo: 0.02 g/100 g",150,700],"Pavo en lonchas":[124.0,20.0,5.0,1.0,"proteina","C","−35 procesado: NOVA 4, ultraprocesado. ±0 azúcares bajo: 0 g/100 g. −8 sal medio: 0.4 g/100 g. −6 grasa saturada medio: 1.7 g/100 g",60,130],"Pechuga de pollo":[108.0,22.0,1.8,0.5,"proteina","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0 g/100 g. ±0 sal bajo: 0.2 g/100 g. ±0 grasa saturada bajo: 0.6 g/100 g",110,215],"Pimiento y cebolla":[30.0,1.0,0.2,5.5,"verdura","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 4 g/100 g. ±0 sal bajo: 0.01 g/100 g. ±0 grasa saturada bajo: 0.03 g/100 g",100,250],"Plátano":[89.0,1.1,0.3,20.0,"fruta","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. −10 azúcares medio: 12.2 g/100 g. ±0 sal bajo: 0 g/100 g. ±0 grasa saturada bajo: 0.1 g/100 g",80,110],"Proteína en polvo":[366.0,78.0,3.3,6.3,"proteina","C","−35 procesado: NOVA 4, ultraprocesado. ±0 azúcares bajo: 5 g/100 g. −8 sal medio: 0.79 g/100 g. −6 grasa saturada medio: 2.4 g/100 g",10,35],"Queso rallado (ingred.)":[380.0,26.0,29.0,2.0,"grasa","","Faltan datos de la etiqueta",8,35],"Salmón congelado hacendado":[223.0,20.0,16.0,0.0,"proteina","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0 g/100 g. ±0 sal bajo: 0.1 g/100 g. −6 grasa saturada medio: 2.3 g/100 g",110,200],"Ternera magra (babilla)":[130.0,21.0,5.0,0.5,"proteina","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 0.5 g/100 g. ±0 sal bajo: 0.2 g/100 g. −6 grasa saturada medio: 2.3 g/100 g",100,190],"Tomate cherry":[20.0,1.0,0.2,3.0,"verdura","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 2.8 g/100 g. ±0 sal bajo: 0.01 g/100 g. ±0 grasa saturada bajo: 0.03 g/100 g",80,200],"Tomate frito Hacendado":[74.0,1.4,3.2,9.2,"verdura","D","−35 procesado: NOVA 4, ultraprocesado. −10 azúcares medio: 7.1 g/100 g. −8 sal medio: 1.1 g/100 g. ±0 grasa saturada bajo: 0.4 g/100 g",100,250],"Tortitas de arroz integral":[380.0,8.0,2.8,80.0,"base","B","−20 procesado: NOVA 3, procesado. ±0 azúcares bajo: 0.5 g/100 g. ±0 sal bajo: 0.02 g/100 g. ±0 grasa saturada bajo: 0.6 g/100 g. +4 fibra: 3.5 g/100 g",15,60],"Verdura congelada":[40.0,2.5,0.4,5.0,"verdura","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 2.5 g/100 g. ±0 sal bajo: 0.05 g/100 g. ±0 grasa saturada bajo: 0.1 g/100 g. +4 fibra: 3 g/100 g",100,250],"Verduras asadas (batch)":[45.0,1.5,2.0,5.0,"verdura","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. ±0 azúcares bajo: 3.5 g/100 g. ±0 sal bajo: 0.1 g/100 g. ±0 grasa saturada bajo: 0.3 g/100 g",100,250],"Yogur natural":[60.0,4.0,3.0,4.5,"lacteo","","Faltan datos de la etiqueta",125,375],"Zumo de naranja exprimido":[45.0,0.7,0.2,10.4,"fruta","A","±0 procesado: NOVA 1, sin procesar o mínimamente procesado. −10 azúcares medio: 8.4 g/100 g. ±0 sal bajo: 0 g/100 g. ±0 grasa saturada bajo: 0 g/100 g",150,250],"Ñoquis de patata":[174.0,4.5,0.4,37.6,"base","B","−20 procesado: NOVA 3, procesado. ±0 azúcares bajo: 0.2 g/100 g. −8 sal medio: 0.9 g/100 g. ±0 grasa saturada bajo: 0.2 g/100 g",150,500]},"bloques":{"P":{"n":"Pre-entreno","hora":"06:30","nota":"En casa, 15 min antes de salir","ops":[{"n":"Plátano y batido","it":[["Plátano",100],["Proteína en polvo",13],["Tortitas de arroz integral",30]]},{"n":"Avena líquida","it":[["Leche semidesnatada",250],["Copos de avena Hacendado",22],["Tortitas de arroz integral",20]]},{"n":"De bolsillo","it":[["Pan de semillas",50],["Crema de cacahuete",9],["Proteína en polvo",10]]}]},"D":{"n":"Desayuno post-entreno","hora":"08:45","nota":"En casa, al volver del entreno","ops":[{"n":"Tortitas de avena","it":[["Copos de avena Hacendado",55],["Claras de huevo (brik)",150],["Huevos",65],["Leche semidesnatada",150],["Plátano",100],["Pan de semillas",100],["Jamón serrano (lonchas)",50],["Aceite de oliva virgen ex.",10],["Crema de cacahuete",20],["Creatina monohidrato",5],["Zumo de naranja exprimido",200]]},{"n":"Salado","it":[["Huevos",180],["Jamón serrano (lonchas)",60],["Fuet",20],["Pan de semillas",100],["Aceite de oliva virgen ex.",15],["Yogur natural",250],["Plátano",100],["Creatina monohidrato",5],["Zumo de naranja exprimido",200]]},{"n":"Batido con prisa","it":[["Leche semidesnatada",150],["Kéfir natural",200],["Copos de avena Hacendado",55],["Plátano",100],["Crema de cacahuete",20],["Proteína en polvo",30],["Creatina monohidrato",5],["Huevos",120],["Pan de semillas",100],["Zumo de naranja exprimido",200]]},{"n":"Avena con kéfir","it":[["Copos de avena Hacendado",55],["Leche semidesnatada",150],["Kéfir natural",210],["Proteína en polvo",20],["Creatina monohidrato",5],["Huevos",120],["Pan de semillas",100],["Aceite de oliva virgen ex.",10],["Jamón serrano (lonchas)",30],["Plátano",100],["Zumo de naranja exprimido",200]]}]},"S1":{"n":"Frutos secos","hora":"17:00","nota":"1 bolsita, en la mochila","ops":[{"n":"Nueces","it":[["Nueces",40]]},{"n":"Almendras","it":[["Almendras",40]]},{"n":"Mezcla","it":[["Nueces",20],["Almendras",20]]}]},"S2":{"n":"Potito de fruta","hora":"19:30","nota":"1 potito, en la mochila","ops":[{"n":"Bolsita de fruta","it":[["Bolsita de fruta",100]]},{"n":"Bolsita grande","it":[["Bolsita de fruta",120]]},{"n":"Plátano","it":[["Plátano",95]]}]},"T2":{"n":"Segunda parada del turno","hora":"21:00","nota":"Solo el sábado, turno de 9 h","ops":[{"n":"Frutos secos y lonchas de pavo","it":[["Nueces",40],["Bolsita de fruta",100],["Tortitas de arroz integral",45],["Pavo en lonchas",70]]},{"n":"Botella y lonchas de pavo","it":[["Batido proteínas (botella)",330],["Almendras",30],["Tortitas de arroz integral",45],["Pavo en lonchas",70]]},{"n":"Fruta, almendras y lonchas de pavo","it":[["Almendras",40],["Manzana",200],["Tortitas de arroz integral",45],["Pavo en lonchas",70]]}]},"T":{"n":"Kit de turno de bar","hora":"01:00","nota":"En la mochila del trabajo","ops":[{"n":"Frutos secos, batido y lonchas de jamón","it":[["Nueces",42],["Plátano",100],["Proteína en polvo",20],["Tortitas de arroz integral",45],["Jamón serrano (lonchas)",60]]},{"n":"Botella, almendras y lonchas de jamón","it":[["Batido proteínas (botella)",330],["Almendras",38],["Bolsita de fruta",100],["Tortitas de arroz integral",45],["Jamón serrano (lonchas)",60]]},{"n":"Mezcla y lonchas de jamón","it":[["Almendras",35],["Nueces",25],["Manzana",200],["Proteína en polvo",16],["Tortitas de arroz integral",45],["Jamón serrano (lonchas)",60]]}]},"Z":{"n":"Antes de dormir","hora":"04:15","nota":"Al llegar del turno","ops":[{"n":"Kéfir con nueces","it":[["Kéfir natural",150],["Proteína en polvo",8],["Nueces",14]]},{"n":"Leche","it":[["Leche semidesnatada",300],["Proteína en polvo",19]]},{"n":"Yogur","it":[["Yogur natural",250],["Proteína en polvo",18]]}]}},"principales":[{"n":"Ñoquis con pollo","de":"C","it":[["Ñoquis de patata",260],["Pan de semillas",80],["Pechuga de pollo",185],["Verdura congelada",200],["Queso rallado (ingred.)",15],["Aceite de oliva virgen ex.",18]]},{"n":"Lentejas con huevo","de":"C","it":[["Lentejas cocidas (bote)",250],["Arroz redondo Hacendado",60],["Pan de semillas",80],["Huevos",180],["Verdura congelada",150],["Aceite de oliva virgen ex.",24]]},{"n":"Pasta con ternera","de":"C","it":[["Pasta integral",110],["Tomate frito Hacendado",100],["Pan de semillas",80],["Ternera magra (babilla)",170],["Champiñón laminado",150],["Queso rallado (ingred.)",15],["Aceite de oliva virgen ex.",10]]},{"n":"Batata con pollo","de":"C","it":[["Batata doce congelada",260],["Pan de semillas",80],["Pechuga de pollo",210],["Guisantes congelados",120],["Aceite de oliva virgen ex.",15]]},{"n":"Arroz con salmón","de":"C","it":[["Arroz redondo Hacendado",110],["Pan de semillas",80],["Salmón congelado hacendado",200],["Verdura congelada",200],["Aceite de oliva virgen ex.",5]]},{"n":"Pollo con patata y arroz","de":"C","it":[["Patata",260],["Arroz redondo Hacendado",60],["Pan de semillas",80],["Pechuga de pollo",210],["Verduras asadas (batch)",200],["Aceite de oliva virgen ex.",20]]},{"n":"Garbanzos con atún","de":"C","it":[["Garbanzos cocidos (bote)",260],["Patata",200],["Pan de semillas",80],["Atún claro al natural",110],["Verduras asadas (batch)",200],["Aceite de oliva virgen ex.",24]]},{"n":"Pasta con pollo","de":"C","it":[["Pasta integral",110],["Tomate frito Hacendado",100],["Pan de semillas",80],["Pechuga de pollo",170],["Champiñón laminado",200],["Aceite de oliva virgen ex.",15]]},{"n":"Arroz con pavo","de":"C","it":[["Arroz redondo Hacendado",110],["Pan de semillas",80],["Filete de pavo",215],["Verdura congelada",250],["Aceite de oliva virgen ex.",20]]},{"n":"Merluza con patata y arroz","de":"C","it":[["Patata",260],["Arroz redondo Hacendado",60],["Pan de semillas",80],["Merluza congelada",195],["Guisantes congelados",220],["Aceite de oliva virgen ex.",25]]},{"n":"Garbanzos con pollo","de":"C","it":[["Garbanzos cocidos (bote)",260],["Patata",200],["Pan de semillas",80],["Pechuga de pollo",170],["Tomate cherry",200],["Aceite de oliva virgen ex.",15]]},{"n":"Batata con ternera","de":"C","it":[["Batata doce congelada",260],["Pan de semillas",80],["Ternera magra (babilla)",175],["Champiñón laminado",250],["Aceite de oliva virgen ex.",20]]},{"n":"Lentejas con pavo","de":"C","it":[["Lentejas cocidas (bote)",250],["Arroz redondo Hacendado",60],["Pan de semillas",80],["Filete de pavo",130],["Verdura congelada",155],["Aceite de oliva virgen ex.",25]]},{"n":"Pasta con atún","de":"C","it":[["Pasta integral",110],["Tomate frito Hacendado",100],["Pan de semillas",80],["Atún claro al natural",135],["Tomate cherry",150],["Aceite de oliva virgen ex.",20]]},{"n":"Fajitas de pollo","de":"C","it":[["Fajitas 100% integrales",150],["Arroz redondo Hacendado",60],["Pechuga de pollo",200],["Pimiento y cebolla",250],["Tomate frito Hacendado",60],["Aceite de oliva virgen ex.",10]]},{"n":"Fajitas de ternera","de":"C","it":[["Fajitas 100% integrales",150],["Arroz redondo Hacendado",50],["Ternera magra (babilla)",170],["Pimiento y cebolla",250],["Tomate frito Hacendado",60],["Yogur natural",100]]},{"n":"Judías verdes con patata y huevo","de":"C","it":[["Judías verdes congeladas",250],["Patata",255],["Pan de semillas",75],["Arroz redondo Hacendado",50],["Huevos",65],["Claras de huevo (brik)",300],["Aceite de oliva virgen ex.",25]]},{"n":"Tortilla de patata con jamón","de":"C","it":[["Patata",255],["Pan de semillas",75],["Arroz redondo Hacendado",55],["Huevos",60],["Claras de huevo (brik)",195],["Jamón serrano (lonchas)",50],["Aceite de oliva virgen ex.",15],["Tomate cherry",200]]},{"n":"Tortilla francesa","de":"C","it":[["Huevos",65],["Claras de huevo (brik)",300],["Patata",265],["Pan de semillas",85],["Arroz redondo Hacendado",50],["Tomate cherry",200],["Aceite de oliva virgen ex.",20]]},{"n":"Gazpacho y pollo","de":"N","it":[["Gazpacho (brik)",250],["Pechuga de pollo",150],["Pan de semillas",85]]},{"n":"Arroz con pollo","de":"N","it":[["Arroz redondo Hacendado",70],["Pechuga de pollo",150],["Verdura congelada",150]]},{"n":"Atún y gazpacho","de":"N","it":[["Gazpacho (brik)",250],["Atún claro al natural",145],["Pan de semillas",85]]},{"n":"Alubias con huevo","de":"N","it":[["Alubias cocidas (bote)",240],["Huevos",120],["Claras de huevo (brik)",150],["Verdura congelada",120]]},{"n":"Ñoquis con pollo","de":"N","it":[["Ñoquis de patata",170],["Pechuga de pollo",150],["Champiñón laminado",150]]},{"n":"Patata y huevos","de":"N","it":[["Patata",230],["Huevos",120],["Filete de pavo",100]]},{"n":"Merluza con batata","de":"N","it":[["Batata doce congelada",125],["Merluza congelada",210],["Guisantes congelados",150]]},{"n":"Pasta con pavo","de":"N","it":[["Pasta integral",60],["Tomate frito Hacendado",80],["Filete de pavo",130],["Guisantes congelados",110],["Aceite de oliva virgen ex.",5]]},{"n":"Arroz con merluza","de":"N","it":[["Arroz redondo Hacendado",55],["Merluza congelada",215],["Verdura congelada",180],["Aceite de oliva virgen ex.",5]]},{"n":"Patata con atún","de":"N","it":[["Patata",275],["Atún claro al natural",105],["Huevos",70],["Tomate cherry",180]]},{"n":"Garbanzos con pavo","de":"N","it":[["Garbanzos cocidos (bote)",270],["Filete de pavo",110],["Verdura congelada",100]]},{"n":"Lentejas con pollo","de":"N","it":[["Lentejas cocidas (bote)",300],["Pechuga de pollo",125],["Champiñón laminado",100]]},{"n":"Alubias con pavo","de":"N","it":[["Alubias cocidas (bote)",330],["Filete de pavo",110],["Champiñón laminado",100]]},{"n":"Ñoquis con ternera","de":"N","it":[["Ñoquis de patata",150],["Ternera magra (babilla)",130],["Champiñón laminado",250]]},{"n":"Ensalada de garbanzos con atún","de":"N","it":[["Garbanzos cocidos (bote)",295],["Atún claro al natural",95],["Pimiento y cebolla",100]]},{"n":"Patata con pollo y verduras asadas","de":"N","it":[["Patata",265],["Pechuga de pollo",155],["Verduras asadas (batch)",100],["Queso rallado (ingred.)",15]]},{"n":"Judías verdes con patata y huevo","de":"N","it":[["Judías verdes congeladas",195],["Patata",240],["Huevos",70],["Claras de huevo (brik)",250]]},{"n":"Tortilla de patata con jamón","de":"N","it":[["Patata",275],["Huevos",60],["Claras de huevo (brik)",225],["Jamón serrano (lonchas)",20],["Tomate cherry",80]]},{"n":"Tortilla francesa","de":"N","it":[["Huevos",60],["Claras de huevo (brik)",240],["Pan de semillas",85],["Tomate cherry",200]]}],"nombres":{"P":"Pre-entreno","D":"Desayuno post-entreno","C":"Comida","S1":"Frutos secos","S2":"Potito de fruta","N":"Cena","T2":"Segunda parada del turno","T":"Kit de turno de bar","Z":"Antes de dormir"},"horas":{"P":"06:30","D":"08:45","C":"14:00","S1":"17:00","S2":"19:30","N":"22:00","T2":"21:00","T":"01:00","Z":"04:15"},"orden":["P","D","C","S1","S2","N","T2","T","Z"],"fases":{"B0":{"n":"Rearranque","f":"Sem 1-4","obj":[3050,170,80,413],"s0":1,"s1":4},"B1":{"n":"Construcción I","f":"Sem 5-12","obj":[3300,175,85,459],"s0":5,"s1":12},"B2":{"n":"Fuerza","f":"Sem 13-17","obj":[3300,178,90,445],"s0":13,"s1":17},"B3":{"n":"Construcción II","f":"Sem 18-23","obj":[3500,185,92,483],"s0":18,"s1":23},"B4":{"n":"Definición","f":"Sem 24-35","obj":[2950,200,72,375],"s0":24,"s1":35},"B5":{"n":"Pico","f":"Sem 36-39","obj":[3050,190,76,401],"s0":36,"s1":39}},"tipos":{"A":{"n":"Fuerza","d":"Lunes y miércoles","mult":0.91,"tomas":["P","D","C","S1","S2","N"]},"B":{"n":"Series y tirada larga","d":"Martes y jueves","mult":1.0,"tomas":["P","D","C","S1","S2","N"]},"C":{"n":"Fuerza y turno","d":"Viernes","mult":1.07,"tomas":["P","D","C","S1","S2","N","T"]},"D":{"n":"Turno de 9 h","d":"Sábado","mult":1.21,"tomas":["P","D","C","S1","S2","T2","T","Z"]},"E":{"n":"Descanso","d":"Domingo","mult":0.88,"tomas":["D","C","S1","S2","N"]}},"obj":{"B0|A":{"P":[236.3,12.7,4.3,35.7],"D":[1097.4,61.1,38.8,122.7],"C":[908.7,51.6,20.7,121.2],"S1":[83.6,2.4,7.9,0.8],"S2":[75.1,0.6,0.2,17.1],"N":[427.0,35.1,8.2,49.4]},"B0|B":{"P":[249.0,13.0,4.4,38.4],"D":[1134.9,63.2,39.7,128.1],"C":[1037.3,56.4,22.2,143.9],"S1":[93.6,2.7,8.8,0.9],"S2":[75.1,0.6,0.2,17.1],"N":[489.0,38.4,8.9,59.7]},"B0|C":{"P":[236.3,12.7,4.3,35.7],"D":[1097.4,61.1,38.8,122.7],"C":[898.3,51.5,19.6,121.1],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[428.0,35.1,8.2,49.6],"T":[488.3,28.8,14.6,59.4]},"B0|D":{"P":[245.2,12.8,4.3,37.7],"D":[1133.5,64.2,39.5,127.0],"C":[1023.7,59.4,21.2,140.1],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"T2":[441.6,22.1,10.6,64.3],"T":[568.0,33.2,16.2,71.1],"Z":[187.2,17.8,7.8,11.9]},"B0|E":{"D":[1113.2,61.3,38.8,126.5],"C":[975.0,53.8,20.3,135.7],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[464.8,36.7,8.6,56.1]},"B1|A":{"P":[249.0,13.0,4.4,38.4],"D":[1118.3,61.5,38.9,127.6],"C":[1009.8,54.6,21.4,141.0],"S1":[72.7,2.1,6.8,0.7],"S2":[75.1,0.6,0.2,17.1],"N":[475.8,37.0,8.7,58.1]},"B1|B":{"P":[264.6,13.5,4.5,41.4],"D":[1166.3,64.2,40.8,132.6],"C":[1140.4,59.2,24.6,160.8],"S1":[114.5,3.3,10.7,1.1],"S2":[75.1,0.6,0.2,17.1],"N":[534.2,40.2,9.4,67.6]},"B1|C":{"P":[249.0,13.0,4.4,38.4],"D":[1120.5,61.5,38.9,128.1],"C":[1011.1,54.9,20.6,142.5],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[480.7,37.3,8.8,59.0],"T":[552.1,30.6,15.2,72.0]},"B1|D":{"P":[260.9,13.3,4.5,40.8],"D":[1156.5,64.6,39.6,132.3],"C":[1131.2,62.2,22.1,161.0],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"T2":[484.4,22.6,10.7,73.9],"T":[621.6,34.1,16.6,82.5],"Z":[187.2,17.8,7.8,11.9]},"B1|E":{"D":[1139.6,61.8,39.0,132.6],"C":[1100.3,57.7,21.5,159.3],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[525.9,39.0,9.2,67.0]},"B2|A":{"P":[249.0,13.0,4.4,38.4],"D":[1131.6,62.2,40.5,126.4],"C":[1011.4,54.2,23.3,137.5],"S1":[114.5,3.3,10.7,1.1],"S2":[75.1,0.6,0.2,17.1],"N":[468.3,36.8,8.7,56.6]},"B2|B":{"P":[264.6,13.5,4.5,41.4],"D":[1174.8,65.0,41.2,133.0],"C":[1138.7,59.9,24.9,159.0],"S1":[125.4,3.6,11.8,1.2],"S2":[75.1,0.6,0.2,17.1],"N":[535.3,41.1,9.5,66.7]},"B2|C":{"P":[249.0,13.0,4.4,38.4],"D":[1127.3,62.0,39.9,126.9],"C":[999.0,54.2,21.8,137.9],"S1":[93.6,2.7,8.8,0.9],"S2":[75.1,0.6,0.2,17.1],"N":[467.7,36.8,8.6,56.6],"T":[562.1,31.0,18.1,67.7]},"B2|D":{"P":[260.9,13.3,4.5,40.8],"D":[1164.4,66.0,39.7,132.7],"C":[1129.3,63.4,22.2,159.2],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"T2":[485.4,23.7,11.0,72.6],"T":[620.4,36.0,16.8,79.9],"Z":[187.2,17.8,7.8,11.9]},"B2|E":{"D":[1149.8,62.3,40.0,132.1],"C":[1103.2,57.5,22.8,157.4],"S1":[93.6,2.7,8.8,0.9],"S2":[75.1,0.6,0.2,17.1],"N":[516.8,38.7,9.1,65.4]},"B3|A":{"P":[263.9,13.4,4.5,41.3],"D":[1152.5,62.5,40.6,131.2],"C":[1108.9,57.3,24.3,155.7],"S1":[114.5,3.3,10.7,1.1],"S2":[75.1,0.6,0.2,17.1],"N":[515.1,38.6,9.1,65.1]},"B3|B":{"P":[260.9,13.3,4.5,40.8],"D":[1202.4,67.4,42.9,133.6],"C":[1175.4,63.7,26.4,160.9],"S1":[125.4,3.6,11.8,1.2],"S2":[75.1,0.6,0.2,17.1],"N":[550.4,43.8,9.7,67.4]},"B3|C":{"P":[252.2,12.0,4.4,40.0],"D":[1150.4,62.3,40.0,132.2],"C":[1109.7,57.5,23.3,158.0],"S1":[93.6,2.7,8.8,0.9],"S2":[75.1,0.6,0.2,17.1],"N":[520.2,38.8,9.2,66.0],"T":[618.6,31.7,18.3,80.5]},"B3|D":{"P":[260.9,13.3,4.5,40.8],"D":[1173.9,67.0,40.0,133.3],"C":[1142.2,64.6,22.4,160.7],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"T2":[522.8,24.7,13.1,76.2],"T":[653.8,38.8,18.5,81.7],"Z":[193.3,19.1,7.8,12.0]},"B3|E":{"D":[1154.3,62.4,40.0,133.1],"C":[1132.5,58.0,24.2,160.9],"S1":[104.5,3.0,9.9,1.0],"S2":[75.1,0.6,0.2,17.1],"N":[529.9,39.2,9.3,67.7]},"B4|A":{"P":[223.9,12.4,4.1,33.4],"D":[1108.5,66.1,39.9,117.8],"C":[851.0,56.7,19.8,104.5],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[414.2,40.1,8.3,41.4]},"B4|B":{"P":[233.0,13.8,4.3,33.9],"D":[1151.7,70.9,40.8,122.0],"C":[959.7,64.7,21.3,119.4],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[474.3,46.1,9.0,48.4]},"B4|C":{"P":[219.8,12.2,4.1,32.7],"D":[1101.4,65.8,39.7,116.8],"C":[823.1,54.5,19.4,100.8],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[399.2,38.4,8.1,39.9],"T":[490.2,35.0,16.1,50.3]},"B4|D":{"P":[236.3,13.7,4.2,35.0],"D":[1144.5,69.6,40.5,122.1],"C":[929.1,61.6,20.8,116.2],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"T2":[404.6,24.0,10.8,52.8],"T":[545.9,38.4,17.3,57.8],"Z":[192.3,19.1,7.8,11.9]},"B4|E":{"D":[1124.8,66.4,39.9,121.6],"C":[930.5,59.2,20.6,119.3],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[451.4,41.4,8.6,48.3]},"B5|A":{"P":[230.2,12.4,4.1,34.9],"D":[1111.0,64.8,39.5,120.9],"C":[894.8,55.5,19.9,115.7],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[432.0,38.6,8.4,46.9]},"B5|B":{"P":[245.2,12.8,4.3,37.7],"D":[1147.7,67.1,40.1,126.4],"C":[1030.4,62.8,21.6,137.5],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[501.9,43.9,9.2,56.7]},"B5|C":{"P":[230.0,12.6,4.2,34.4],"D":[1106.6,63.5,39.2,121.5],"C":[903.0,54.5,19.9,118.7],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[435.6,37.8,8.4,48.5],"T":[504.7,30.9,15.4,59.7]},"B5|D":{"P":[245.2,12.8,4.3,37.7],"D":[1143.8,66.8,40.1,125.8],"C":[1014.4,61.9,21.4,135.0],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"T2":[435.0,23.5,10.9,60.8],"T":[583.0,37.5,17.0,68.7],"Z":[193.3,19.1,7.8,12.0]},"B5|E":{"D":[1129.6,65.1,39.5,125.1],"C":[983.9,58.3,20.8,132.4],"S1":[62.7,1.8,5.9,0.6],"S2":[75.1,0.6,0.2,17.1],"N":[475.4,40.3,8.8,54.6]}},"base":{"P":{"m":[250.1,13.9,5.0,36.4],"tope":30.0},"D":{"m":[1261.9,72.8,50.8,125.1],"tope":151.4},"C":{"m":[1097.6,64.6,34.4,124.4],"tope":131.7},"S1":{"m":[250.8,7.2,23.6,2.4],"tope":30.1},"S2":{"m":[75.8,0.6,0.2,17.3],"tope":25},"N":{"m":[485.2,45.7,9.3,50.8],"tope":58.2},"T2":{"m":[607.3,31.4,27.7,57.9],"tope":72.9},"T":{"m":[806.0,47.3,38.8,65.5],"tope":96.7},"Z":{"m":[218.4,20.9,9.7,12.4],"tope":26.2}},"sesiones":{"L":"fuerza","M":"carrera","X":"fuerza","J":"carrera","V":"fuerza"}};
 // Plazos y reajuste dinámico del plan (v2.6). Sin pantalla y sin almacenamiento:
 // solo la cuenta. La misma lógica está en menu/plazos.py, que es la que usa la
 // verificación (menu/ver_plazos.py). Si cambias una, cambia la otra.
@@ -2442,6 +2458,146 @@ const MIS_PLATOS = (function(){
   return {lista, uno, deTomas, enPlan, nombreOcupado, pon, quita, paraCopia, recupera, totales, revisa, csv, ficha, fichaDe};
 })();
 
+// Dieta y entreno modulares (v3.9.4). Sin pantalla: solo la cuenta.
+// La verificación está en menu/ver_modulos.py.
+//
+// Qué hace:
+//   1. Dice qué partes de la app usa cada persona: entreno y dieta, solo entreno
+//      o solo dieta (usa).
+//   2. Permite mover las sesiones entre los días de lunes a viernes, desde una
+//      semana en adelante; las semanas anteriores siguen con el orden que tenían
+//      (aplicar, mover, restablecer).
+//   3. Dice qué tipo de día de dieta toca cada fecha según la sesión que cae ese
+//      día (tipoDieta): de lunes a jueves, fuerza es tipo A y carrera tipo B; el
+//      viernes, el sábado y el domingo no cambian porque manda el turno o el descanso.
+// Reglas fijas:
+//   Nunca modifica lo que recibe: mover, restablecer y conUso devuelven una copia.
+//   Quien llama decide si la guarda en localStorage (clave modulos_v1).
+//   Sin nada guardado todo queda como en el plan: mismo orden y misma dieta.
+//   Si lo guardado no encaja con el plan (otro número de sesiones, códigos que no
+//   existen), se ignora y se usa el plan tal cual.
+//   Las fechas son texto AAAA-MM-DD.
+// Formato guardado: {v:1, uso:"ambos"|"entreno"|"dieta",
+//                    cambios:[{desde:"AAAA-MM-DD" (un lunes), orden:["L","X","M","J","V"]}]}
+//   orden[i] es el código de la sesión que se hace el día i (0 = lunes).
+
+const MODULOS = (function(){
+  const CLAVE = "modulos_v1";
+  const USOS = ["ambos", "entreno", "dieta"];
+  const NOMBRES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+  const TIPO_NATURAL = ["A", "B", "A", "B", "C", "D", "E"];   // tipo de día de dieta, 0 = lunes
+  const HUECOS_LIBRES = 4;   // de lunes a jueves la dieta sigue a la sesión; viernes en adelante, no
+
+  const esFecha = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const z2 = n => String(n).padStart(2, "0");
+  const deIso = s => { const [a, m, d] = s.split("-").map(Number); return new Date(a, m - 1, d); };
+  const iso = d => d.getFullYear() + "-" + z2(d.getMonth() + 1) + "-" + z2(d.getDate());
+  const diaSemana = s => (deIso(s).getDay() + 6) % 7;
+  const lunesDe = s => { const d = deIso(s); d.setDate(d.getDate() - diaSemana(s)); return iso(d); };
+  const clon = o => JSON.parse(JSON.stringify(o));
+
+  function vacio(){ return {v:1, uso:"ambos", cambios:[]}; }
+
+  // Lo guardado, limpio: nunca falla, como mucho devuelve el vacío
+  function normaliza(mod){
+    const m = vacio();
+    if(!mod || typeof mod !== "object" || mod.v !== 1) return m;
+    if(USOS.indexOf(mod.uso) >= 0) m.uso = mod.uso;
+    if(Array.isArray(mod.cambios)){
+      mod.cambios.forEach(c => {
+        if(c && esFecha(c.desde) && Array.isArray(c.orden) && c.orden.every(x => typeof x === "string"))
+          m.cambios.push({desde: lunesDe(c.desde), orden: c.orden.slice()});
+      });
+      m.cambios.sort((a, b) => a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0);
+    }
+    return m;
+  }
+
+  function lee(storage){
+    try{ const t = (storage || localStorage).getItem(CLAVE); return normaliza(t ? JSON.parse(t) : null); }
+    catch(e){ return vacio(); }
+  }
+  function guarda(mod, storage){
+    try{ (storage || localStorage).setItem(CLAVE, JSON.stringify(normaliza(mod))); return true; }
+    catch(e){ return false; }
+  }
+
+  function usa(mod, parte){ const u = normaliza(mod).uso; return u === "ambos" || u === parte; }
+  function conUso(mod, uso){ const m = normaliza(mod); if(USOS.indexOf(uso) >= 0) m.uso = uso; return m; }
+
+  // true si orden es una reordenación exacta de los códigos del plan
+  function encaja(orden, dias){
+    if(!Array.isArray(orden) || orden.length !== dias.length) return false;
+    const a = orden.slice().sort(), b = dias.map(d => d.cod).sort();
+    return a.every((x, i) => x === b[i]);
+  }
+
+  // Orden que vale la semana de `fecha`, o null si es el del plan
+  function ordenDe(mod, fecha, dias){
+    const m = normaliza(mod), lun = esFecha(fecha) ? lunesDe(fecha) : null;
+    let o = null;
+    m.cambios.forEach(c => { if(!lun || c.desde <= lun) o = c.orden; });
+    if(!o || !encaja(o, dias)) return null;
+    return dias.every((d, i) => d.cod === o[i]) ? null : o;
+  }
+
+  // aplicar(dias, mod, fecha) -> copia de dias con las sesiones en su día de esa semana.
+  //   Cada sesión conserva su código (cod) y su contenido; cambia `dia` (el nombre
+  //   del día en que cae) y se añade `natural` con el código del día de siempre.
+  //   Sin fecha, vale el último cambio guardado.
+  function aplicar(dias, mod, fecha){
+    const base = clon(dias || []);
+    const o = ordenDe(mod, fecha, base);
+    if(!o) return base;
+    return o.map((cod, i) => {
+      const d = clon(base.filter(x => x.cod === cod)[0]);
+      d.natural = base[i].cod;
+      if(i < NOMBRES.length) d.dia = NOMBRES[i];
+      return d;
+    });
+  }
+
+  // mover(mod, fecha, i, j, dias) -> copia con las sesiones de los días i y j
+  //   (0 = lunes, hasta 4 = viernes) intercambiadas desde la semana de `fecha`.
+  function mover(mod, fecha, i, j, dias){
+    const m = normaliza(mod), n = (dias || []).length;
+    if(!esFecha(fecha) || !(i >= 0 && i < n && j >= 0 && j < n) || i === j) return m;
+    const o = (ordenDe(m, fecha, dias) || dias.map(d => d.cod)).slice();
+    const t = o[i]; o[i] = o[j]; o[j] = t;
+    return conOrden(m, fecha, o, dias);
+  }
+
+  // restablecer(mod, fecha, dias) -> copia con el orden del plan desde la semana de `fecha`
+  function restablecer(mod, fecha, dias){
+    return esFecha(fecha) ? conOrden(normaliza(mod), fecha, dias.map(d => d.cod), dias) : normaliza(mod);
+  }
+
+  function conOrden(m, fecha, o, dias){
+    const lun = lunesDe(fecha);
+    m.cambios = m.cambios.filter(c => c.desde < lun);
+    const antes = ordenDe(m, lun, dias) || dias.map(d => d.cod);
+    if(!antes.every((x, i) => x === o[i])) m.cambios.push({desde: lun, orden: o});
+    return m;
+  }
+
+  // tipoDieta(mod, fecha, sesiones, dias) -> letra del tipo de día de dieta (A a E).
+  //   sesiones = {cod: "fuerza"|"carrera"}; dias = plan de días (por defecto, el de
+  //   las claves de `sesiones`). Sin cambios, el tipo de siempre de ese día.
+  function tipoDieta(mod, fecha, sesiones, dias){
+    const k = diaSemana(fecha), nat = TIPO_NATURAL[k];
+    if(k >= HUECOS_LIBRES || !sesiones) return nat;
+    const plan = dias || Object.keys(sesiones).map(cod => ({cod}));
+    const o = ordenDe(mod, fecha, plan);
+    if(!o) return nat;
+    const t = sesiones[o[k]];
+    return t === "fuerza" ? "A" : t === "carrera" ? "B" : nat;
+  }
+
+  return {CLAVE, NOMBRES, TIPO_NATURAL, vacio, normaliza, lee, guarda, usa, conUso,
+          ordenDe, aplicar, mover, restablecer, tipoDieta};
+})();
+if (typeof module !== "undefined") module.exports = MODULOS;
+
 // Menús v2.3: lista del día, calculadora de raciones, diario, tus productos escaneados
 // y tus platos. Los datos del plan (M) los genera menu/payload3.py. La cuenta de
 // raciones está en menu/calculadora.js (CALC), la cámara en menu/escaner.js (ESCANER)
@@ -2451,7 +2607,6 @@ const MIS_PLATOS = (function(){
 const DIAS_SEM = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
 const CORTO = ["D","L","M","X","J","V","S"];
 const MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
-const TIPO_DE = {1:"A",2:"B",3:"A",4:"B",5:"C",6:"D",0:"E"};   // getDay() -> tipo de día
 const KEY = "diario_v1", KEY_EXTRA = "menu_extra_v1", KEY_REG = "registro_v1", KEY_PROD = "mis_productos_v1";
 const KEY_HORA = "horario_v1";   // v3.9.3: tus horas de cada toma, {v:1, h:{toma:"HH:MM"}}
 const DETALLE_DIAS = 14;          // días con detalle; lo anterior se resume por semanas
@@ -2540,7 +2695,11 @@ function faseDe(f){
 }
 function dia(f){ return D.dias[f] || null; }
 function faseDia(f){ const d=dia(f); return (d && d.fase) || faseDe(f); }
-function tipoDia(f){ const d=dia(f); return (d && d.tipo) || TIPO_DE[deIso(f).getDay()]; }
+// v3.9.4: si las sesiones se han movido de día, el tipo de dieta sigue a la sesión (MODULOS)
+let modC = null;
+function modulos(){ return modC || (modC = MODULOS.lee()); }
+function tipoAuto(f){ return MODULOS.tipoDieta(modulos(), f, M.sesiones); }
+function tipoDia(f){ const d=dia(f); return (d && d.tipo) || tipoAuto(f); }
 function tomas(f){ return M.tipos[tipoDia(f)].tomas; }
 // v2.6: los avisos de plazos tocan el objetivo de dos formas. Las kcal extra del bloque
 // (aviso de peso aplicado) escalan todas las tomas de hoy en adelante. Y lo que vas a
@@ -2569,10 +2728,13 @@ function objToma(f, b){
   return k===1 ? o : o.map(v=>v*k);
 }
 function pesoDe(f){ const r = regCache(); let p = null; ((r && r.peso) || []).forEach(x=>{ if(x.f<=f && (!p || x.f>p.f)) p = x; }); return p ? p.kg : 0; }
-// Sesión prevista cuando el tipo del día se cambió a mano en Menús (undefined = la que toca por fecha)
+// Sesión prevista de un día (undefined = la que toca por fecha en el plan): la que cae ese día si
+// las sesiones se han movido, u otra si el tipo del día se cambió a mano en Menús
 function sesionDeTipo(t, f){
-  if(t === TIPO_DE[deIso(f).getDay()]) return undefined;
-  const nat = ["L","M","X","J","V"][(deIso(f).getDay()+6)%7];
+  const k = (deIso(f).getDay()+6)%7;
+  const orden = MODULOS.ordenDe(modulos(), f, Object.keys(M.sesiones).map(cod=>({cod})));
+  if(t === tipoAuto(f)) return orden && k<5 ? orden[k] : undefined;
+  const nat = (orden || ["L","M","X","J","V"])[k];
   return t==="A" ? (nat==="L"||nat==="X" ? nat : "L") : t==="B" ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
 }
 // Ajuste de un día con lo elegido en la pregunta diaria. Vale también para días pasados:
@@ -3738,8 +3900,10 @@ function pintaAjustes(){
 }
 // Si El entreno cambia lo que vas a hacer hoy o aplicas un aviso, se repinta con el nuevo objetivo
 window.addEventListener("gd:plazos", ()=>{ render(); });
+// v3.9.4: se han movido las sesiones de día
+window.addEventListener("gd:modulos", ()=>{ render(); });
 
-function render(){ regC = null; ajMemo = {}; pintaCabecera(); pintaResumen(); pintaAjustes(); pintaTomas(); pintaMisPlatos(); pintaProductos(); pintaSemana(); }
+function render(){ regC = null; ajMemo = {}; modC = null; pintaCabecera(); pintaResumen(); pintaAjustes(); pintaTomas(); pintaMisPlatos(); pintaProductos(); pintaSemana(); }
 compacta();
 render();
 
@@ -4317,6 +4481,146 @@ const PLAZOS = (function(){
 })();
 if (typeof module !== "undefined") module.exports = PLAZOS;
 
+// Dieta y entreno modulares (v3.9.4). Sin pantalla: solo la cuenta.
+// La verificación está en menu/ver_modulos.py.
+//
+// Qué hace:
+//   1. Dice qué partes de la app usa cada persona: entreno y dieta, solo entreno
+//      o solo dieta (usa).
+//   2. Permite mover las sesiones entre los días de lunes a viernes, desde una
+//      semana en adelante; las semanas anteriores siguen con el orden que tenían
+//      (aplicar, mover, restablecer).
+//   3. Dice qué tipo de día de dieta toca cada fecha según la sesión que cae ese
+//      día (tipoDieta): de lunes a jueves, fuerza es tipo A y carrera tipo B; el
+//      viernes, el sábado y el domingo no cambian porque manda el turno o el descanso.
+// Reglas fijas:
+//   Nunca modifica lo que recibe: mover, restablecer y conUso devuelven una copia.
+//   Quien llama decide si la guarda en localStorage (clave modulos_v1).
+//   Sin nada guardado todo queda como en el plan: mismo orden y misma dieta.
+//   Si lo guardado no encaja con el plan (otro número de sesiones, códigos que no
+//   existen), se ignora y se usa el plan tal cual.
+//   Las fechas son texto AAAA-MM-DD.
+// Formato guardado: {v:1, uso:"ambos"|"entreno"|"dieta",
+//                    cambios:[{desde:"AAAA-MM-DD" (un lunes), orden:["L","X","M","J","V"]}]}
+//   orden[i] es el código de la sesión que se hace el día i (0 = lunes).
+
+const MODULOS = (function(){
+  const CLAVE = "modulos_v1";
+  const USOS = ["ambos", "entreno", "dieta"];
+  const NOMBRES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+  const TIPO_NATURAL = ["A", "B", "A", "B", "C", "D", "E"];   // tipo de día de dieta, 0 = lunes
+  const HUECOS_LIBRES = 4;   // de lunes a jueves la dieta sigue a la sesión; viernes en adelante, no
+
+  const esFecha = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const z2 = n => String(n).padStart(2, "0");
+  const deIso = s => { const [a, m, d] = s.split("-").map(Number); return new Date(a, m - 1, d); };
+  const iso = d => d.getFullYear() + "-" + z2(d.getMonth() + 1) + "-" + z2(d.getDate());
+  const diaSemana = s => (deIso(s).getDay() + 6) % 7;
+  const lunesDe = s => { const d = deIso(s); d.setDate(d.getDate() - diaSemana(s)); return iso(d); };
+  const clon = o => JSON.parse(JSON.stringify(o));
+
+  function vacio(){ return {v:1, uso:"ambos", cambios:[]}; }
+
+  // Lo guardado, limpio: nunca falla, como mucho devuelve el vacío
+  function normaliza(mod){
+    const m = vacio();
+    if(!mod || typeof mod !== "object" || mod.v !== 1) return m;
+    if(USOS.indexOf(mod.uso) >= 0) m.uso = mod.uso;
+    if(Array.isArray(mod.cambios)){
+      mod.cambios.forEach(c => {
+        if(c && esFecha(c.desde) && Array.isArray(c.orden) && c.orden.every(x => typeof x === "string"))
+          m.cambios.push({desde: lunesDe(c.desde), orden: c.orden.slice()});
+      });
+      m.cambios.sort((a, b) => a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0);
+    }
+    return m;
+  }
+
+  function lee(storage){
+    try{ const t = (storage || localStorage).getItem(CLAVE); return normaliza(t ? JSON.parse(t) : null); }
+    catch(e){ return vacio(); }
+  }
+  function guarda(mod, storage){
+    try{ (storage || localStorage).setItem(CLAVE, JSON.stringify(normaliza(mod))); return true; }
+    catch(e){ return false; }
+  }
+
+  function usa(mod, parte){ const u = normaliza(mod).uso; return u === "ambos" || u === parte; }
+  function conUso(mod, uso){ const m = normaliza(mod); if(USOS.indexOf(uso) >= 0) m.uso = uso; return m; }
+
+  // true si orden es una reordenación exacta de los códigos del plan
+  function encaja(orden, dias){
+    if(!Array.isArray(orden) || orden.length !== dias.length) return false;
+    const a = orden.slice().sort(), b = dias.map(d => d.cod).sort();
+    return a.every((x, i) => x === b[i]);
+  }
+
+  // Orden que vale la semana de `fecha`, o null si es el del plan
+  function ordenDe(mod, fecha, dias){
+    const m = normaliza(mod), lun = esFecha(fecha) ? lunesDe(fecha) : null;
+    let o = null;
+    m.cambios.forEach(c => { if(!lun || c.desde <= lun) o = c.orden; });
+    if(!o || !encaja(o, dias)) return null;
+    return dias.every((d, i) => d.cod === o[i]) ? null : o;
+  }
+
+  // aplicar(dias, mod, fecha) -> copia de dias con las sesiones en su día de esa semana.
+  //   Cada sesión conserva su código (cod) y su contenido; cambia `dia` (el nombre
+  //   del día en que cae) y se añade `natural` con el código del día de siempre.
+  //   Sin fecha, vale el último cambio guardado.
+  function aplicar(dias, mod, fecha){
+    const base = clon(dias || []);
+    const o = ordenDe(mod, fecha, base);
+    if(!o) return base;
+    return o.map((cod, i) => {
+      const d = clon(base.filter(x => x.cod === cod)[0]);
+      d.natural = base[i].cod;
+      if(i < NOMBRES.length) d.dia = NOMBRES[i];
+      return d;
+    });
+  }
+
+  // mover(mod, fecha, i, j, dias) -> copia con las sesiones de los días i y j
+  //   (0 = lunes, hasta 4 = viernes) intercambiadas desde la semana de `fecha`.
+  function mover(mod, fecha, i, j, dias){
+    const m = normaliza(mod), n = (dias || []).length;
+    if(!esFecha(fecha) || !(i >= 0 && i < n && j >= 0 && j < n) || i === j) return m;
+    const o = (ordenDe(m, fecha, dias) || dias.map(d => d.cod)).slice();
+    const t = o[i]; o[i] = o[j]; o[j] = t;
+    return conOrden(m, fecha, o, dias);
+  }
+
+  // restablecer(mod, fecha, dias) -> copia con el orden del plan desde la semana de `fecha`
+  function restablecer(mod, fecha, dias){
+    return esFecha(fecha) ? conOrden(normaliza(mod), fecha, dias.map(d => d.cod), dias) : normaliza(mod);
+  }
+
+  function conOrden(m, fecha, o, dias){
+    const lun = lunesDe(fecha);
+    m.cambios = m.cambios.filter(c => c.desde < lun);
+    const antes = ordenDe(m, lun, dias) || dias.map(d => d.cod);
+    if(!antes.every((x, i) => x === o[i])) m.cambios.push({desde: lun, orden: o});
+    return m;
+  }
+
+  // tipoDieta(mod, fecha, sesiones, dias) -> letra del tipo de día de dieta (A a E).
+  //   sesiones = {cod: "fuerza"|"carrera"}; dias = plan de días (por defecto, el de
+  //   las claves de `sesiones`). Sin cambios, el tipo de siempre de ese día.
+  function tipoDieta(mod, fecha, sesiones, dias){
+    const k = diaSemana(fecha), nat = TIPO_NATURAL[k];
+    if(k >= HUECOS_LIBRES || !sesiones) return nat;
+    const plan = dias || Object.keys(sesiones).map(cod => ({cod}));
+    const o = ordenDe(mod, fecha, plan);
+    if(!o) return nat;
+    const t = sesiones[o[k]];
+    return t === "fuerza" ? "A" : t === "carrera" ? "B" : nat;
+  }
+
+  return {CLAVE, NOMBRES, TIPO_NATURAL, vacio, normaliza, lee, guarda, usa, conUso,
+          ordenDe, aplicar, mover, restablecer, tipoDieta};
+})();
+if (typeof module !== "undefined") module.exports = MODULOS;
+
 let fase = "F0", dia = 0;   // dia: 0-4 de lunes a viernes, -1 el fin de semana (descanso)
 
 const el = (t,c,x)=>{const n=document.createElement(t); if(c)n.className=c;
@@ -4350,7 +4654,7 @@ function pintaFases(){
 function pintaDias(){
   const box = $("dias");
   box.replaceChildren();
-  E.dias.forEach((d,i)=>{
+  diasDe(hoy()).forEach((d,i)=>{
     const b = el("button","dia-btn");
     b.setAttribute("role","tab");
     b.setAttribute("aria-selected", i===dia?"true":"false");
@@ -4374,7 +4678,7 @@ function pintaSesion(){
     box.append(c);
     return;
   }
-  const d = E.dias[dia], f = E.fases[fase];
+  const d = diasDe(hoy())[dia], f = E.fases[fase];
 
   const top = el("div","ses-top");
   const izq = el("div");
@@ -4552,7 +4856,6 @@ const MES_C = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov"
 const DIA_L = ["lunes","martes","miércoles","jueves","viernes","sábado","domingo"];
 const TIPOS_ACT = [["caminar","Caminar"],["carrera","Carrera"],["bici","Bici"],["fuerza","Fuerza"],["natacion","Natación"],["deporte","Deporte"],["otro","Otro"]];
 const INTS_ACT = [["suave","Suave"],["media","Media"],["alta","Alta"]];
-const PLAN_E = {dias: E.dias.map(d=>({cod:d.cod, n:d.n, tipo:d.tipo}))};
 const z2 = n=>String(n).padStart(2,"0");
 const isoF = d=>d.getFullYear()+"-"+z2(d.getMonth()+1)+"-"+z2(d.getDate());
 const deIso = s=>{ const [a,m,d]=s.split("-").map(Number); return new Date(a,m-1,d); };
@@ -4562,7 +4865,21 @@ const lunesDe = s=>{ const d=deIso(s); d.setDate(d.getDate()-(d.getDay()+6)%7); 
 const cortaF = s=>{ const d=deIso(s); return d.getDate()+" "+MES_C[d.getMonth()]; };
 const nfe = n=>Math.round(n).toLocaleString("es-ES");
 const esFecha = s=>typeof s==="string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
-const idxDia = cod=>E.dias.findIndex(x=>x.cod===cod);
+// v3.9.4: las sesiones pueden cambiar de día (menu/modulos.js). diasDe(fecha) es el plan de esa semana,
+// con el índice igual al día de la semana (0 = lunes). El contenido de una sesión se busca por cod.
+let cacheDias = {};
+function diasDe(f){
+  const l = lunesDe(f);
+  return cacheDias[l] || (cacheDias[l] = MODULOS.aplicar(E.dias, MODULOS.lee(), l));
+}
+const planDe = f=>({dias: diasDe(f).map(d=>({cod:d.cod, n:d.n, tipo:d.tipo}))});
+const sesionCod = cod=>E.dias.find(x=>x.cod===cod);
+const idxHoy = cod=>diasDe(hoy()).findIndex(x=>x.cod===cod);
+// Sesión apuntada hoy: «Lo que toca» sigue a la sesión de hoy aunque se haya movido después
+function codApuntado(d){
+  const w = (new Date().getDay()+6)%7;
+  return d.modo==="plan" && d.sesion && w<5 ? diasDe(hoy())[w].cod : d.sesion;
+}
 
 function leeJ(k){ try{ const t=localStorage.getItem(k); if(t){ const d=JSON.parse(t); if(d) return d; } }catch(e){} return null; }
 function leeReg(){ const d = leeJ(KEY_REG); return d && d.v===1 ? d : null; }
@@ -4603,8 +4920,8 @@ let editandoQ = false, subQ = null;
 function textoDia(d){
   if(d.modo==="descanso") return "Descanso";
   if(d.modo==="otra" && d.act) return (d.act.nombre || "Otra actividad")+", "+d.act.min+" min";
-  const i = idxDia(d.sesion);
-  return i>=0 ? E.dias[i].n : "Descanso";
+  const s = sesionCod(codApuntado(d));
+  return s ? s.n : "Descanso";
 }
 function guardaDia(d){
   const r = leeReg() || regVacio(), h = hoy();
@@ -4613,7 +4930,7 @@ function guardaDia(d){
   if(!esFecha(r.plazos_desde)) r.plazos_desde = h;
   if(!guardaReg(r)) return false;
   editandoQ = false; subQ = null;
-  const i = idxDia(d.sesion); if(i>=0) dia = i;
+  const i = idxHoy(d.sesion); if(i>=0) dia = i;
   render();
   return true;
 }
@@ -4621,7 +4938,7 @@ function pintaPregunta(){
   const box = $("hoyq"); box.replaceChildren();
   if(registroIlegible()){ box.append(el("p","hq-err","No se puede leer el registro: no se guarda nada.")); return; }
   const r = leeReg(), h = hoy(), d = r && r.dias && r.dias[h];
-  const w = (new Date().getDay()+6)%7, cod = w<5 ? E.dias[w].cod : null;
+  const w = (new Date().getDay()+6)%7, semana = diasDe(h), cod = w<5 ? semana[w].cod : null;
   if(d && d.modo && !editandoQ){
     const f = el("div","hq-lin");
     f.append(el("span","et","Hoy"), el("b",null,textoDia(d)));
@@ -4639,14 +4956,14 @@ function pintaPregunta(){
     b.addEventListener("click", fn); ops.append(b);
   };
   const m = d && d.modo;
-  op("Lo que toca", cod ? E.dias[w].n : "Fin de semana", m==="plan", ()=>guardaDia({modo:"plan", sesion:cod}));
+  op("Lo que toca", cod ? semana[w].n : "Fin de semana", m==="plan", ()=>guardaDia({modo:"plan", sesion:cod}));
   op("Otro entreno", "del plan", subQ==="otro" || m==="otro_plan", ()=>{ subQ = "otro"; pintaPregunta(); });
   op("Otra actividad", null, subQ==="otra" || m==="otra", ()=>{ subQ = "otra"; pintaPregunta(); });
   op("Descanso", null, m==="descanso", ()=>guardaDia({modo:"descanso", sesion:null}));
   c.append(ops);
   if(subQ==="otro"){
     const ch = el("div","hq-chips");
-    E.dias.forEach(x=>{
+    semana.forEach(x=>{
       const b = el("button","chip",x.n); b.type = "button";
       b.setAttribute("aria-selected", d && d.modo==="otro_plan" && d.sesion===x.cod ? "true":"false");
       b.addEventListener("click", ()=>guardaDia({modo:"otro_plan", sesion:x.cod}));
@@ -4705,7 +5022,8 @@ function propuestas(r){
   const h = hoy(), des = desdeDe(r), out = [];
   try{
     // primero la del día (reentrada o recuperar) y luego la de la semana (repetir o alargar)
-    [PLAZOS.propuestaDia(r, h, PLAN_E, des), PLAZOS.propuestaSemana(r, h, PLAN_E, des)].forEach(p=>{
+    // cada una con el orden de la semana que mira: la de hoy y la anterior
+    [PLAZOS.propuestaDia(r, h, planDe(h), des), PLAZOS.propuestaSemana(r, h, planDe(sumaDias(lunesDe(h), -7)), des)].forEach(p=>{
       if(p && !(r.descartes && r.descartes[claveAviso(p)])) out.push(p);
     });
   }catch(e){}
@@ -4740,7 +5058,7 @@ function pintaAvisos(){
       let n; try{ n = p.aplicar(r2); }catch(e){ return; }
       if(guardaReg(n)){
         hechos.push({texto:p.texto, tipo:p.tipo, prop:p});
-        const dd = n.dias && n.dias[hoy()]; const i = dd ? idxDia(dd.sesion) : -1; if(i>=0) dia = i;
+        const dd = n.dias && n.dias[hoy()]; const i = dd ? idxHoy(dd.sesion) : -1; if(i>=0) dia = i;
         render();
       }
     }, true],
@@ -4800,11 +5118,14 @@ function extraDesde(r, bloque, f){
     (a && !a.deshecho && a.que==="kcal" && a.bloque===bloque && typeof a.f==="string" && a.f<=f && a.antes && a.despues) ? s+(a.despues.kcal-a.antes.kcal) : s, 0);
 }
 function kcTipo(fase, tipo){ const o = MO.obj[fase+"|"+tipo], t = MO.tipos[tipo]; return o && t ? t.tomas.reduce((a,b)=>a+(o[b]?o[b][0]:0), 0) : 0; }
-// Sesión prevista cuando el tipo del día se cambió a mano en Menús (undefined = la que toca por fecha). Igual que en a2.js
+// Sesión prevista de un día (undefined = la que toca por fecha en el plan): la que cae ese día si
+// las sesiones se han movido, u otra si el tipo del día se cambió a mano en Menús. Igual que en a2.js
 function sesionDeTipo(t, f){
-  const wd = deIso(f).getDay();
-  if(t === ({1:"A",2:"B",3:"A",4:"B",5:"C",6:"D",0:"E"})[wd]) return undefined;
-  const nat = ["L","M","X","J","V"][(wd+6)%7];
+  const k = (deIso(f).getDay()+6)%7, mod = MODULOS.lee();
+  const tipos = E.dias.reduce((o,d)=>{ o[d.cod] = d.tipo; return o; }, {});
+  const orden = MODULOS.ordenDe(mod, f, E.dias);
+  if(t === MODULOS.tipoDieta(mod, f, tipos, E.dias)) return orden && k<5 ? orden[k] : undefined;
+  const nat = (orden || ["L","M","X","J","V"])[k];
   return t==="A" ? (nat==="L"||nat==="X" ? nat : "L") : t==="B" ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
 }
 function pesoDe(r, f){ let p = null; (Array.isArray(r.peso) ? r.peso : []).forEach(x=>{ if(x && x.f<=f && (!p || x.f>p.f)) p = x; }); return p ? p.kg : 0; }
@@ -4849,7 +5170,7 @@ function contexto(r){
   return ctx;
 }
 function adhDe(lun, ctx){
-  if(!ctx.adh[lun]){ try{ ctx.adh[lun] = PLAZOS.adherencia(ctx.r, lun, PLAN_E); }catch(e){ ctx.adh[lun] = {detalle:[]}; } }
+  if(!ctx.adh[lun]){ try{ ctx.adh[lun] = PLAZOS.adherencia(ctx.r, lun, planDe(lun)); }catch(e){ ctx.adh[lun] = {detalle:[]}; } }
   return ctx.adh[lun];
 }
 function marcasDia(f, h, ctx){
@@ -4859,7 +5180,7 @@ function marcasDia(f, h, ctx){
              falta:false, prev:null, ajuste:false, dieta:dietaDe(f, h, ctx)};
   const hecho = m.fuerza || m.carrera || m.otra;
   if(k<5 && !hecho && !m.descanso){
-    if(f >= h) m.prev = E.dias[k].tipo==="carrera" ? "pc" : "pf";
+    if(f >= h) m.prev = diasDe(f)[k].tipo==="carrera" ? "pc" : "pf";
     else if(esFecha(r.inicio)){
       const det = adhDe(lunesDe(f), ctx).detalle[k];
       if(det && det.prevista && det.valor===0) m.falta = true;
@@ -4932,12 +5253,12 @@ function detalleDia(f, r, h, ctx){
       x.cal===true ? ()=>quitaApunte("carrera", x.id, "esta carrera") : null));
   const dd = r.dias && r.dias[f];
   if(dd && dd.hecho && !(ctx.ses[f]||[]).length && !(ctx.car[f]||[]).length){
-    const ih = idxDia(dd.sesion);
-    linea((ih>=0 ? E.dias[ih].n : "Entreno")+", marcada a mano");
+    const sm = sesionCod(dd.sesion);
+    linea((sm ? sm.n : "Entreno")+", marcada a mano");
   }
   if(dd && dd.modo==="otra" && dd.act) linea("Otra: "+(dd.act.nombre||"actividad")+", "+dd.act.min+" min, "+dd.act.int);
   if(dd && dd.modo==="descanso") linea("Descanso");
-  if(m.falta) linea("Tocaba "+E.dias[k].n+" y no se hizo.");
+  if(m.falta) linea("Tocaba "+diasDe(f)[k].n+" y no se hizo.");
   if(m.dieta){
     linea("Dieta: "+nfe(m.dieta.kc)+" de "+nfe(m.dieta.obj)+" kcal, proteína "+nfe(m.dieta.p)+" de "+nfe(m.dieta.objP)+" g"+
           (m.dieta.estado ? ", "+({ok:"cumplida", corta:"corta", pasada:"pasada"})[m.dieta.estado] : ""));
@@ -4983,7 +5304,7 @@ let apF = null, apTipo = null, apCod = null, apEj = [], apDur = "", apAb = {0:tr
 function apNuevaSesion(r, f, cod){
   apCod = cod;
   const fe = E.fases[faseDeFecha(r, f)];
-  const d = E.dias[idxDia(cod)];
+  const d = sesionCod(cod);
   apEj = d.ej.map(([t,n])=>({n:n, t:t, series:Array.from({length:fe.esquema[t][0]}, ()=>({kg:"", reps:""}))}));
   apAb = {0:true};
 }
@@ -4999,9 +5320,13 @@ function pintaApuntar(c, f, r){
       else{
         apTipo = tipo;
         if(tipo==="entreno"){
-          const nat = k<5 && E.dias[k].tipo==="fuerza" ? E.dias[k].cod : E.dias.find(x=>x.tipo==="fuerza").cod;
+          const toca = k<5 ? diasDe(f)[k] : null;
+          const nat = toca && toca.tipo==="fuerza" ? toca.cod : E.dias.find(x=>x.tipo==="fuerza").cod;
           apNuevaSesion(r, f, nat); apDur = "";
-        } else apCar = {tipo: k===1 ? "Calidad" : k===3 ? "Tirada larga" : "Rodaje", km:"", min:""};
+        } else {
+          const toca = k<5 ? diasDe(f)[k].cod : null;
+          apCar = {tipo: toca==="M" ? "Calidad" : toca==="J" ? "Tirada larga" : "Rodaje", km:"", min:""};
+        }
       }
       pintaCalendario();
     });
@@ -5046,7 +5371,7 @@ function formApEntreno(f, r){
   const w = el("div","hq-form");
   const l1 = el("label","full","Sesión del plan");
   const sel = el("select");
-  E.dias.filter(x=>x.tipo==="fuerza").forEach(x=>{ const o = el("option",null,x.dia+": "+x.n); o.value = x.cod; sel.append(o); });
+  diasDe(f).filter(x=>x.tipo==="fuerza").forEach(x=>{ const o = el("option",null,x.dia+": "+x.n); o.value = x.cod; sel.append(o); });
   sel.value = apCod; l1.append(sel); w.append(l1);
   sel.addEventListener("change", ()=>{ apNuevaSesion(r, f, sel.value); pintaCalendario(); });
   const l2 = el("label","full","Duración en minutos (opcional)");
@@ -5080,7 +5405,7 @@ function formApEntreno(f, r){
     if(!ej.length) return apAviso(f, "Apunta las repeticiones de al menos una serie.");
     if(registroIlegible()) return apAviso(f, "No se puede leer el registro.");
     const r2 = leeReg() || regVacio();
-    const d = E.dias[idxDia(apCod)], mn = numA(apDur);
+    const d = diasDe(f).find(x=>x.cod===apCod), mn = numA(apDur);
     r2.sesiones = Array.isArray(r2.sesiones) ? r2.sesiones : [];
     const nueva = {id:Date.now(), fecha:f, fase:faseDeFecha(r2, f), dia:d.cod, nombre:d.dia+": "+d.n,
       dur: mn>0 ? Math.round(mn*60) : 0, ej:ej, abd:null, cal:true};
@@ -5106,7 +5431,7 @@ function guardaCambio(f, dia){
   if(!nr){ cambMsg = {f:f, t:"No se puede guardar este cambio."}; pintaCalendario(); return; }
   if(!guardaReg(nr)){ cambMsg = {f:f, t:"No se pudo guardar."}; pintaCalendario(); return; }
   let idx = [];
-  try{ idx = PLAZOS.revisarAjustes(nr, f, PLAN_E, esFecha(nr.plazos_desde) ? nr.plazos_desde : undefined) || []; }catch(e){}
+  try{ idx = PLAZOS.revisarAjustes(nr, f, planDe(f), esFecha(nr.plazos_desde) ? nr.plazos_desde : undefined) || []; }catch(e){}
   cambF = null; cambSub = null; cambMsg = null;
   cambAv = idx.length ? {f:f, idx:idx} : null;
   render();
@@ -5140,7 +5465,7 @@ function pintaCambio(c, f, r, h, ctx, dd){
     }
     c.append(fila); return;
   }
-  const k = (deIso(f).getDay()+6)%7, cod = k<5 ? E.dias[k].cod : null;
+  const k = (deIso(f).getDay()+6)%7, semana = diasDe(f), cod = k<5 ? semana[k].cod : null;
   const pasado = f < h, sinSes = !(ctx.ses[f]||[]).length && !(ctx.car[f]||[]).length;
   const manual = pasado && sinSes ? {hecho:true} : {};
   const cuerpo = el("div","hq");
@@ -5153,14 +5478,14 @@ function pintaCambio(c, f, r, h, ctx, dd){
     b.setAttribute("aria-pressed", activo ? "true":"false");
     b.addEventListener("click", fn); ops.append(b);
   };
-  op("Lo que toca", cod ? E.dias[k].n : "Fin de semana", m==="plan", ()=>guardaCambio(f, Object.assign({modo:"plan", sesion:cod}, manual)));
+  op("Lo que toca", cod ? semana[k].n : "Fin de semana", m==="plan", ()=>guardaCambio(f, Object.assign({modo:"plan", sesion:cod}, manual)));
   op("Otro entreno", "del plan", cambSub==="otro" || m==="otro_plan", ()=>{ cambSub = "otro"; pintaCalendario(); });
   op("Otra actividad", null, cambSub==="otra" || m==="otra", ()=>{ cambSub = "otra"; pintaCalendario(); });
   op("Descanso", null, m==="descanso", ()=>guardaCambio(f, {modo:"descanso", sesion:null}));
   cuerpo.append(ops);
   if(cambSub==="otro"){
     const ch = el("div","hq-chips");
-    E.dias.forEach(x=>{
+    semana.forEach(x=>{
       const b = el("button","chip",x.n); b.type = "button";
       b.setAttribute("aria-selected", dd && dd.modo==="otro_plan" && dd.sesion===x.cod ? "true":"false");
       b.addEventListener("click", ()=>guardaCambio(f, Object.assign({modo:"otro_plan", sesion:x.cod}, manual)));
@@ -5183,7 +5508,45 @@ function pintaV26(){
 window.addEventListener("gd:peso", ()=>{ if(!silencio) pintaV26(); });
 window.addEventListener("gd:registro", ()=>{ if(!silencio) pintaV26(); });
 
-function render(){ pintaFases(); pintaDias(); pintaSesion(); pintaKm(); pintaV26(); }
+// ---- v3.9.4: cambiar las sesiones de día (lunes a viernes), desde esta semana
+let moverSel = null, moverMsg = "";
+function guardaOrden(mod){
+  moverSel = null;
+  moverMsg = MODULOS.guarda(mod) ? "" : "No se pudo guardar.";
+  if(moverMsg){ pintaMover(); return; }
+  window.dispatchEvent(new CustomEvent("gd:modulos"));
+}
+function pintaMover(){
+  const box = $("mover-cuerpo"); box.replaceChildren();
+  // Los días que ya pasaron no se tocan: entre semana se mueve de hoy en adelante;
+  // el sábado y el domingo, la semana que viene.
+  const w = (new Date().getDay()+6)%7, finde = w >= 5;
+  const h = finde ? sumaDias(lunesDe(hoy()), 7) : hoy(), desde = finde ? 0 : w;
+  box.append(el("p","nota","Toca dos días para intercambiarlos. Vale "+(finde ? "desde el lunes que viene" : "desde hoy")+". De lunes a jueves la comida sigue a la sesión."));
+  diasDe(h).forEach((d,i)=>{
+    const b = el("button","hq-op"); b.type = "button";
+    b.append(document.createTextNode(d.dia), el("small",null,d.n));
+    b.setAttribute("aria-pressed", moverSel===i ? "true":"false");
+    if(i < desde){ b.disabled = true; box.append(b); return; }
+    b.addEventListener("click", ()=>{
+      if(moverSel===null || moverSel===i){ moverSel = moverSel===i ? null : i; pintaMover(); return; }
+      guardaOrden(MODULOS.mover(MODULOS.lee(), h, moverSel, i, E.dias));
+    });
+    box.append(b);
+  });
+  if(MODULOS.ordenDe(MODULOS.lee(), h, E.dias)){
+    const v = el("button","hq-btn","Volver al plan"); v.type = "button";
+    // Si algún día ya pasado de esta semana va movido, volver al plan vale desde el lunes que viene
+    const o = MODULOS.ordenDe(MODULOS.lee(), h, E.dias), limpio = o.slice(0, desde).every((c,i)=>c===E.dias[i].cod);
+    const f = limpio ? h : sumaDias(lunesDe(h), 7);
+    v.addEventListener("click", ()=>guardaOrden(MODULOS.restablecer(MODULOS.lee(), f, E.dias)));
+    box.append(v);
+  }
+  if(moverMsg) box.append(el("p","nota",moverMsg));
+}
+window.addEventListener("gd:modulos", ()=>{ cacheDias = {}; render(); });
+
+function render(){ pintaMover(); pintaFases(); pintaDias(); pintaSesion(); pintaKm(); pintaV26(); }
 
 // Al abrir: el día de hoy (sábado y domingo, descanso) y el bloque que toca hoy
 // según la fecha de inicio del Registro (misma cuenta que menu/a6.js). Sin fecha
@@ -5204,7 +5567,7 @@ try{
 }catch(e){}
 try{ const h = faseDeHoy(); if(h) fase = h; }catch(e){}
 { const w = (new Date().getDay()+6)%7; dia = w < 5 ? w : -1;
-  try{ const r = leeReg(), d = r && r.dias && r.dias[hoy()]; const i = d && (d.modo==="plan" || d.modo==="otro_plan") ? idxDia(d.sesion) : -1; if(i>=0) dia = i; }catch(e){} }
+  try{ const r = leeReg(), d = r && r.dias && r.dias[hoy()]; const i = d && (d.modo==="plan" || d.modo==="otro_plan") ? idxHoy(codApuntado(d)) : -1; if(i>=0) dia = i; }catch(e){} }
 pintaZonas(); pintaVariantes(); render();
 
 })();
@@ -5909,6 +6272,146 @@ return {KEY, CADA_MIN, lee, conectado, toca, leer, mezclar, sincronizar, pendien
 if(typeof window!=="undefined") window.Garmin = Garmin;      /* El entreno (menu/a4.js) también pregunta por las repetidas */
 if(typeof module!=="undefined") module.exports = Garmin;
 
+// Dieta y entreno modulares (v3.9.4). Sin pantalla: solo la cuenta.
+// La verificación está en menu/ver_modulos.py.
+//
+// Qué hace:
+//   1. Dice qué partes de la app usa cada persona: entreno y dieta, solo entreno
+//      o solo dieta (usa).
+//   2. Permite mover las sesiones entre los días de lunes a viernes, desde una
+//      semana en adelante; las semanas anteriores siguen con el orden que tenían
+//      (aplicar, mover, restablecer).
+//   3. Dice qué tipo de día de dieta toca cada fecha según la sesión que cae ese
+//      día (tipoDieta): de lunes a jueves, fuerza es tipo A y carrera tipo B; el
+//      viernes, el sábado y el domingo no cambian porque manda el turno o el descanso.
+// Reglas fijas:
+//   Nunca modifica lo que recibe: mover, restablecer y conUso devuelven una copia.
+//   Quien llama decide si la guarda en localStorage (clave modulos_v1).
+//   Sin nada guardado todo queda como en el plan: mismo orden y misma dieta.
+//   Si lo guardado no encaja con el plan (otro número de sesiones, códigos que no
+//   existen), se ignora y se usa el plan tal cual.
+//   Las fechas son texto AAAA-MM-DD.
+// Formato guardado: {v:1, uso:"ambos"|"entreno"|"dieta",
+//                    cambios:[{desde:"AAAA-MM-DD" (un lunes), orden:["L","X","M","J","V"]}]}
+//   orden[i] es el código de la sesión que se hace el día i (0 = lunes).
+
+const MODULOS = (function(){
+  const CLAVE = "modulos_v1";
+  const USOS = ["ambos", "entreno", "dieta"];
+  const NOMBRES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+  const TIPO_NATURAL = ["A", "B", "A", "B", "C", "D", "E"];   // tipo de día de dieta, 0 = lunes
+  const HUECOS_LIBRES = 4;   // de lunes a jueves la dieta sigue a la sesión; viernes en adelante, no
+
+  const esFecha = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const z2 = n => String(n).padStart(2, "0");
+  const deIso = s => { const [a, m, d] = s.split("-").map(Number); return new Date(a, m - 1, d); };
+  const iso = d => d.getFullYear() + "-" + z2(d.getMonth() + 1) + "-" + z2(d.getDate());
+  const diaSemana = s => (deIso(s).getDay() + 6) % 7;
+  const lunesDe = s => { const d = deIso(s); d.setDate(d.getDate() - diaSemana(s)); return iso(d); };
+  const clon = o => JSON.parse(JSON.stringify(o));
+
+  function vacio(){ return {v:1, uso:"ambos", cambios:[]}; }
+
+  // Lo guardado, limpio: nunca falla, como mucho devuelve el vacío
+  function normaliza(mod){
+    const m = vacio();
+    if(!mod || typeof mod !== "object" || mod.v !== 1) return m;
+    if(USOS.indexOf(mod.uso) >= 0) m.uso = mod.uso;
+    if(Array.isArray(mod.cambios)){
+      mod.cambios.forEach(c => {
+        if(c && esFecha(c.desde) && Array.isArray(c.orden) && c.orden.every(x => typeof x === "string"))
+          m.cambios.push({desde: lunesDe(c.desde), orden: c.orden.slice()});
+      });
+      m.cambios.sort((a, b) => a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0);
+    }
+    return m;
+  }
+
+  function lee(storage){
+    try{ const t = (storage || localStorage).getItem(CLAVE); return normaliza(t ? JSON.parse(t) : null); }
+    catch(e){ return vacio(); }
+  }
+  function guarda(mod, storage){
+    try{ (storage || localStorage).setItem(CLAVE, JSON.stringify(normaliza(mod))); return true; }
+    catch(e){ return false; }
+  }
+
+  function usa(mod, parte){ const u = normaliza(mod).uso; return u === "ambos" || u === parte; }
+  function conUso(mod, uso){ const m = normaliza(mod); if(USOS.indexOf(uso) >= 0) m.uso = uso; return m; }
+
+  // true si orden es una reordenación exacta de los códigos del plan
+  function encaja(orden, dias){
+    if(!Array.isArray(orden) || orden.length !== dias.length) return false;
+    const a = orden.slice().sort(), b = dias.map(d => d.cod).sort();
+    return a.every((x, i) => x === b[i]);
+  }
+
+  // Orden que vale la semana de `fecha`, o null si es el del plan
+  function ordenDe(mod, fecha, dias){
+    const m = normaliza(mod), lun = esFecha(fecha) ? lunesDe(fecha) : null;
+    let o = null;
+    m.cambios.forEach(c => { if(!lun || c.desde <= lun) o = c.orden; });
+    if(!o || !encaja(o, dias)) return null;
+    return dias.every((d, i) => d.cod === o[i]) ? null : o;
+  }
+
+  // aplicar(dias, mod, fecha) -> copia de dias con las sesiones en su día de esa semana.
+  //   Cada sesión conserva su código (cod) y su contenido; cambia `dia` (el nombre
+  //   del día en que cae) y se añade `natural` con el código del día de siempre.
+  //   Sin fecha, vale el último cambio guardado.
+  function aplicar(dias, mod, fecha){
+    const base = clon(dias || []);
+    const o = ordenDe(mod, fecha, base);
+    if(!o) return base;
+    return o.map((cod, i) => {
+      const d = clon(base.filter(x => x.cod === cod)[0]);
+      d.natural = base[i].cod;
+      if(i < NOMBRES.length) d.dia = NOMBRES[i];
+      return d;
+    });
+  }
+
+  // mover(mod, fecha, i, j, dias) -> copia con las sesiones de los días i y j
+  //   (0 = lunes, hasta 4 = viernes) intercambiadas desde la semana de `fecha`.
+  function mover(mod, fecha, i, j, dias){
+    const m = normaliza(mod), n = (dias || []).length;
+    if(!esFecha(fecha) || !(i >= 0 && i < n && j >= 0 && j < n) || i === j) return m;
+    const o = (ordenDe(m, fecha, dias) || dias.map(d => d.cod)).slice();
+    const t = o[i]; o[i] = o[j]; o[j] = t;
+    return conOrden(m, fecha, o, dias);
+  }
+
+  // restablecer(mod, fecha, dias) -> copia con el orden del plan desde la semana de `fecha`
+  function restablecer(mod, fecha, dias){
+    return esFecha(fecha) ? conOrden(normaliza(mod), fecha, dias.map(d => d.cod), dias) : normaliza(mod);
+  }
+
+  function conOrden(m, fecha, o, dias){
+    const lun = lunesDe(fecha);
+    m.cambios = m.cambios.filter(c => c.desde < lun);
+    const antes = ordenDe(m, lun, dias) || dias.map(d => d.cod);
+    if(!antes.every((x, i) => x === o[i])) m.cambios.push({desde: lun, orden: o});
+    return m;
+  }
+
+  // tipoDieta(mod, fecha, sesiones, dias) -> letra del tipo de día de dieta (A a E).
+  //   sesiones = {cod: "fuerza"|"carrera"}; dias = plan de días (por defecto, el de
+  //   las claves de `sesiones`). Sin cambios, el tipo de siempre de ese día.
+  function tipoDieta(mod, fecha, sesiones, dias){
+    const k = diaSemana(fecha), nat = TIPO_NATURAL[k];
+    if(k >= HUECOS_LIBRES || !sesiones) return nat;
+    const plan = dias || Object.keys(sesiones).map(cod => ({cod}));
+    const o = ordenDe(mod, fecha, plan);
+    if(!o) return nat;
+    const t = sesiones[o[k]];
+    return t === "fuerza" ? "A" : t === "carrera" ? "B" : nat;
+  }
+
+  return {CLAVE, NOMBRES, TIPO_NATURAL, vacio, normaliza, lee, guarda, usa, conUso,
+          ordenDe, aplicar, mover, restablecer, tipoDieta};
+})();
+if (typeof module !== "undefined") module.exports = MODULOS;
+
 // Registro al estilo Hevy. Los datos del plan (R) los genera menu/payload_registro.py;
 // aquí solo se pinta, se guarda en el navegador y se dibujan las gráficas.
 const KEY = "registro_v1";
@@ -5984,7 +6487,11 @@ function esqAj(f, t){
   const p = f.esquema[t];
   return marcaSemana() ? [Math.max(1, p[0]-1), p[1], String(p[2]).replace(/\d+/g, n=>String(+n+1))] : p;
 }
-function diaDe(s){ const w=(deIso(s).getDay()+6)%7; return w<5 ? w : null; }
+// v3.9.4: las sesiones pueden cambiar de día (menu/modulos.js). semana(fecha) es el plan de esa semana
+// (índice 0 = lunes); diaDe devuelve el índice en R.dias de la sesión que cae ese día, o null.
+const semana = s=>MODULOS.aplicar(R.dias, MODULOS.lee(), s);
+const idxCod = cod=>R.dias.findIndex(x=>x.cod===cod);
+function diaDe(s){ const w=(deIso(s).getDay()+6)%7; return w<5 ? idxCod(semana(s)[w].cod) : null; }
 function fmtDur(seg){
   seg = Math.max(0, Math.floor(seg));
   const h=Math.floor(seg/3600), m=Math.floor(seg%3600/60), s=seg%60;
@@ -6091,6 +6598,7 @@ function pintaPerfil(){
   }
   c.append(el("p","nota","Se guarda solo en este móvil. La cuenta con correo llegará más adelante."));
   box.append(c);
+  box.append(tarjetaUso());
   const km = D.carrera.reduce((a,x)=>a+(x.km||0),0);
   const ult = D.peso.length ? D.peso[D.peso.length-1].kg : null;
   const st = el("div","r-stats");
@@ -6098,6 +6606,21 @@ function pintaPerfil(){
     const d=el("div"); d.append(el("span","v",v), el("span","k",k)); st.append(d);
   });
   box.append(st);
+}
+// v3.9.4: entreno y dieta, o solo una de las dos (la barra oculta lo que no uses)
+function tarjetaUso(){
+  const c = el("div","r-card"), mod = MODULOS.lee();
+  c.append(el("h3",null,"Qué usas"));
+  [["ambos","Entreno y dieta"],["entreno","Solo entreno"],["dieta","Solo dieta"]].forEach(([k,t])=>{
+    const b = el("button","r-btn full"+(mod.uso===k ? "" : " sec"), t); b.type = "button";
+    b.setAttribute("aria-pressed", mod.uso===k ? "true":"false");
+    b.addEventListener("click", ()=>{
+      if(!MODULOS.guarda(MODULOS.conUso(MODULOS.lee(), k))){ aviso("No se ha podido guardar."); return; }
+      window.dispatchEvent(new CustomEvent("gd:modulos"));
+    });
+    c.append(b);
+  });
+  return c;
 }
 function guias(box){
   const c = el("div","r-card u-guias");
@@ -6149,7 +6672,7 @@ function vEntrenar(box){
   const h = hoy();
   if(selFase===null) selFase = faseHoy();
   if(selDia===null){ const d=diaDe(h); selDia = d===null ? 0 : d; }
-  const f = R.fases[selFase], d = R.dias[selDia];
+  const f = R.fases[selFase], sem = semana(h), d = sem.find(x=>x.cod===R.dias[selDia].cod);
 
   const card = el("div","r-card");
   card.append(el("p","eyebrow","Bloque"));
@@ -6162,7 +6685,8 @@ function vEntrenar(box){
   });
   card.append(fc, el("p","eyebrow","Día"));
   const dg = el("div","r-dias");
-  R.dias.forEach((x,i)=>{
+  sem.forEach(x=>{
+    const i = idxCod(x.cod);
     const b = el("button","dia-btn");
     b.setAttribute("aria-selected", i===selDia?"true":"false");
     b.append(el("span",null,x.dia.slice(0,3)), el("small",null, x.tipo==="fuerza" ? x.n : "Carrera"));
@@ -6197,7 +6721,7 @@ function vEntrenar(box){
 }
 
 function empezar(fk, di){
-  const d = R.dias[di], f = R.fases[fk];
+  const d = semana(hoy()).find(x=>x.cod===R.dias[di].cod), f = R.fases[fk];
   D.activa = {
     id: Date.now(), inicio: Date.now(), fecha: hoy(), fase: fk, dia: d.cod, nombre: d.dia+": "+d.n,
     abd: d.tabata ? {n:R.tabatas[d.tabata], hecha:false} : null,
@@ -6853,6 +7377,8 @@ $("r-desc-saltar").addEventListener("click", paraDescanso);
 render();
 // Menús también guarda el peso del día en registro_v1: al hacerlo avisa y aquí se recarga.
 window.addEventListener("gd:registro", ()=>{ D = cargaDatos(); render(); });
+// v3.9.4: cambió lo que usas o el orden de las sesiones
+window.addEventListener("gd:modulos", ()=>{ selDia = null; render(); });
 // v3.9.1: Garmin al abrir la app y al volver a ella
 garminSync(false);
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible") garminSync(false); });

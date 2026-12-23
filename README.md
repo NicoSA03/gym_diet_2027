@@ -66,6 +66,8 @@ gym_diet_2027/
 │   ├── plazos.js        ← el reajuste dinámico cuando fallas: comida del día, cuenta de la semana y avisos (sección 3)
 │   ├── plazos.py        ← la misma cuenta en Python
 │   ├── ver_plazos.py    ← verificación del reajuste: casos fijos y plazos.js igual que plazos.py
+│   ├── modulos.js       ← mover sesiones de día y elegir solo entreno o solo dieta (sección 3, v3.9.4)
+│   ├── ver_modulos.py   ← verificación de modulos.js
 │   ├── escaner.js       ← la cámara que lee códigos de barras en Menús (sección 5, Mis productos)
 │   ├── ejercicios.py    ← carga datos/ejercicios.csv para El entreno y la verificación
 │   ├── ver_alimentos.py ← verificación de la base de datos y lista de datos que faltan
@@ -272,6 +274,16 @@ Una otra actividad del mismo tipo que la sesión prevista cuenta entera; de otro
 **Corregir un día pasado** (v3.2): `PLAZOS.corregirDia(registro, fecha, dia, hoy)` marca o cambia lo que hiciste un día de hoy hacia atrás (nunca un día futuro) y devuelve un registro nuevo. Sirve para apuntar otro día una actividad que olvidaste, o para decir «esa sesión la hice, pero no apunté las series» (`hecho:true`, cuenta 1 en la semana con vía «manual»). Tres reglas: la comida de un día pasado no se recalcula (si aquel día ya habías marcado algo, se guarda en `comida` y la dieta de ese día sigue saliendo de ahí); quitar la corrección devuelve el día a como estaba; y si al corregir una semana deja de tener sentido un «repetir» o un «alargar» ya aplicado, `PLAZOS.revisarAjustes(registro, fecha)` dice cuáles son para ofrecer «Deshacer», sin deshacer nada sola.
 
 **El peso:** la regla de «Cuándo tocar las calorías» de la sección «Peso de la semana» la comprueba la app sola con la media de 7 días y te propone los ±100 kcal. Compara las tres últimas semanas (21 días) y necesita al menos 10 pesajes en total y 3 en cada semana; si no, no propone nada. Tras aplicar un ajuste, no propone otro hasta pasados 14 días.
+
+### Cambiar días y qué usas (v3.9.4)
+
+**Cambiar días.** En **El entreno**, el desplegable «Cambiar días» lista las sesiones de lunes a viernes: tocas un día y luego otro y se intercambian. Entre semana vale desde hoy (los días ya pasados no se pueden tocar); el sábado y el domingo, desde el lunes que viene. Las semanas anteriores se siguen viendo con el orden que tenían, así que el historial, el calendario y la adherencia no cambian. «Volver al plan» deshace el cambio.
+
+La comida sigue a la sesión de lunes a jueves: un día con fuerza es tipo A y uno con carrera, tipo B. El viernes, el sábado y el domingo no cambian de tipo porque manda el turno o el descanso. Si ese día ya habías marcado una toma o elegido el tipo a mano en Menús, se respeta lo marcado.
+
+**Qué usas.** En **Usuario**, la tarjeta «Qué usas» tiene «Entreno y dieta» (lo de siempre), «Solo entreno» (oculta Menús y Compra) y «Solo dieta» (oculta El entreno y Registro). Usuario siempre se ve. No borra nada: solo oculta pestañas.
+
+Las dos cosas se guardan en el móvil en la clave `modulos_v1` (`{v:1, uso, cambios:[{desde, orden}]}`), sin tocar ninguna otra. Sin esa clave la app es exactamente la de siempre. La lógica está en `menu/modulos.js` (`MODULOS.aplicar`, `mover`, `restablecer`, `tipoDieta`) y se comprueba con `menu/ver_modulos.py`.
 
 ### El Registro
 
@@ -595,6 +607,7 @@ python3 menu/ver_platos.py
 python3 menu/ver_menu.py
 python3 menu/ver_calculadora.py
 python3 menu/ver_plazos.py
+python3 menu/ver_modulos.py
 ```
 
 `--forzar` construye aunque haya fallos. Úsalo solo si entiendes exactamente qué falla y por qué no importa.
@@ -708,6 +721,7 @@ Cosas que conviene saber:
 | v3.9.1 | Garmin automático: con tu clave personal de Garmin, las actividades llegan solas al abrir la app (o al volver a ella), como mucho cada media hora, a través de un intermediario gratuito en Cloudflare (`servidor/garmin_worker.js`). Al Registro pasan solas las actividades desde el día en que conectas; lo anterior sirve para las métricas. Módulo `menu/garmin.js`, verificación `menu/ver_garmin.py` |
 | v3.9.2 | Cualquier alimento en cualquier comida: en la lista de platos de cada toma salen también los de las demás comidas; «Añadir alimento» busca además en Open Food Facts y se puede usar con la comida ya apuntada; al crear un plato se pueden usar alimentos de tienda (catálogo, Mis productos y Open Food Facts) y ese plato se queda solo en el móvil (`menu/a2.js`, `menu/mis_platos.js`). Tus kcal, tu plan y lo ya guardado no cambian |
 | v3.9.3 | Menús: varios platos en comida y cena (el **+** suma un plato al que ya tienes y la calculadora mantiene tus kcal), **Editar** en cualquier plato (en los del plan crea tu versión en Mis platos sin tocar el plan) y la **hora** de cada toma editable, guardada en el móvil (`horario_v1`). Todo en `menu/a2.js`; lo guardado antes se ve igual |
+| v3.9.4 | Dieta y entreno modulares: el plan sale del código a `datos/plan_entreno.json` y `datos/plan_dieta.json` (la app generada es idéntica); «Cambiar días» en El entreno mueve sesiones entre lunes y viernes y la comida de lunes a jueves sigue a la sesión; «Qué usas» en Usuario deja usar solo entreno o solo dieta. Clave nueva del móvil: `modulos_v1` (sección 3) |
 
 
 ## 12. Conectar el reloj (v3.0)
@@ -796,7 +810,7 @@ Hoy no hay cuentas: la app es un archivo estático en GitHub Pages y todo se gua
 1. Crear el proyecto en el servicio elegido, en una región de la Unión Europea, y activar la entrada por correo.
 2. Crear una tabla `datos_usuario` con cuatro columnas: `usuario` (identificador de la cuenta), `clave` (nombre de la clave del móvil), `valor` (JSON) y `actualizado` (fecha). Activar la seguridad por filas para que cada cuenta solo lea y escriba sus filas. Sin esa regla no se publica.
 3. Añadir `menu/cuenta.js` (un módulo aparte, sin bibliotecas: llamadas `fetch` a la API del servicio) con cuatro funciones: entrar, salir, subir y bajar. Incluirlo desde `menu/standalone.py` en la pestaña Usuario.
-4. Sincronizar estas claves: `registro_v1`, `diario_v1`, `menu_extra_v1`, `mis_productos_v1`, `mis_platos_v1`, `horario_v1`, `perfil_manual_v1`, `reloj_v1` y `usuario_v1`. Antes de empezar, repasar con `grep -n "localStorage" menu/*.js` que no falte ninguna clave nueva. Las de pantalla (`app_sec`, `reg_vista`, `usr_vista`, `e_fase`, `t_fase`) se quedan en el móvil.
+4. Sincronizar estas claves: `registro_v1`, `diario_v1`, `menu_extra_v1`, `mis_productos_v1`, `mis_platos_v1`, `horario_v1`, `modulos_v1`, `perfil_manual_v1`, `reloj_v1` y `usuario_v1`. Antes de empezar, repasar con `grep -n "localStorage" menu/*.js` que no falte ninguna clave nueva. Las de pantalla (`app_sec`, `reg_vista`, `usr_vista`, `e_fase`, `t_fase`) se quedan en el móvil.
 5. Regla al juntar móvil y nube: manda el móvil mientras no haya conexión; al conectar, por cada clave gana la más reciente, y antes de pisar nada se guarda una copia de la anterior (`<clave>_copia`). Nunca se borra lo que hay en el móvil al entrar por primera vez: se sube.
 6. En la pestaña Usuario, cambiar «Añadir nombre y correo» por «Entrar con tu correo», enseñar el estado (sin cuenta, sincronizado, pendiente de subir) y un botón «Salir».
 7. Añadir a `actualizar.py` una verificación de la regla del paso 5 con casos de ejemplo (gemelo en Python, como `ver_plazos.py`).
@@ -820,4 +834,4 @@ Hoy no hay cuentas: la app es un archivo estático en GitHub Pages y todo se gua
 - Con otra cuenta no se ve nada de la primera.
 - Salir de la cuenta no borra lo guardado en el móvil.
 
-*Versión del sistema: v3.9, diciembre de 2026. Ciclo de 39 semanas sin fechas fijas; peso y tiempos de partida en `datos/perfil.json`.*
+*Versión del sistema: v3.9.4, diciembre de 2026. Ciclo de 39 semanas sin fechas fijas; peso y tiempos de partida en `datos/perfil.json`.*
