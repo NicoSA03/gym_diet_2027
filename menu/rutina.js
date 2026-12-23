@@ -22,7 +22,7 @@
 const RUTINA = (function(){
   const TIERS = ["T1","T2","T3","TF"];
   // Descanso entre series por tipo de ejercicio, en segundos (lo que se usa si no lo cambias)
-  const DESC = {T1:150, T2:90, T3:60, TF:45};
+  const DESC = {T1:180, T2:120, T3:90, TF:60};   // los mismos que el temporizador del Registro (payload_registro.py)
   const TRABAJO = 35;      // segundos que dura una serie
   const CAMBIO = 30;       // segundos para pasar de un ejercicio a otro
   const TABATA_MIN = 6;    // tabata 20-20: 5:20 de reloj y montarlo
@@ -105,6 +105,7 @@ const RUTINA = (function(){
         } else { d.ej = []; d.tabata = null; d.texto = p.texto; d.minCarrera = p.min; }
       }
       if(t.cal != null) d.calMin = t.cal;
+      d.editado = !!(p || Object.keys(t).length);   // true si tu rutina cambia algo de este día
       if(d.tipo === "carrera" && t.min != null) d.minCarrera = t.min;
       if(d.tipo === "fuerza") d.desc = descansos(rut, d.cod);
       return d;
@@ -237,7 +238,12 @@ const RUTINA = (function(){
   function deshacerPlan(rut){
     const r = valida(rut);
     if(!r.antes) return r;
-    r.dia = clon(r.antes.dia || {}); r.propias = clon(r.antes.propias || {}); r.antes = null;
+    // Vuelve el reparto de días de antes. Las rutinas que hiciste después se quedan;
+    // las del plan generado (gen_) se cambian por las que hubiera antes.
+    const prop = {};
+    Object.keys(r.propias).forEach(id => { if(id.indexOf("gen_") !== 0) prop[id] = r.propias[id]; });
+    Object.keys(r.antes.propias || {}).forEach(id => { if(id.indexOf("gen_") === 0 || !prop[id]) prop[id] = r.antes.propias[id]; });
+    r.dia = clon(r.antes.dia || {}); r.propias = clon(prop); r.antes = null;
     return valida(r);
   }
 

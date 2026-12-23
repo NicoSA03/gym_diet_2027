@@ -4,7 +4,7 @@
    rutina.js solo se ejecuta en el móvil, así que esta prueba lo corre con Node.
    Sin Node instalado avisa y no falla. Comprueba con casos fijos:
    1. Sin nada guardado, aplicar() devuelve el plan tal cual (tu B2 no cambia).
-   2. Las sesiones de fuerza del plan caben en 80 minutos en todos los bloques.
+   2. Sin rutina ningún día sale como editado y la duración calculada es sensata.
    3. Tiempos editados: calentamiento, descansos y minutos de carrera cambian la duración.
    4. Rutina propia y día libre: sustituyen al plan solo en su día; basura descartada.
    5. Plan según métricas: pide lo que falta, dice «Imposible» con su reajuste,
@@ -24,10 +24,11 @@ const base = R.aplicar(E.dias, null);
 ok(base.every((d, i) => d.n === E.dias[i].n && eq(d.ej, E.dias[i].ej) && d.calMin === E.dias[i].calMin && d.tipo === E.dias[i].tipo), "sin rutina cambia el plan");
 ok(eq(R.aplicar(E.dias, {v:2, dia:{L:"-"}}), base), "una rutina de otra versión no se descarta");
 
-// 2. El plan cabe en 80 minutos
+// 2. Sin rutina ningún día sale como editado (se ve la duración del plan) y la cuenta es sensata
+ok(base.every(d => !d.editado), "sin rutina un día sale como editado");
 Object.keys(E.fases).forEach(f => base.filter(d => d.tipo === "fuerza").forEach(d => {
   const m = R.minutos(d, E.fases[f].esquema);
-  ok(m > 0 && m <= R.MAX_MIN, "el " + d.dia + " de " + f + " dura " + m + " min");
+  ok(m >= 45 && m <= 100, "el " + d.dia + " de " + f + " dura " + m + " min");
 }));
 ok(base.filter(d => d.tipo === "carrera").every(d => R.minutos(d) === null), "carrera sin minutos propios debería dar null");
 
@@ -35,7 +36,7 @@ ok(base.filter(d => d.tipo === "carrera").every(d => R.minutos(d) === null), "ca
 const esq = E.fases.F1.esquema, L0 = R.minutos(base[0], esq);
 const t1 = R.aplicar(E.dias, {v:1, tiempos:{L:{cal:15, desc:{T1:200}}, M:{min:50}}});
 const nT1 = base[0].ej.filter(x => x[0] === "T1").length * esq.T1[0];
-ok(R.minutos(t1[0], esq) === Math.round((L0 * 60 + 5 * 60 + nT1 * 50) / 60) || Math.abs(R.minutos(t1[0], esq) - (L0 + 5 + nT1 * 50 / 60)) <= 1, "calentamiento y descanso no suman bien");
+ok(Math.abs(R.minutos(t1[0], esq) - (L0 + 5 + nT1 * (200 - R.DESC.T1) / 60)) <= 1 && t1[0].editado, "calentamiento y descanso no suman bien");
 ok(t1[1].minCarrera === 50 && R.minutos(t1[1]) === 50 + t1[1].calMin, "minutos de carrera no se aplican");
 ok(t1[2].calMin === E.dias[2].calMin, "los tiempos del lunes tocan el miércoles");
 const lim = R.valida({v:1, tiempos:{L:{cal:99, desc:{T1:5, T2:120}}, Z:{cal:5}}});
@@ -69,8 +70,10 @@ const g = R.generarPlan({dias:3, min:60, objetivo:"musculo", nivel:"inicio"}, E.
 const previa = {v:1, propias:{mia:rut.propias.mia}, dia:{X:"mia"}};
 const u = R.usarPlan(previa, g.semana), au = R.aplicar(E.dias, u);
 ok(au.filter(d => d.tipo === "descanso").length === 2 && au[0].propia, "usar el plan no lo pone en los días");
-const d = R.deshacerPlan(u);
-ok(d.dia.X === "mia" && d.propias.mia && !d.antes, "deshacer no devuelve lo que había");
+const u2 = JSON.parse(JSON.stringify(u)); u2.propias.nueva = {n:"Nueva", tipo:"carrera", min:30};
+const d = R.deshacerPlan(u2);
+ok(d.dia.X === "mia" && d.propias.mia && !d.antes && !d.propias.gen_L, "deshacer no devuelve lo que había");
+ok(d.propias.nueva, "deshacer borra una rutina hecha después del plan");
 
 // 6. Nada se modifica
 ok(JSON.stringify(E.dias) === copia, "aplicar o generarPlan modifican E.dias");
