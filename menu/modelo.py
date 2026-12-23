@@ -9,20 +9,23 @@ sys.path.insert(0,'menu')
 from db import F, macros
 from platos import PLATOS
 
-# ---------- las tomas del día ----------
-# Snacks reducidos: solo cabe 1 bolsita de frutos secos y 1 potito en la mochila
-TOMAS = {
-"P": ("Pre-entreno",             "06:30","En casa, 15 min antes de salir"),
-"D": ("Desayuno post-entreno",   "08:45","En casa, al volver del entreno"),
-"C": ("Comida",                  "14:00","En casa, el plato fuerte del día"),
-"S1":("Frutos secos",            "17:00","1 bolsita, en la mochila"),
-"S2":("Potito de fruta",         "19:30","1 potito, en la mochila"),
-"N": ("Cena",                    "22:00","En casa, la dejas hecha al mediodía"),
-"T2":("Segunda parada del turno","21:00","Solo el sábado, turno de 9 h"),
-"T": ("Kit de turno de bar",     "01:00","En la mochila del trabajo"),
-"Z": ("Antes de dormir",         "04:15","Al llegar del turno"),
-}
-ORDEN_TOMAS = ["P","D","C","S1","S2","N","T2","T","Z"]
+# ---------- el plan de dieta ----------
+# El plan de dieta por defecto (tomas, kcal por bloque y tipos de día) vive en
+# datos/plan_dieta.json desde la v3.9.4: aquí solo se lee. JSON no tiene tuplas:
+# se devuelven las que espera el resto del código.
+def _cargar_plan():
+    from pathlib import Path
+    ruta = Path(__file__).resolve().parent.parent / "datos" / "plan_dieta.json"
+    try:
+        with open(str(ruta), encoding="utf-8") as f:
+            p = json.load(f)
+    except (OSError, ValueError) as e:
+        sys.exit("Error en %s: no se puede leer (%s)" % (ruta.name, e))
+    return p
+
+_PLAN = _cargar_plan()
+TOMAS = {k: tuple(v) for k, v in _PLAN["tomas"].items()}   # nombre, hora y dónde se come
+ORDEN_TOMAS = _PLAN["orden_tomas"]
 
 _sobran = set(PLATOS) - set(TOMAS)
 if _sobran:
@@ -41,22 +44,9 @@ COMIDA = PLATOS["C"]     # se siguen usando por su nombre en las verificaciones
 CENA = PLATOS["N"]
 SEMANA_OPC = 7           # en la comida y la cena, los 7 primeros = lunes a domingo
 
-FASES = {
- "B0": ("Rearranque",     "Sem 1-4",    3050,170,80,413),
- "B1": ("Construcción I", "Sem 5-12",   3300,175,85,459),
- "B2": ("Fuerza",         "Sem 13-17",  3300,178,90,445),
- "B3": ("Construcción II","Sem 18-23",  3500,185,92,483),
- "B4": ("Definición",     "Sem 24-35",   2950,200,72,375),
- "B5": ("Pico",           "Sem 36-39",  3050,190,76,401),
-}
-TIPOS = {
- "A": ("Fuerza",                             "Lunes y miércoles", 0.91, ["P","D","C","S1","S2","N"]),
- "B": ("Series y tirada larga",              "Martes y jueves",   1.00, ["P","D","C","S1","S2","N"]),
- "C": ("Fuerza y turno",                     "Viernes",           1.07, ["P","D","C","S1","S2","N","T"]),
- "D": ("Turno de 9 h",                       "Sábado",            1.21, ["P","D","C","S1","S2","T2","T","Z"]),
- "E": ("Descanso",                           "Domingo",           0.88, ["D","C","S1","S2","N"]),
-}
-DIAS_SEM = {"A":2,"B":2,"C":1,"D":1,"E":1}
+FASES = {k: tuple(v) for k, v in _PLAN["fases"].items()}   # nombre, semanas, kcal, P, G, C
+TIPOS = {k: tuple(v) for k, v in _PLAN["tipos"].items()}   # nombre, días, factor de kcal, tomas
+DIAS_SEM = _PLAN["dias_sem"]   # cuántos días de cada tipo tiene la semana
 
 def escalar(items, fc, fg, fp, s=1.0):
     out=[]
