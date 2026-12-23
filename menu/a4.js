@@ -899,7 +899,7 @@ function pintaMover(){
   // el sábado y el domingo, la semana que viene.
   const w = (new Date().getDay()+6)%7, finde = w >= 5;
   const h = finde ? sumaDias(lunesDe(hoy()), 7) : hoy(), desde = finde ? 0 : w;
-  box.append(el("p","nota","Toca dos días para intercambiarlos. Vale "+(finde ? "desde el lunes que viene" : "desde hoy")+". De lunes a jueves la comida sigue a la sesión."));
+  box.append(el("p","nota","Toca dos días para intercambiarlos. Vale "+(finde ? "desde el lunes que viene" : "desde hoy")+" y las semanas siguientes, hasta que vuelvas al plan. De lunes a jueves la comida sigue a la sesión."));
   diasDe(h).forEach((d,i)=>{
     const b = el("button","hq-op"); b.type = "button";
     b.append(document.createTextNode(d.dia), el("small",null,d.n));
