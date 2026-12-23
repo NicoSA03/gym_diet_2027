@@ -122,6 +122,24 @@ def item(n, g, f, toma, fijado=False):
             "cortar": toma == "N" and (n == "Pan de semillas" or f[4] == "grasa")}
 
 
+def escalar(items, obj):
+    """Platos de otra toma (v3.9.2): un solo factor para toda la receta hasta las kcal
+    del objetivo, verdura incluida. Lo fijado no se toca. Igual que CALC.escalar."""
+    k_fijo = sum(it["m"][0] * it["g"] / 100 for it in items if it["fijo"])
+    k_libre = sum(it["m"][0] * it["g"] / 100 for it in items if not it["fijo"])
+    f = max(0, obj[0] - k_fijo) / k_libre if k_libre > 0 else 0
+    out = []
+    for it in items:
+        if it["fijo"]:
+            out.append(it["g"])
+        elif not it["g"] > 0 or f <= 0:
+            out.append(0)
+        else:
+            x = it["g"] * f
+            out.append(_redondea(x / 5) * 5 if x >= 30 and it["m"][0] < 300 else max(1, _redondea(x)))
+    return out
+
+
 def resolver(items, obj):
     g1 = _cuenta(items, obj, PESO)
     if suma(items, g1)[1] > obj[1]:

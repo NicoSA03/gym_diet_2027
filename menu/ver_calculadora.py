@@ -8,11 +8,13 @@
    2. Que ninguna ración se sale de lo razonable (los mínimos y máximos de generar.py).
    3. Cuántos platos de cena se quedan cortos como comida (informativo: la app
       propone un acompañante con un toque).
-   4. Si Node está instalado, que menu/calculadora.js da exactamente los mismos
+   4. Platos de otra toma (v3.9.2): escalados con un solo factor, ningún ingrediente
+      se queda a 0 g y las kcal salen dentro del objetivo.
+   5. Si Node está instalado, que menu/calculadora.js da exactamente los mismos
       gramos que menu/calculadora.py."""
 import json, os, shutil, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from calculadora import item, resolver, suma
+from calculadora import item, resolver, suma, escalar
 
 M = json.load(open("menu/pay_menus.json", encoding="utf-8"))
 F = M["foods"]
@@ -49,6 +51,30 @@ for ft, tomas in M["obj"].items():
                 if t[1] < 0.8 * obj[1] and obj[1] - t[1] > 3:
                     avisos.append(f"{ft} {toma} {pn}: {t[1]:.0f} g de proteína frente a {obj[1]:.0f}")
 
+# 4. Platos de otra toma, escalados (v3.9.2)
+grupo = lambda t: "CN" if t in ("C", "N") else t
+todos = [(t, pn, it) for t in M["orden"] if t != "N" and (t == "C" or t in M["bloques"])
+         for pn, it in plantillas(t, t == "C")]
+casos_x, n_x = [], 0
+for ft, tomas in M["obj"].items():
+    for toma, obj in tomas.items():
+        for t, pn, it in todos:
+            if grupo(t) == grupo(toma):
+                continue
+            its = [item(n, g, F[n], toma) for n, g in it]
+            g = escalar(its, obj)
+            n_x += 1
+            if len(casos_x) < 200:
+                casos_x.append({"it": it, "toma": toma, "obj": obj, "g": g})
+            ceros = [x["n"] for x, gi in zip(its, g) if gi == 0 and x["g"] > 0]
+            if ceros:
+                fallos.append(f"{ft} {pn} en {toma}: a 0 g {', '.join(ceros)}")
+            k = suma(its, g)[0]
+            fijo = sum(x["m"][0] * x["g"] / 100 for x in its if x["fijo"])
+            if abs(k - obj[0]) > max(0.05 * obj[0], 25) and fijo <= obj[0]:
+                fallos.append(f"{ft} {pn} en {toma}: {k:.0f} kcal frente a {obj[0]:.0f}")
+print(f"Platos de otra toma comprobados: {n_x}")
+
 print(f"Combinaciones comprobadas: {sum(1 for _ in M['obj'])} bloques y tipos de día")
 if cortos:
     print(f"Platos que como comida se quedan cortos y piden acompañante: "
@@ -69,6 +95,13 @@ if node:
             fallos.append(f"calculadora.js y calculadora.py no dan lo mismo en {len(dif)} de {len(casos)} casos")
         else:
             print(f"calculadora.js y calculadora.py coinciden en {len(casos)} casos")
+    js2 = js.replace("C.resolver(", "C.escalar(")
+    r = subprocess.run([node, "-e", js2, os.path.abspath("menu/calculadora.js"), json.dumps(F)],
+                       input=json.dumps(casos_x), capture_output=True, text=True, encoding="utf-8")
+    if r.returncode != 0 or [c["g"] for c in casos_x] != json.loads(r.stdout or "null"):
+        fallos.append("CALC.escalar de calculadora.js no da lo mismo que escalar de calculadora.py")
+    else:
+        print(f"escalar: calculadora.js y calculadora.py coinciden en {len(casos_x)} casos")
 else:
     print("Node no está instalado: no se compara calculadora.js con calculadora.py")
 

@@ -8,6 +8,7 @@ const DIAS_SEM = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","S�
 const CORTO = ["D","L","M","X","J","V","S"];
 const MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 const KEY = "diario_v1", KEY_EXTRA = "menu_extra_v1", KEY_REG = "registro_v1", KEY_PROD = "mis_productos_v1";
+const KEY_HORA = "horario_v1";   // v3.9.3: tus horas de cada toma, {v:1, h:{toma:"HH:MM"}}
 const DETALLE_DIAS = 14;          // días con detalle; lo anterior se resume por semanas
 const MARGEN = 0.05, MARGEN_MIN = 25;
 
@@ -33,6 +34,16 @@ let D = Object.assign(vacio(), leeJSON(KEY, {}));
 let EXTRA = leeJSON(KEY_EXTRA, {});          // alimentos añadidos desde el catálogo
 function guarda(){
   try{ localStorage.setItem(KEY, JSON.stringify(D)); localStorage.setItem(KEY_EXTRA, JSON.stringify(EXTRA)); }
+  catch(e){ aviso("No se ha podido guardar: el navegador tiene el almacenamiento lleno o bloqueado."); }
+}
+// Horario (v3.9.3): la hora de cada toma sale del plan (M.horas) salvo que la cambies.
+// Vale para todos los días y solo se guarda lo que difiere del plan.
+let HOR = leeJSON(KEY_HORA, null); if(!HOR || typeof HOR.h!=="object" || !HOR.h) HOR = {v:1, h:{}};
+const esHora = h => /^([01]\d|2[0-3]):[0-5]\d$/.test(h||"");
+function horaDe(b){ return esHora(HOR.h[b]) ? HOR.h[b] : M.horas[b]; }
+function ponHora(b, h){
+  if(esHora(h) && h!==M.horas[b]) HOR.h[b] = h; else delete HOR.h[b];
+  try{ localStorage.setItem(KEY_HORA, JSON.stringify(HOR)); }
   catch(e){ aviso("No se ha podido guardar: el navegador tiene el almacenamiento lleno o bloqueado."); }
 }
 let avisoT=null;
@@ -164,13 +175,13 @@ function asegura(f){
 }
 
 // ---------------------------------------------------------------- platos y alimentos
-function ficha(n){ return M.foods[n] || EXTRA[n]; }
+function ficha(n){ return M.foods[n] || EXTRA[n] || MIS_PLATOS.ficha(n); }
 function principalesDe(b){ return M.principales.map((p,i)=>({p, i})).filter(x=>x.p.de===b); }
 // Tus platos (v2.3) se añaden al final con la clave «U» + su número. Los de comida
 // y cena se comparten entre las dos, igual que los del plan.
 function opciones(b){
   const cn = b==="C"||b==="N";
-  const mios = MIS_PLATOS.deTomas(cn ? ["C","N"] : [b]).map(x=>({clave:"U"+x.id, n:x.n, de:x.t, it:x.it, mio:true}));
+  const mios = MIS_PLATOS.deTomas(cn ? ["C","N"] : [b]).map(x=>({clave:"U"+x.id, n:x.n, de:x.t, it:x.it, fx:x.fx, mio:true}));
   return (cn ? M.principales.map((p,i)=>({clave:"P"+i, n:p.n, de:p.de, it:p.it}))
              : M.bloques[b].ops.map((o,i)=>({clave:"O"+i, n:o.n, it:o.it}))).concat(mios);
 }
@@ -182,7 +193,30 @@ function claveDefecto(f, b){
   }
   return "O0";
 }
-function opcion(b, clave){ return opciones(b).find(o=>o.clave===clave) || opciones(b)[0]; }
+// Platos de las demás tomas (v3.9.2), para comer en una toma lo que es de otra.
+// Su clave es «X» + toma + «:» + su clave en esa toma, por ejemplo «XS1:O2».
+// Comida y cena no se ofrecen entre sí: ya comparten sus platos.
+const grupo = t => (t==="C"||t==="N") ? "CN" : t;
+function opcionesOtras(b){
+  const out = [], vistos = new Set(opciones(b).map(o=>o.n));
+  // «C» ya trae los platos de comida y de cena, así que «N» no hace falta
+  M.orden.filter(t=>grupo(t)!==grupo(b) && t!=="N" && (t==="C"||M.bloques[t])).forEach(t=>{
+    opciones(t).forEach(o=>{ const k = o.n+"|"+(o.mio ? "U" : "P"); if(vistos.has(o.n) || vistos.has(k)) return; vistos.add(k);
+      out.push(Object.assign({}, o, {clave:"X"+t+":"+o.clave, de:o.de||t, otra:true})); });
+  });
+  return out;
+}
+function opcion(b, clave){
+  if(typeof clave==="string" && clave.charAt(0)==="X"){
+    const k = clave.indexOf(":"), t = clave.slice(1, k), dentro = clave.slice(k+1);
+    const o = (t==="C"||t==="N"||M.bloques[t]) ? opciones(t).find(x=>x.clave===dentro) : null;
+    if(o) return Object.assign({}, o, {clave, de:o.de||t, otra:true});
+  }
+  return opciones(b).find(o=>o.clave===clave) || opciones(b)[0];
+}
+// Al elegir un plato tuyo con alimentos de tienda, sus valores pasan a EXTRA para que
+// el diario siga bien aunque luego cambies o borres el plato.
+function copiaFx(o){ if(o && o.fx) Object.keys(o.fx).forEach(n=>{ if(!M.foods[n]) EXTRA[n] = o.fx[n].slice(); }); }
 
 // Estado de una toma: plato elegido y, para cada alimento, si lo has fijado tú.
 // it: [[nombre, gramos de receta, fijado, gramos fijados]]
@@ -193,6 +227,39 @@ function estado(f, b){
   return {p:clave, it:opcion(b, clave).it.map(([n,g])=>[n,g,false,null]), ok:false};
 }
 function guardaEstado(f, b, t){ asegura(f).tomas[b] = t; guarda(); }
+
+// Varios platos en una toma (v3.9.3, comida y cena). st.p es el primero y st.ps, si
+// existe, la lista de los que se suman. Los días guardados antes no tienen ps y se leen
+// igual que siempre. Los alimentos que se repiten van en una sola línea con los gramos
+// de receta sumados; luego la calculadora reparte para dar el objetivo de la toma.
+const multi = b => b==="C" || b==="N";
+function clavesDe(st){ return [st.p].concat(Array.isArray(st.ps) ? st.ps : []); }
+// Un plato sumado puede haber desaparecido (lo borraste de Mis platos o ya está en el plan)
+function platoDe(b, c){ const o = opcion(b, c); return o && o.clave===c ? o : null; }
+function nombrePlatos(b, st){ return clavesDe(st).map((c,i)=>{ const o = i ? platoDe(b, c) : opcion(b, c); return o ? o.n : "Plato borrado"; }).join(" + "); }
+function sumaReceta(it, o){
+  o.it.forEach(([n,g])=>{ const y = it.find(z=>z[0]===n); if(y) y[1] += g; else it.push([n,g,false,null]); });
+  return it;
+}
+function juntaPlatos(b, claves){
+  const it = [];
+  claves.forEach(c=>{ const o = platoDe(b, c); if(o){ copiaFx(o); sumaReceta(it, o); } });
+  return it;
+}
+// Suma un plato a la toma sin perder lo que ya has tocado (gramos fijados o alimentos añadidos)
+function sumaPlato(f, b, clave){
+  const t = estado(f, b), o = platoDe(b, clave);
+  if(!o || clavesDe(t).indexOf(clave)>=0) return;
+  copiaFx(o);
+  t.ps = (t.ps||[]).concat([clave]); sumaReceta(t.it, o); guardaEstado(f, b, t);
+}
+// Quita uno de los platos sumados: la toma se rehace con los que quedan (vuelve a la receta)
+function quitaPlato(f, b, clave){
+  const t = estado(f, b), ps = (t.ps||[]).filter(c=>c!==clave);
+  const n = {p:t.p, it:juntaPlatos(b, [t.p].concat(ps)), ok:false};
+  if(ps.length) n.ps = ps;
+  guardaEstado(f, b, n);
+}
 
 // Objetivo de la toma con el arrastre: lo que te has pasado o te ha faltado en las
 // tomas ya hechas se reparte entre las que quedan, en proporción a su tamaño.
@@ -212,7 +279,9 @@ function calcula(f, b, obj){
   const st = estado(f, b);
   obj = obj || objetivo(f, b);
   const its = st.it.filter(x=>ficha(x[0])).map(([n,g,fij,gf])=>CALC.item(n, fij ? gf : g, ficha(n), b, fij));
-  const g = CALC.resolver(its, obj);
+  // Un plato de otra comida (clave «X...») se escala entero, sin deformar la receta.
+  // Con varios platos (v3.9.3) basta con que uno sea de otra comida.
+  const g = clavesDe(st).some(c=>String(c).charAt(0)==="X") ? CALC.escalar(its, obj) : CALC.resolver(its, obj);
   return {its, g, tot:CALC.suma(its, g), obj};
 }
 function totalesDia(f, d){
@@ -270,18 +339,18 @@ function pintaResumen(){
 function pintaTomas(){
   const box = document.getElementById("m-tomas"); box.replaceChildren();
   tomas(fecha).forEach(b=>{
-    const st = estado(fecha, b), op = opcion(b, st.p);
+    const st = estado(fecha, b);
     const r = st.ok ? null : calcula(fecha, b);
     const kc = st.ok ? (st.m||[0])[0] : r.tot[0];
     const art = el("article","m-toma"+(abierta===b?" abierta":""));
     const fila = el("button","m-fila");
     fila.setAttribute("aria-expanded", abierta===b ? "true":"false");
-    const tx = el("span","tx"); tx.append(el("b",null,M.nombres[b]), el("small",null,op.n));
+    const tx = el("span","tx"); tx.append(el("b",null,M.nombres[b]), el("small",null,nombrePlatos(b, st)));
     const k = el("span","kc", nf(kc)); k.append(el("small",null, st.ok ? "comido" : "kcal"));
     const e = el("span","m-est");
     if(st.ok){ e.classList.add("ok"); e.innerHTML = CHECK; e.setAttribute("aria-label","Hecha"); }
     else if(!dentro(r.tot[0], r.obj[0])){ e.classList.add("aviso"); e.textContent="!"; e.setAttribute("aria-label","Fuera del margen"); }
-    fila.append(el("span","h",M.horas[b]), tx, k, e);
+    fila.append(el("span","h",horaDe(b)), tx, k, e);
     fila.addEventListener("click", ()=>{ abierta = abierta===b ? null : b; buscando=null; eligiendo=null; render(); });
     art.append(fila);
     if(abierta===b) art.append(calculadora(b));
@@ -299,6 +368,28 @@ function calculadora(b){
   bp.disabled = st.ok;
   bp.addEventListener("click", ()=>{ eligiendo = eligiendo===b ? null : b; buscando = null; render(); });
   cont.append(bp);
+  // los platos sumados (v3.9.3), cada uno con su botón para quitarlo
+  (st.ps||[]).forEach(c=>{
+    const o = platoDe(b, c), nm = o ? o.n : "Plato borrado", f = el("div","m-suma");
+    f.append(el("span",null,"+ "+nm));
+    if(!st.ok){ const q = el("button","m-ic"); q.innerHTML = QUITAR; q.setAttribute("aria-label","Quitar "+nm+" de la toma");
+      q.addEventListener("click", ()=>{ quitaPlato(fecha, b, c); render(); }); f.append(q); }
+    cont.append(f);
+  });
+  if(!st.ok){
+    // Editar (v3.9.3): tu plato se abre tal cual; uno del plan se copia como tuyo y el del plan no cambia
+    const ed = el("button","m-btn peq", actual.mio ? "Editar este plato" : "Editar: crear mi versión");
+    ed.addEventListener("click", ()=>{
+      // la clave del plato guardado vista desde esta toma («X<toma>:U<n>» si viene de otra comida)
+      const alGuardar = x=>{ const nueva = actual.otra ? "X"+(x.t==="N" ? "C" : x.t)+":U"+x.id : "U"+x.id;
+        if(!platoDe(b, nueva)) return;   // lo pasaste a una toma que aquí no sale: esta no se toca
+        const t = estado(fecha, b), cs = clavesDe(t).map(c=>c===actual.clave ? nueva : c);
+        const n = {p:cs[0], it:juntaPlatos(b, cs), ok:false}; if(cs.length>1) n.ps = cs.slice(1); guardaEstado(fecha, b, n); };
+      if(actual.mio) fichaPlato(Number(actual.clave.slice(actual.clave.lastIndexOf(":")+1).slice(1)), b, null, alGuardar);
+      else fichaPlato(0, actual.de || b, {n: actual.n+" (mía)", it: actual.it}, alGuardar);
+    });
+    cont.append(ed);
+  }
   if(eligiendo===b && !st.ok) cont.append(selectorPlato(b, actual));
 
   const r = calcula(fecha, b);
@@ -323,10 +414,13 @@ function calculadora(b){
     const bt = el("button","m-ic");
     if(fij){ bt.innerHTML = CANDADO; bt.setAttribute("aria-pressed","true"); bt.setAttribute("aria-label","Soltar "+n+": que la calculadora lo ajuste"); }
     else { bt.innerHTML = QUITAR; bt.setAttribute("aria-label","Quitar "+n+" del plato"); }
-    bt.disabled = st.ok;
+    // x[4]: añadido con la toma ya apuntada; se puede quitar sin pasar por Editar
+    if(st.ok && x[4]){ bt.innerHTML = QUITAR; bt.removeAttribute("aria-pressed"); bt.setAttribute("aria-label","Quitar "+n+" de lo apuntado"); }
+    bt.disabled = st.ok && !x[4];
     bt.addEventListener("click", ()=>{
       const t = estado(fecha, b);
-      if(fij) t.it[i] = [n, x[1], false, null]; else t.it.splice(i,1);
+      if(t.ok && x[4]){ t.it.splice(i,1); sumaM(t, f, -x[3]); }
+      else if(fij) t.it[i] = [n, x[1], false, null]; else t.it.splice(i,1);
       guardaEstado(fecha, b, t); render();
     });
     fila.append(nom, gr, bt);
@@ -334,10 +428,10 @@ function calculadora(b){
   });
   cont.append(lista);
 
-  if(!st.ok){
-    if(buscando===b) cont.append(buscador(b));
-    else { const a = el("button","m-btn","+ Añadir alimento"); a.addEventListener("click", ()=>{ buscando=b; render(); }); cont.append(a); }
-  }
+  // Con la toma ya apuntada también se puede añadir lo que comiste de más (v3.9.2)
+  if(buscando===b) cont.append(buscador(b));
+  else { const a = el("button","m-btn", st.ok ? "+ Añadir algo que comiste de más" : "+ Añadir alimento");
+    a.addEventListener("click", ()=>{ buscando=b; render(); }); cont.append(a); }
 
   // pie: total de la toma, estado y acciones
   const tot = st.ok ? st.m : r.tot, obj = st.ok ? objAj(fecha,b) : r.obj;
@@ -369,10 +463,25 @@ function calculadora(b){
   }
   cont.append(pie);
 
+  // la hora de la toma (v3.9.3): vale para todos los días
+  const ho = el("label","m-hora"), hi = el("input"); hi.type = "time"; hi.value = horaDe(b);
+  hi.setAttribute("aria-label","Hora de "+M.nombres[b]);
+  hi.addEventListener("change", ()=>{ if(esHora(hi.value)){ ponHora(b, hi.value); render(); } });
+  ho.append(el("span",null,"Hora"), hi);
+  if(esHora(HOR.h[b])){ const rh = el("button","m-btn peq","Hora del plan ("+M.horas[b]+")"); rh.type = "button";
+    rh.addEventListener("click", e=>{ e.preventDefault(); ponHora(b, null); render(); }); ho.append(rh); }
+  cont.append(ho);
+
   const acc = el("div","m-acc");
   if(st.ok){
     const ed = el("button","m-btn","Editar");
-    ed.addEventListener("click", ()=>{ const t=estado(fecha,b); t.ok=false; delete t.m; delete t.h; guardaEstado(fecha,b,t); render(); });
+    ed.addEventListener("click", ()=>{ const t=estado(fecha,b); t.ok=false; delete t.m; delete t.h;
+      // lo añadido de más vuelve a ser un alimento fijado; si se repetía, se suman sus gramos
+      const junto = [];
+      t.it.forEach(x=>{ const y = junto.find(z=>z[0]===x[0]);
+        if(y && x[4]) { y[2] = true; y[3] = (y[3]||0) + (x[3]||0); }
+        else junto.push(x[4] ? [x[0], x[1], true, x[3]] : x); });
+      t.it = junto; guardaEstado(fecha,b,t); render(); });
     acc.append(ed);
   } else {
     const rs = el("button","m-btn","Restablecer");
@@ -404,24 +513,36 @@ function selectorPlato(b, actual){
   const inp = el("input"); inp.type="search"; inp.placeholder="Busca un plato o un ingrediente";
   inp.setAttribute("aria-label","Buscar plato");
   const lista = el("div","m-res-lista");
+  if(multi(b)) box.append(el("p","m-nota","Toca un plato para cambiarlo o «+» para sumarlo al que ya tienes."));
   const todos = platosDe(b);
   const pinta = ()=>{
     lista.replaceChildren();
     const pal = sinTildes(inp.value.trim()).split(/\s+/).filter(Boolean);
     const vale = o => { const t = sinTildes(o.n+" "+o.it.map(x=>x[0]).join(" ")); return pal.every(w=>t.indexOf(w)>=0); };
-    const res = todos.filter(vale);
-    res.forEach(o=>{
-      const it = el("button","m-res-it"+(o.n===actual.n ? " sel" : ""));
+    const res = todos.filter(vale), otras = opcionesOtras(b).filter(vale);
+    const st0 = estado(fecha, b), ya = clavesDe(st0).map((c,i)=>i ? platoDe(b, c) : opcion(b, c)).filter(Boolean).map(o=>o.n);
+    const fila = o=>{
+      const dentro = ya.indexOf(o.n)>=0;
+      const it = el("button","m-res-it"+(dentro ? " sel" : ""));
       const nm = el("span",null,o.n); if(o.mio) nm.append(el("span","m-tag","tuyo"));
+      if(o.otra) nm.append(el("span","m-tag",nomToma(o.de)));
       it.append(nm);
-      if(o.n===actual.n) it.append(el("small",null,"elegido"));
+      if(dentro) it.append(el("small",null,"elegido"));
       it.addEventListener("click", ()=>{
+        copiaFx(o);
         guardaEstado(fecha, b, {p:o.clave, it:o.it.map(([n,g])=>[n,g,false,null]), ok:false});
         eligiendo = null; render();
       });
-      lista.append(it);
-    });
-    if(!res.length) lista.append(el("p","m-nota","Ningún plato con eso. Prueba con otra palabra."));
+      if(!multi(b) || dentro){ lista.append(it); return; }
+      // comida y cena: «+» suma este plato a los que ya tienes (v3.9.3)
+      const fl = el("div","m-res-fila"), mas = el("button","m-ic m-mas","+");
+      mas.setAttribute("aria-label","Sumar "+o.n+" a la toma");
+      mas.addEventListener("click", ()=>{ sumaPlato(fecha, b, o.clave); eligiendo = null; render(); });
+      fl.append(it, mas); lista.append(fl);
+    };
+    res.forEach(fila);
+    if(otras.length){ lista.append(el("p","m-res-cab","De otras comidas")); otras.forEach(fila); }
+    if(!res.length && !otras.length) lista.append(el("p","m-nota","Ningún plato con eso. Prueba con otra palabra."));
   };
   inp.addEventListener("input", pinta);
   const crear = el("button","m-btn peq","+ Crear un plato nuevo");
@@ -481,6 +602,87 @@ function rolDe(k,p,g,c,nombre,cat){
   if(k < 60) return ["verdura",50,250];
   return ["base",20,300];
 }
+// Candidatos para una búsqueda (v3.9.2): tus productos, los alimentos del plan y los
+// añadidos, y el catálogo de las tiendas. Cada uno: {n:nombre, f:valores por 100 g,
+// tag, dud}. Lo usan el buscador de cada toma y la ficha de un plato nuevo.
+function fichaDeMacros(k,p,g,c,nombre,cat){ const [rol,lo,hi] = rolDe(k,p,g,c,nombre,cat); return [k,p,g,c,rol,"","",lo,hi]; }
+function candidatos(pal, ya){
+  const vale = t => pal.every(w=>t.indexOf(w)>=0), out = [];
+  const mete = x => { if(!ya || !ya.has(x.n)) out.push(x); };
+  const mp = Object.keys(PROD.p).filter(e=>!pal.length || vale(sinTildes(PROD.p[e][0]))).slice(0, pal.length?12:6);
+  const deProductos = new Set(Object.keys(PROD.p).map(claveProducto));
+  mp.forEach(e=>{ const x = PROD.p[e]; mete({n:claveProducto(e), f:fichaDeMacros(x[2],x[3],x[4],x[5],x[0]), tag:nombreEtq(x[1])}); });
+  Object.keys(M.foods).concat(Object.keys(EXTRA).filter(n=>!deProductos.has(n)))
+    .filter(n=>!pal.length || vale(sinTildes(n))).slice(0, pal.length?12:6)
+    .forEach(n=>mete({n, f:ficha(n), tag: M.foods[n] ? "del plan" : "añadido"}));
+  if(pal.length && CAT) CAT.filter(x=>vale(x.q)).slice(0,25).forEach(x=>
+    mete({n:x.n+" ("+TIENDA[x.s[0]]+")", f:fichaDeMacros(x.k,x.p,x.g,x.c,x.n,x.cat), tag:x.s.split("").map(l=>TIENDA[l]).join(", "), dud:x.dud}));
+  return out;
+}
+// Búsqueda por texto en Open Food Facts. Solo al tocar el botón (su API permite
+// unas 10 búsquedas por minuto) y con 10 s de margen. Devuelve [] si no hay nada.
+function buscaOFFTexto(q){
+  const ctl = window.AbortController ? new AbortController() : null;
+  const t = setTimeout(()=>{ if(ctl) ctl.abort(); }, 10000);
+  const url = "https://world.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=20"+
+              "&fields=code,product_name_es,product_name,brands,nutriments&search_terms="+encodeURIComponent(q);
+  return fetch(url, ctl ? {signal:ctl.signal} : {})
+    .then(r=>r.ok ? r.json() : null)
+    .then(j=>{
+      clearTimeout(t);
+      const num = v => { const x = parseFloat(v); return isFinite(x) && x>=0 ? Math.round(x*10)/10 : null; };
+      const vistos = new Set();
+      return ((j && j.products) || []).map(p=>{
+        const n = p.nutriments || {};
+        let k = num(n["energy-kcal_100g"]);
+        if(k===null && num(n["energy_100g"])!==null) k = Math.round(num(n["energy_100g"])/4.184);
+        const m = [k, num(n.proteins_100g), num(n.fat_100g), num(n.carbohydrates_100g)];
+        let nom = sugiereNombre(p.product_name_es || p.product_name, (p.brands||"").split(",")[0]);
+        if(!nom || m.some(v=>v===null) || k<=0) return null;
+        // que no pise un alimento del plan, uno añadido o uno de Mis productos
+        const usados = new Set(Object.keys(PROD.p).map(claveProducto));
+        if(M.foods[nom] || EXTRA[nom] || usados.has(nom)) nom += " (OFF)";
+        if(vistos.has(nom)) return null; vistos.add(nom);
+        return {n:nom, f:fichaDeMacros(m[0],m[1],m[2],m[3],nom), tag:"Open Food Facts"};
+      }).filter(Boolean);
+    })
+    .catch(()=>{ clearTimeout(t); return null; });
+}
+// Pinta los resultados en «lista» y llama a elegir(nombre, valores) al tocar uno.
+// Devuelve la función que repinta (para el evento input).
+function listaAlimentos(inp, lista, pie, elegir, ya){
+  let off = null, offQ = "", offEst = "";   // resultados de Open Food Facts para offQ
+  const pinta = ()=>{
+    lista.replaceChildren();
+    const q = inp.value.trim(), pal = sinTildes(q).split(/\s+/).filter(Boolean);
+    const fila = x => { const it=el("button","m-res-it"); it.type = "button";
+      const a=el("span",null,x.n); a.append(el("span","m-tag",x.tag));
+      if(x.dud) a.append(el("span","m-tag dud","kcal dudosas"));
+      it.append(a, el("small",null,nf(x.f[0])+" kcal")); it.addEventListener("click", ()=>elegir(x.n, x.f)); lista.append(it); };
+    candidatos(pal, ya ? ya() : null).forEach(fila);
+    if(pal.length){
+      if(off && offQ===q){
+        if(off.length){ lista.append(el("p","m-res-cab","Open Food Facts")); off.forEach(x=>{ if(!ya || !ya().has(x.n)) fila(x); }); }
+      } else {
+        const bo = el("button","m-btn peq", offEst==="buscando" && offQ===q ? "Buscando en Open Food Facts..." : "Buscar «"+q+"» en Open Food Facts");
+        bo.type = "button"; bo.disabled = offEst==="buscando";
+        bo.addEventListener("click", ()=>{
+          offQ = q; offEst = "buscando"; off = null; pinta();
+          buscaOFFTexto(q).then(rs=>{ if(offQ!==q) return;
+            offEst = rs===null ? (navigator.onLine===false ? "sin red" : "fallo") : "";
+            off = rs || []; pinta(); });
+        });
+        lista.append(bo);
+      }
+    }
+    pie.textContent = offQ===q && offEst==="sin red" ? "Sin conexión no puedo buscar en Open Food Facts."
+      : offQ===q && offEst==="fallo" ? "Open Food Facts no responde ahora. Prueba en un rato."
+      : offQ===q && off && !off.length ? "Open Food Facts no tiene nada con eso. Prueba con otra palabra."
+      : catEstado==="cargando" ? "Cargando el catálogo de Mercadona, Lidl y Carrefour..."
+      : catEstado==="error" ? "El catálogo de las tiendas solo está en la app instalada. Mientras, elige entre tus alimentos o busca en Open Food Facts." : "";
+  };
+  return pinta;
+}
 function buscador(b){
   cargaCatalogo();
   const box = el("div","m-buscar");
@@ -493,35 +695,7 @@ function buscador(b){
   const lista = el("div","m-res-lista"), pie = el("p","m-nota");
   const cerrar = el("button","m-btn peq","Cerrar");
   cerrar.addEventListener("click", ()=>{ buscando=null; render(); });
-  const pinta = ()=>{
-    lista.replaceChildren();
-    const q = sinTildes(inp.value.trim()), pal = q.split(/\s+/).filter(Boolean);
-    const vale = t => pal.every(w=>t.indexOf(w)>=0);
-    const fila = (n, f, tag, accion) => { const it=el("button","m-res-it");
-      const a=el("span",null,n); a.append(el("span","m-tag",tag));
-      it.append(a, el("small",null,nf(f[0])+" kcal")); it.addEventListener("click", accion); lista.append(it); };
-    // 1. tus productos escaneados
-    const mp = Object.keys(PROD.p).filter(e=>!pal.length || vale(sinTildes(PROD.p[e][0]))).slice(0, pal.length?12:6);
-    const deProductos = new Set(Object.keys(PROD.p).map(claveProducto));
-    mp.forEach(e=>{ const x = PROD.p[e]; fila(x[0], x.slice(2,6), nombreEtq(x[1]), ()=>anadeProducto(b, e)); });
-    // 2. los alimentos del plan y los que ya añadiste del catálogo
-    const mios = Object.keys(M.foods).concat(Object.keys(EXTRA).filter(n=>!deProductos.has(n)))
-      .filter(n=>!pal.length || vale(sinTildes(n))).slice(0, pal.length?12:6);
-    mios.forEach(n=>{ const f=ficha(n); fila(n, f, M.foods[n] ? "del plan" : "añadido", ()=>anade(b, n, f)); });
-    // 3. el catálogo de las tiendas
-    if(pal.length && CAT){
-      CAT.filter(x=>vale(x.q)).slice(0,25).forEach(x=>{ const it=el("button","m-res-it");
-        const a=el("span",null,x.n); a.append(el("span","m-tag",x.s.split("").map(l=>TIENDA[l]).join(", ")));
-        if(x.dud) a.append(el("span","m-tag dud","kcal dudosas"));
-        it.append(a, el("small",null,nf(x.k)+" kcal"));
-        it.addEventListener("click", ()=>{ const [rol,lo,hi]=rolDe(x.k,x.p,x.g,x.c,x.n,x.cat);
-          const nom = x.n+" ("+TIENDA[x.s[0]]+")";
-          EXTRA[nom] = [x.k,x.p,x.g,x.c,rol,"","",lo,hi]; anade(b, nom, EXTRA[nom]); });
-        lista.append(it); });
-    }
-    pie.textContent = catEstado==="cargando" ? "Cargando el catálogo de Mercadona, Lidl y Carrefour..."
-      : catEstado==="error" ? "El catálogo de las tiendas solo está en la app instalada. Mientras, elige entre tus alimentos." : "";
-  };
+  const pinta = listaAlimentos(inp, lista, pie, (n, f)=>{ if(!M.foods[n]) EXTRA[n] = f.slice(); anade(b, n, ficha(n)); });
   inp.addEventListener("input", pinta);
   box.append(fila, lista, pie, cerrar);
   pinta();
@@ -530,12 +704,19 @@ function buscador(b){
 }
 function anade(b, n, f){
   const t = estado(fecha, b);
-  if(t.it.some(x=>x[0]===n)){ aviso("Ya está en el plato"); return; }
+  // con la toma apuntada se puede repetir (más arroz): va en una fila aparte
+  if(!t.ok && t.it.some(x=>x[0]===n)){ aviso("Ya está en el plato"); return; }
   // Lo que añades entra fijado con una ración normal: cambia los gramos si quieres
   // y el resto del plato se ajusta a su alrededor.
   const g = EXTRA[n] ? 100 : Math.round((f[7]+f[8])/2/5)*5;
-  t.it.push([n, g, true, g]);
+  if(t.ok){ t.it.push([n, g, true, g, 1]); sumaM(t, f, g); }
+  else t.it.push([n, g, true, g]);
   buscando = null; guardaEstado(fecha, b, t); aviso(n+": "+g+" g"); render();
+}
+// Suma (o resta, con g negativo) un alimento a lo ya apuntado de una toma
+function sumaM(t, f, g){
+  if(!Array.isArray(t.m) || !f) return;
+  t.m = t.m.map((v, m)=>Math.max(0, Math.round((v + f[m]*g/100)*10)/10));
 }
 
 // ---------------------------------------------------------------- mis productos (v2.1)
@@ -790,12 +971,18 @@ document.getElementById("m-prod-ver").addEventListener("click", ()=>{ verProduct
 // exporta y se importa con «python3 actualizar.py --importar platos_app.csv».
 let verPlatos = false;
 const nomToma = t => M.nombres[t] || t;
-const racionTipica = n => { const f = M.foods[n]; return Math.max(5, Math.round((f[7]+f[8])/2/5)*5); };
+// Ración de partida al añadir un ingrediente: la típica del plan; los de tienda, 100 g
+const racionTipica = n => { const f = M.foods[n]; return f ? Math.max(5, Math.round((f[7]+f[8])/2/5)*5) : 100; };
 
-function fichaPlato(id, toma){
+// semilla (v3.9.3): receta de partida para crear tu versión de un plato del plan.
+// alGuardar: se llama con el plato guardado, para ponerlo en la toma abierta.
+function fichaPlato(id, toma, semilla, alGuardar){
   const viejo = id ? MIS_PLATOS.uno(id) : null;
-  const st = viejo ? {n:viejo.n, t:viejo.t, it:viejo.it.map(x=>x.slice()), no:viejo.no||""}
-                   : {n:"", t:(toma && M.base[toma]) ? toma : "C", it:[], no:""};
+  // fx: valores por 100 g de los ingredientes de tienda (v3.9.2), viajan con el plato
+  const st = viejo ? {n:viejo.n, t:viejo.t, it:viejo.it.map(x=>x.slice()), no:viejo.no||"", fx:Object.assign({}, viejo.fx||{})}
+                   : {n: semilla ? semilla.n : "", t:(toma && M.base[toma]) ? toma : "C",
+                      it: semilla ? semilla.it.map(([n,g])=>[n, Math.round(g)]) : [], no:"", fx:Object.assign({}, (semilla && semilla.fx)||{})};
+  const fichaIng = n => MIS_PLATOS.fichaDe(n, st.fx);
   const v = abreCapa(viejo ? "Editar plato" : "Plato nuevo");
   edita();
 
@@ -825,10 +1012,12 @@ function fichaPlato(id, toma){
       filas.replaceChildren();
       if(!st.it.length) filas.append(el("p","m-nota","Aún no hay ingredientes. Búscalos aquí debajo."));
       st.it.forEach((x, i)=>{
-        const n = x[0], f = M.foods[n];
+        const n = x[0], f = fichaIng(n);
         const fila = el("div","m-it"), nm = el("div","nom"), kc = el("small");
         const pintaKc = ()=>{ kc.textContent = f ? nf(f[0]*st.it[i][1]/100)+" kcal" : "ya no está en tu plan: quítalo"; };
-        nm.append(document.createTextNode(n), kc); pintaKc();
+        nm.append(document.createTextNode(n));
+        if(f && !M.foods[n]) nm.append(el("span","m-tag","de tienda"));
+        nm.append(kc); pintaKc();
         const gr = el("label","gr"), inp = el("input"); inp.type = "text"; inp.inputMode = "numeric";
         inp.value = String(x[1]); inp.setAttribute("aria-label","Gramos de "+n);
         inp.addEventListener("focus", ()=>inp.select());
@@ -843,27 +1032,23 @@ function fichaPlato(id, toma){
       });
     };
     const bus = el("input"); bus.type = "search"; bus.placeholder = "Añade un ingrediente: arroz, pollo..."; bus.setAttribute("aria-label","Buscar ingrediente");
-    const res = el("div","m-res-lista");
-    const pintaBus = ()=>{
-      res.replaceChildren();
-      const pal = sinTildes(bus.value.trim()).split(/\s+/).filter(Boolean);
-      if(!pal.length) return;
-      const ya = new Set(st.it.map(x=>x[0]));
-      const hits = Object.keys(M.foods).filter(n=>!ya.has(n) && pal.every(w=>sinTildes(n).indexOf(w)>=0)).slice(0, 8);
-      hits.forEach(n=>{
-        const it = el("button","m-res-it"); it.type = "button";
-        it.append(el("span",null,n), el("small",null,nf(M.foods[n][0])+" kcal/100 g"));
-        it.addEventListener("click", ()=>{ st.it.push([n, racionTipica(n)]); bus.value = ""; pintaBus(); pintaIng(); pintaRes(); });
-        res.append(it);
-      });
-      if(!hits.length) res.append(el("p","m-nota","No está en tu plan. Para usarlo, añádelo antes a datos/alimentos.csv."));
-    };
+    // El mismo buscador que en cada toma: plan, tus productos, catálogo y Open Food Facts
+    cargaCatalogo();
+    const res = el("div","m-res-lista"), pieBus = el("p","m-nota");
+    const pintaLista = listaAlimentos(bus, res, pieBus, (n, f)=>{
+      if(st.it.some(x=>x[0]===n)) return;
+      if(!M.foods[n]) st.fx[n] = f.slice();
+      st.it.push([n, racionTipica(n)]); bus.value = ""; pintaBus(); pintaIng(); pintaRes();
+    }, ()=>new Set(st.it.map(x=>x[0])));
+    if(catPromesa) catPromesa.then(()=>{ if(bus.isConnected) pintaBus(); });
+    // Sin texto no se enseña nada: la lista de la ficha queda corta
+    const pintaBus = ()=>{ if(bus.value.trim()){ pintaLista(); res.hidden = false; } else { res.replaceChildren(); pieBus.textContent = ""; res.hidden = true; } };
     bus.addEventListener("input", pintaBus);
-    cIng.append(el("span",null,"Ingredientes, en gramos de la receta"), filas, bus, res);
+    cIng.append(el("span",null,"Ingredientes, en gramos de la receta"), filas, bus, res, pieBus);
 
     const resu = el("p","m-nota");
     const pintaRes = ()=>{
-      const b = M.base[st.t], t = MIS_PLATOS.totales(st.it);
+      const b = M.base[st.t], t = MIS_PLATOS.totales(st.it, st.fx);
       resu.textContent = (st.it.length ? "Tu receta: "+nf(t[0])+" kcal y "+nf(t[1])+" g de proteína. " : "")+
         "Los platos de "+nomToma(st.t).toLowerCase()+" rondan "+nf(b.m[0])+" kcal y "+nf(b.m[1])+" g de proteína.";
     };
@@ -892,7 +1077,7 @@ function fichaPlato(id, toma){
       if(/[|;]/.test(n)) return fallo("El nombre no puede llevar «|» ni «;».");
       if(MIS_PLATOS.nombreOcupado(st.t, n, viejo ? viejo.id : 0)) return fallo("Ya hay un plato con ese nombre en "+nomToma(st.t).toLowerCase()+".");
       if(!st.it.length) return fallo("Añade al menos un ingrediente.");
-      if(st.it.some(x=>!M.foods[x[0]])) return fallo("Quita los ingredientes que ya no están en tu plan.");
+      if(st.it.some(x=>!fichaIng(x[0]))) return fallo("Quita los ingredientes que ya no están en tu plan.");
       st.n = n; revision();
     });
     acc.append(cancel, sig);
@@ -904,7 +1089,7 @@ function fichaPlato(id, toma){
   // La revisión: tus cantidades al lado de las lógicas, y tú eliges con cuáles se guarda
   function revision(){
     const p = v.panel; p.replaceChildren();
-    const r = MIS_PLATOS.revisa(st.t, st.it), b = r.base, tn = nomToma(st.t).toLowerCase();
+    const r = MIS_PLATOS.revisa(st.t, st.it, st.fx), b = r.base, tn = nomToma(st.t).toLowerCase();
     const lo = b.m[0]-b.tope, hi = b.m[0]+b.tope;
     p.append(el("h2",null,"Revisa las cantidades"));
     p.append(el("p","m-estado "+(r.encaja ? "ok" : "aviso"), r.encaja
@@ -926,7 +1111,8 @@ function fichaPlato(id, toma){
     p.append(tabla);
 
     if(!r.logicasOk) p.append(el("p","prod-aviso","Ni con estas cantidades llega a encajar: cambia o añade algún ingrediente (una base como arroz o patata, o una proteína)."));
-    if(!r.encaja) p.append(el("p","m-nota","Si guardas las tuyas, el plato se puede usar en la app, pero no se exporta al CSV hasta que encaje."));
+    if(r.tienda.length) p.append(el("p","m-nota","Lleva alimentos de tienda ("+r.tienda.join(", ")+"): el plato se queda en este móvil y no se exporta al CSV."));
+    else if(!r.encaja) p.append(el("p","m-nota","Si guardas las tuyas, el plato se puede usar en la app, pero no se exporta al CSV hasta que encaje."));
 
     const acc = el("div","prod-acc");
     const vol = el("button","m-btn","Volver"); vol.addEventListener("click", edita);
@@ -942,8 +1128,9 @@ function fichaPlato(id, toma){
   }
 
   function guardaPlato(it){
-    const x = MIS_PLATOS.pon({id: viejo ? viejo.id : 0, t:st.t, n:st.n, it, no:st.no});
+    const x = MIS_PLATOS.pon({id: viejo ? viejo.id : 0, t:st.t, n:st.n, it, no:st.no, fx:st.fx});
     if(!x){ aviso("No se ha podido guardar: el navegador tiene el almacenamiento lleno o bloqueado."); return; }
+    if(alGuardar) alGuardar(x);
     v.cierra(); aviso(viejo ? "Plato actualizado" : "Guardado: ya lo puedes elegir en "+nomToma(x.t).toLowerCase()); render();
   }
 }
@@ -964,6 +1151,7 @@ function exportaPlatos(){
     const li3 = el("li",null,"Sube los cambios a GitHub, como siempre.");
     ol.append(li1, li2, li3); p.append(ol);
   } else p.append(el("p",null,"No hay ningún plato listo para exportar."));
+  if(r.movil.length) p.append(el("p","m-nota","Se quedan solo en este móvil porque llevan alimentos de tienda: "+r.movil.map(x=>x.n).join(", ")+"."));
   if(r.fuera.length) p.append(el("p","prod-aviso","No van porque no encajan con su toma: "+r.fuera.map(x=>x.n).join(", ")+". Ábrelos y guárdalos con las cantidades lógicas."));
   const acc = el("div","prod-acc"), ok = el("button","m-btn prim","Entendido");
   ok.addEventListener("click", v.cierra); acc.append(ok); p.append(acc);
@@ -983,8 +1171,9 @@ function pintaMisPlatos(){
     const it = el("button","m-res-it"), a = el("span",null,x.n);
     a.append(el("span","m-tag",nomToma(x.t)));
     if(MIS_PLATOS.enPlan(x.t, x.n)) a.append(el("span","m-tag","ya en el plan"));
-    else if(!MIS_PLATOS.revisa(x.t, x.it).encaja) a.append(el("span","m-tag dud","no encaja"));
-    it.append(a, el("small",null,nf(MIS_PLATOS.totales(x.it)[0])+" kcal"));
+    else if(MIS_PLATOS.revisa(x.t, x.it, x.fx).tienda.length) a.append(el("span","m-tag","solo móvil"));
+    else if(!MIS_PLATOS.revisa(x.t, x.it, x.fx).encaja) a.append(el("span","m-tag dud","no encaja"));
+    it.append(a, el("small",null,nf(MIS_PLATOS.totales(x.it, x.fx)[0])+" kcal"));
     it.addEventListener("click", ()=>fichaPlato(x.id));
     lista.append(it);
   });
@@ -1019,7 +1208,7 @@ function pintaSemana(){
 
 // ---------------------------------------------------------------- copia de seguridad
 document.getElementById("m-exp").addEventListener("click", ()=>{
-  const blob = new Blob([JSON.stringify({app:"gym_diet_2027", tipo:"diario", v:1, diario:D, extra:EXTRA, productos:prodParaGuardar(), platos:MIS_PLATOS.paraCopia()}, null, 1)], {type:"application/json"});
+  const blob = new Blob([JSON.stringify({app:"gym_diet_2027", tipo:"diario", v:1, diario:D, extra:EXTRA, productos:prodParaGuardar(), platos:MIS_PLATOS.paraCopia(), horario:HOR}, null, 1)], {type:"application/json"});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "diario_"+hoy()+".json";
   document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
   aviso("Copia descargada");
@@ -1032,6 +1221,7 @@ document.getElementById("m-imp-f").addEventListener("change", function(){
     D = Object.assign(vacio(), j.diario); EXTRA = j.extra || {};
     if(j.productos){ PROD = normalizaProd(j.productos); guardaProductos(); }
     if(j.platos) MIS_PLATOS.recupera(j.platos);
+    if(j.horario && j.horario.h && typeof j.horario.h==="object"){ HOR = {v:1, h:{}}; Object.keys(j.horario.h).forEach(b=>{ if(M.horas[b] && esHora(j.horario.h[b]) && j.horario.h[b]!==M.horas[b]) HOR.h[b] = j.horario.h[b]; }); ponHora("", null); }
     guarda(); compacta(); render(); aviso("Copia recuperada");
   }).catch(()=>aviso("Ese archivo no es una copia del diario"));
   this.value = "";

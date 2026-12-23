@@ -423,11 +423,16 @@ Una pantalla por día con todas las comidas en orden. Arriba, lo que llevas comi
 
 Toca una comida y se abre. Tocas el nombre del plato y sale la lista de platos con un buscador arriba: encuentra por nombre o por ingrediente («salmón», «garbanzos»). Al elegir uno, la app propone los gramos para clavar las kcal y la proteína de esa toma.
 
+- **Platos de otras comidas (v3.9.2).** Debajo de los platos de la toma sale «De otras comidas»: el resto de platos del plan y los tuyos, con su toma al lado. Si eliges uno, la receta entera se escala con un solo factor hasta las kcal de la toma en la que estás (verdura incluida), sin deformarla ni dejar ingredientes a 0 g; lo que fijas a mano se respeta (`CALC.escalar` en `menu/calculadora.js` y `escalar` en `menu/calculadora.py`, comprobado en `ver_calculadora.py`).
 - **Todos los platos valen para la comida y para la cena.** En la cena se aplica la cena ligera: se mantiene la proteína y se recorta primero el pan y el aceite.
 - **Si tienes otra cantidad** (descongelaste 137 g de pollo y tocaban 120), escríbela. Ese alimento queda fijado (candado rojo) y el resto se reajusta. Toca el candado para soltarlo.
 - **La verdura no se toca nunca.** La X quita un alimento del plato.
-- **Añadir alimento** busca primero en Mis productos, después en los alimentos del plan y al final en el catálogo de Mercadona, Lidl y Carrefour (solo en la app instalada). Lo que añades entra fijado con una ración normal. El botón **Escanear** de al lado lee el código de barras de un producto (mira Mis productos, abajo).
+- **Añadir alimento** busca primero en Mis productos, después en los alimentos del plan y al final en el catálogo de Mercadona, Lidl y Carrefour (solo en la app instalada). Si no está, el botón **Buscar en Open Food Facts** lo busca en esa base abierta (necesita internet; se busca al tocar, porque su API admite unas 10 búsquedas por minuto). Lo que añades entra fijado con una ración normal.
+- **Con la comida ya apuntada** (v3.9.2) sale **+ Añadir algo que comiste de más**: suma ese alimento a lo apuntado sin tener que tocar Editar, y su X lo quita otra vez. El resto de lo apuntado no cambia. El botón **Escanear** de al lado lee el código de barras de un producto (mira Mis productos, abajo).
 - Si un plato se queda corto (una cena usada como comida, por ejemplo), la app propone el acompañante que mejor lo completa con un toque.
+- **Varios platos en comida y cena (v3.9.3).** En la lista de platos, el **+** de cada uno lo suma al que ya tienes (por ejemplo, una ensalada y un filete). Los alimentos que se repiten van en una sola línea y la calculadora reparte los gramos para dar el objetivo de la toma: tus kcal no cambian. Cada plato sumado sale debajo con su X para quitarlo; al quitarlo, la toma vuelve a la receta de los que quedan. Se guarda en la toma como `ps` (lista de platos sumados) dentro de `diario_v1`; los días guardados antes no lo llevan y se ven igual.
+- **Editar un plato (v3.9.3).** Debajo del nombre del plato, **Editar este plato** abre tu plato tal cual. En uno del plan sale **Editar: crear mi versión**: abre la ficha de Mis platos con su receta y el nombre «Plato (mía)»; al guardar queda como plato tuyo y se pone en la toma. El plato del plan no cambia, ni la lista de la compra.
+- **La hora de cada toma (v3.9.3).** Dentro de la toma, el campo **Hora** cambia la hora que sale en la lista. Vale para todos los días y se guarda en el móvil, en `horario_v1` (solo las horas que cambias); **Hora del plan** la devuelve a la de `menu/modelo.py`. El orden de las tomas no cambia. Entra en **Guardar copia** y **Recuperar copia**.
 
 ### Mis productos (escanear un código de barras)
 
@@ -449,14 +454,14 @@ En la tarjeta, **Ver la lista** enseña tus productos; tocas uno para corregirlo
 
 Para crear platos tuyos sin tocar el CSV. Se entra por **+ Nuevo plato** en la tarjeta Mis platos, o por **+ Crear un plato nuevo** al final de la lista de platos de cualquier toma.
 
-1. Ponle **nombre**, elige la **toma** (cualquiera: pre-entreno, desayuno, comida, cena, frutos secos, potito, turno o antes de dormir) y busca los **ingredientes** con sus gramos. Solo salen los alimentos de tu plan (`datos/alimentos.csv`), para que el plato pueda entrar en el CSV sin tocar nada más. Si falta alguno, añádelo antes al CSV (sección 4).
+1. Ponle **nombre**, elige la **toma** (cualquiera: pre-entreno, desayuno, comida, cena, frutos secos, potito, turno o antes de dormir) y busca los **ingredientes** con sus gramos. Desde la v3.9.2 el buscador es el mismo de Añadir alimento: alimentos del plan, Mis productos, el catálogo de las tiendas y Open Food Facts. Los ingredientes de tienda llevan la etiqueta «de tienda».
 2. Debajo ves lo que suma tu receta y lo que rondan los demás platos de esa toma.
 3. Al tocar **Guardar** sale la revisión: tus gramos al lado de las **cantidades lógicas**, que son las que dejan el plato en la media de su toma sin cambiar su forma (la misma calculadora de raciones: la verdura no se toca y la proteína se mantiene). Te dice si tu versión encaja con el resto de platos, si alguna ración es rara y si el plato movería la media tanto que otro plato del plan se saldría del margen.
-4. Eliges **Guardar las lógicas** o **Guardar las mías**. Las tuyas se pueden usar igual en la app, pero si no encajan no se exportan al CSV hasta que las ajustes.
+4. Eliges **Guardar las lógicas** o **Guardar las mías**. Las tuyas se pueden usar igual en la app, pero si no encajan no se exportan al CSV hasta que las ajustes. Los platos con algún ingrediente de tienda se quedan **solo en el móvil** (etiqueta «solo móvil»): así cada persona los personaliza, y no se exportan porque esos alimentos no están en `datos/alimentos.csv`.
 
 El plato se puede elegir **al momento** en su toma, con la etiqueta «tuyo»; los de comida y cena valen para las dos, como los del plan. En la tarjeta, **Ver la lista** enseña tus platos con su toma y si encajan; tocas uno para cambiarlo o borrarlo (hay que tocar Borrar dos veces). **Exportar para el CSV** descarga los que encajan y te recuerda cómo importarlos.
 
-- **Dónde se guarda:** en el móvil, en `mis_platos_v1`: toma, nombre, ingredientes con sus gramos, notas y fecha. Entra en **Guardar copia** y **Recuperar copia**.
+- **Dónde se guarda:** en el móvil, en `mis_platos_v1`: toma, nombre, ingredientes con sus gramos, notas y fecha. Si lleva ingredientes de tienda, sus valores por 100 g van dentro del plato (`fx`), así el plato sigue bien aunque borres el producto. Entra en **Guardar copia** y **Recuperar copia**.
 - **De dónde sale la media:** `M.base` en `menu/payload3.py`, la media de las recetas de cada toma tal cual están en `datos/platos.csv`. Es la misma cuenta que hace `ver_platos.py`, así que lo que la app da por bueno, la importación también.
 
 ### El margen y el arrastre
@@ -467,7 +472,7 @@ Una comida está bien si se queda a ±5 % de su objetivo (o a ±25 kcal en las t
 
 - Lo que confirmas se guarda en el móvil. Se guardan **14 días con detalle**; lo anterior se resume en una línea por semana (kcal y macros medios). Un año entero ocupa menos de medio mega.
 - **Peso de hoy** se guarda en el mismo sitio que el peso del Registro: lo apuntas en cualquiera de las dos pestañas y lo ves en las dos.
-- **Guardar copia** descarga el diario (y Mis productos y Mis platos) en un archivo. Guárdalo en tu carpeta del gimnasio de vez en cuando; **Recuperar copia** lo restaura en cualquier móvil.
+- **Guardar copia** descarga el diario (y Mis productos, Mis platos y tu horario) en un archivo. Guárdalo en tu carpeta del gimnasio de vez en cuando; **Recuperar copia** lo restaura en cualquier móvil.
 
 ### Cómo funciona la cuenta
 
@@ -701,6 +706,8 @@ Cosas que conviene saber:
 | v3.8 | El calentamiento de cada día es una sola línea, «Calentamiento» y sus minutos, igual que un ejercicio (`cal_min` en `DIAS`, `menu/entreno.py`): 10 min lunes, miércoles, jueves y viernes y 15 el martes. Los ejercicios que traía pasan a `obsoleto/v3.8_calentamiento/`. Pendiente, tarea 21: definir los ejercicios del calentamiento de cada día |
 | v3.9 | Tras un parón, «¿Has estado parado?» en El entreno: eliges cuántas semanas y la fecha de inicio se mueve esas semanas, así el bloque en curso se alarga y el final del ciclo se retrasa. Se puede deshacer y lo guardado no cambia (`PLAZOS.propuestaParon`, sección 3) |
 | v3.9.1 | Garmin automático: con tu clave personal de Garmin, las actividades llegan solas al abrir la app (o al volver a ella), como mucho cada media hora, a través de un intermediario gratuito en Cloudflare (`servidor/garmin_worker.js`). Al Registro pasan solas las actividades desde el día en que conectas; lo anterior sirve para las métricas. Módulo `menu/garmin.js`, verificación `menu/ver_garmin.py` |
+| v3.9.2 | Cualquier alimento en cualquier comida: en la lista de platos de cada toma salen también los de las demás comidas; «Añadir alimento» busca además en Open Food Facts y se puede usar con la comida ya apuntada; al crear un plato se pueden usar alimentos de tienda (catálogo, Mis productos y Open Food Facts) y ese plato se queda solo en el móvil (`menu/a2.js`, `menu/mis_platos.js`). Tus kcal, tu plan y lo ya guardado no cambian |
+| v3.9.3 | Menús: varios platos en comida y cena (el **+** suma un plato al que ya tienes y la calculadora mantiene tus kcal), **Editar** en cualquier plato (en los del plan crea tu versión en Mis platos sin tocar el plan) y la **hora** de cada toma editable, guardada en el móvil (`horario_v1`). Todo en `menu/a2.js`; lo guardado antes se ve igual |
 
 
 ## 12. Conectar el reloj (v3.0)
@@ -789,7 +796,7 @@ Hoy no hay cuentas: la app es un archivo estático en GitHub Pages y todo se gua
 1. Crear el proyecto en el servicio elegido, en una región de la Unión Europea, y activar la entrada por correo.
 2. Crear una tabla `datos_usuario` con cuatro columnas: `usuario` (identificador de la cuenta), `clave` (nombre de la clave del móvil), `valor` (JSON) y `actualizado` (fecha). Activar la seguridad por filas para que cada cuenta solo lea y escriba sus filas. Sin esa regla no se publica.
 3. Añadir `menu/cuenta.js` (un módulo aparte, sin bibliotecas: llamadas `fetch` a la API del servicio) con cuatro funciones: entrar, salir, subir y bajar. Incluirlo desde `menu/standalone.py` en la pestaña Usuario.
-4. Sincronizar estas claves: `registro_v1`, `diario_v1`, `menu_extra_v1`, `mis_productos_v1`, `mis_platos_v1`, `perfil_manual_v1`, `reloj_v1` y `usuario_v1`. Antes de empezar, repasar con `grep -n "localStorage" menu/*.js` que no falte ninguna clave nueva. Las de pantalla (`app_sec`, `reg_vista`, `usr_vista`, `e_fase`, `t_fase`) se quedan en el móvil.
+4. Sincronizar estas claves: `registro_v1`, `diario_v1`, `menu_extra_v1`, `mis_productos_v1`, `mis_platos_v1`, `horario_v1`, `perfil_manual_v1`, `reloj_v1` y `usuario_v1`. Antes de empezar, repasar con `grep -n "localStorage" menu/*.js` que no falte ninguna clave nueva. Las de pantalla (`app_sec`, `reg_vista`, `usr_vista`, `e_fase`, `t_fase`) se quedan en el móvil.
 5. Regla al juntar móvil y nube: manda el móvil mientras no haya conexión; al conectar, por cada clave gana la más reciente, y antes de pisar nada se guarda una copia de la anterior (`<clave>_copia`). Nunca se borra lo que hay en el móvil al entrar por primera vez: se sube.
 6. En la pestaña Usuario, cambiar «Añadir nombre y correo» por «Entrar con tu correo», enseñar el estado (sin cuenta, sincronizado, pendiente de subir) y un botón «Salir».
 7. Añadir a `actualizar.py` una verificación de la regla del paso 5 con casos de ejemplo (gemelo en Python, como `ver_plazos.py`).
