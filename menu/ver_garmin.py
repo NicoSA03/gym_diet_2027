@@ -28,7 +28,7 @@ global.fetch = async (url, o)=>{ llamadas.push(url);
   if(/token$/.test(url)) return (o.headers.Authorization==="ApiKey "+clave) ? r(200,"jwt.falso") : r(401,"");
   if(o.headers.Authorization!=="Bearer jwt.falso") return r(401,"");
   if(/activities/.test(url)) return r(200, ACTS);
-  if(/dailysummaries/.test(url)) return r(200, [{calendarDate:dia(2), restingHeartRate:58},{calendarDate:dia(1), restingHeartRate:55},{calendarDate:dia(0)}]);
+  if(/dailysummaries/.test(url)) return r(200, {data:[{calendarDate:dia(2), heartRate:{restingHeartRate:58}},{calendarDate:dia(1), heartRate:{restingHeartRate:55, minHeartRate:48}},{calendarDate:dia(0), heartRate:{minHeartRate:47, averageHeartRate:70}}]});
   if(/weight/.test(url)) return r(200, {dailyWeightSummaries:[{summaryDate:dia(3), latestWeight:{weight:79500, calendarDate:dia(3)}}]});
   return r(404,"");
 };

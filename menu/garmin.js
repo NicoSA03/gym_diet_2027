@@ -46,11 +46,17 @@ function actividad(a){
     deporte: Conectividad.tipoSesion(tipo), dist: dist ? Math.round(dist) : 0, seg: Math.round(seg),
     fc_media: fcm ? Math.round(fcm) : null, fc_max: fcx ? Math.round(fcx) : null};
 }
+/* Garmin lo trae dentro de heartRate. Solo valen nombres de pulso en reposo: ni medias ni mínimos */
+function reposo(d){
+  for(const o of [d.heartRate, d]) if(o && typeof o==="object")
+    for(const k of ["restingHeartRate","restingHeartRateValue","restingHeartRateInBeatsPerMinute","resting","restingValue"]) if(n0(o[k])) return n0(o[k]);
+  return null;
+}
 function leer(acts, dias, pesos){
   const out = {actividades:[], perfil:{}};
   for(const a of lista(acts)){ const x = actividad(a); if(x) out.actividades.push(x); }
   /* pulso en reposo: el último día que lo traiga */
-  const rep = lista(dias).map(d=>({f:String(d.calendarDate||"").slice(0,10), v:n0(d.restingHeartRate) || n0(d.restingHeartRateValue)}))
+  const rep = lista(dias).map(d=>({f:String(d.calendarDate||"").slice(0,10), v:reposo(d)}))
                           .filter(d=>d.v && d.f).sort((a,b)=>a.f<b.f?-1:1);
   if(rep.length) out.perfil.fc_reposo = Math.round(rep[rep.length-1].v);
   /* peso: la última medida; Garmin lo da en gramos */
