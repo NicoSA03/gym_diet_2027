@@ -1,5 +1,5 @@
-// Service worker de «Junio 2027», versión f2424820 (lo genera menu/pwa.py)
-const V = "junio2027-f2424820";
+// Service worker de «Junio 2027», versión 8302a3c8 (lo genera menu/pwa.py)
+const V = "junio2027-8302a3c8";
 const BASE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./catalogo.json",
               "./vendor/quagga.min.js"];
 
@@ -26,6 +26,8 @@ self.addEventListener("fetch", e => {
   }
   // Open Food Facts (buscar un código escaneado): siempre a la red, nunca a la copia
   if (new URL(r.url).hostname.endsWith("openfoodfacts.org")) return;
+  // el intermediario de Garmin: siempre a la red, y los datos de salud no se copian en la caché
+  if (new URL(r.url).hostname.endsWith(".workers.dev")) return;
   // las animaciones de los ejercicios (ExerciseDB) tampoco: se piden solo al abrir
   // «Cómo se hace» y guardarlas ocuparía mucho sitio en el móvil
   if (new URL(r.url).hostname.endsWith("exercisedb.dev")) return;

@@ -696,6 +696,7 @@ Cosas que conviene saber:
 | v3.7 | Pestaña Usuario en la barra (sustituye a «Más»): perfil con nombre y correo, cifras, Progreso, Historial y Reloj salen de Registro, y las guías quedan abajo. La fecha de inicio también pasa a Usuario. En Progreso, «Últimas sesiones» con los pesos de cada ejercicio. Zoom bloqueado. Tras guardar el peso, la caja queda vacía. Claves nuevas del móvil: `usuario_v1` (nombre y correo) y `usr_vista`; el correo no sale del móvil |
 | v3.8 | El calentamiento de cada día es una sola línea, «Calentamiento» y sus minutos, igual que un ejercicio (`cal_min` en `DIAS`, `menu/entreno.py`): 10 min lunes, miércoles, jueves y viernes y 15 el martes. Los ejercicios que traía pasan a `obsoleto/v3.8_calentamiento/`. Pendiente, tarea 21: definir los ejercicios del calentamiento de cada día |
 | v3.9 | Tras un parón, «¿Has estado parado?» en El entreno: eliges cuántas semanas y la fecha de inicio se mueve esas semanas, así el bloque en curso se alarga y el final del ciclo se retrasa. Se puede deshacer y lo guardado no cambia (`PLAZOS.propuestaParon`, sección 3) |
+| v3.9.1 | Garmin automático: con tu clave personal de Garmin, las actividades llegan solas al abrir la app (o al volver a ella), como mucho cada media hora, a través de un intermediario gratuito en Cloudflare (`servidor/garmin_worker.js`). Al Registro pasan solas las actividades desde el día en que conectas; lo anterior sirve para las métricas. Módulo `menu/garmin.js`, verificación `menu/ver_garmin.py` |
 
 
 ## 12. Conectar el reloj (v3.0)
@@ -712,7 +713,7 @@ Desde la v3.3, lo que se lee del reloj (métricas y sesiones) se guarda en el m�
 | `menu/conectividad.py` | Gemelo en Python de la parte de cálculo (métricas y viabilidad) para la verificación |
 | `menu/ver_conectividad.py` | La verificación (abajo) |
 
-**Cómo llegan los datos del reloj.** No hay conexión automática: el usuario elige su marca, la app le lleva a la página donde se descargan sus datos y le explica qué archivo bajar, y luego lo sube. Lee estos formatos:
+**Cómo llegan los datos del reloj.** Salvo Garmin desde la v3.9.1 (abajo, «Garmin automático»), no hay conexión automática: el usuario elige su marca, la app le lleva a la página donde se descargan sus datos y le explica qué archivo bajar, y luego lo sube. Lee estos formatos:
 
 | Marca | Archivo |
 |---|---|
@@ -746,6 +747,26 @@ Junto al aviso devuelve los días mínimos y lo que sí se alcanza en el tiempo 
 **Pulso en directo.** `conectarPulso()` lee el pulso por Bluetooth de cualquier reloj o banda que lo emita. Solo funciona en Chrome de Android y del PC; en iPhone no.
 
 **Verificación.** `python3 menu/ver_conectividad.py` comprueba nueve casos de viabilidad, nueve de datos mal metidos o en el límite, qué métricas se piden y, si Node está instalado, lee un archivo de prueba de cada formato y comprueba que el JS y el Python dan lo mismo. Debe acabar en «TODO OK: conectividad». De momento no forma parte de `actualizar.py`.
+
+### Garmin automático (v3.9.1)
+
+Las actividades de Garmin Connect llegan solas a la app, sin exportar el .FIT. Garmin no deja que una web llame a su API desde el navegador, así que hay un intermediario pequeño entre la app y Garmin.
+
+**Cómo funciona.** Al abrir la app, y cada vez que vuelves a ella, si ha pasado media hora desde la última vez, `menu/garmin.js` pide a Garmin las actividades nuevas, el pulso en reposo (última semana) y el peso (último mes). Las métricas van a la vista «Reloj» (`reloj_v1`, sumadas a lo que ya hubieras subido en archivos). Al Registro pasan solas las carreras y fuerzas desde el día en que conectas, con `origen: "reloj"`; una carrera o una fuerza ya apuntada a mano ese día no se repite, y lo que borres del Historial no vuelve a entrar. Lo anterior a la conexión no entra solo: se añade con «Añadir al Registro». Con un entreno en marcha, o si estás escribiendo en el Registro, lo nuevo espera a la próxima vez que abras la app. Si Garmin no trae un dato, se queda vacío.
+
+**Qué se guarda.** En el móvil, con la clave `garmin_v1`: la dirección del intermediario, la clave personal, el acceso de 24 horas, el día de alta, la última sincronización, las actividades de los últimos 4 meses y cuáles pasaron ya al Registro. «Desconectar Garmin» lo borra sin tocar el Registro. La clave nunca va al repositorio.
+
+**Ponerlo en marcha (una vez).**
+
+1. **Clave personal de Garmin.** En Garmin Connect (web), en los ajustes de la cuenta, «Personal API Key», crea una clave (de 30 días a 1 año) y guárdala: solo se ve una vez. Garmin avisa por correo una semana antes de que caduque.
+2. **Intermediario.** Crea una cuenta gratis en Cloudflare, entra en Workers, «Create», «Hello World», ponle un nombre (por ejemplo `garmin-gymdiet`) y despliega. Pulsa «Edit code», sustituye todo por el contenido de `servidor/garmin_worker.js` y pulsa «Deploy». Copia la dirección que termina en `.workers.dev`.
+3. **En la app.** Usuario, Reloj, Garmin: pega la dirección del intermediario y la clave, y pulsa «Conectar Garmin».
+
+El intermediario no guarda nada: reenvía la petición a Garmin y devuelve la respuesta. Solo acepta peticiones de la app publicada (`ORIGENES`: si la publicas en otra dirección, cámbiala ahí) y solo las cuatro rutas que usa. Por eso no funciona al probar una rama en raw.githack, que es una web compartida: no metas ahí tu clave. El plan gratuito de Cloudflare permite 100.000 peticiones al día; la app hace tres o cuatro por sincronización.
+
+**Límites.** La clave personal es solo para tus propios datos y uso no comercial. Para vender la app a otros hará falta el programa comercial de Garmin (empresa aprobada) o un agregador. Si la clave caduca, sale el aviso en la vista Reloj y basta con crear otra y pulsar «Cambiar clave».
+
+**Verificación.** `python3 menu/ver_garmin.py` simula Garmin y el móvil (sin red ni cuenta) y comprueba la lectura, que no se inventa nada, que no se repiten actividades, la regla del día de alta y el aviso de clave caducada.
 
 ## 13. Cuentas con correo (tarea 19, pendiente)
 

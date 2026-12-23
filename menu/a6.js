@@ -219,7 +219,7 @@ function render(){
   pintaTabs(); paraReloj(); pintaInicio(); pintaPerfil();
   document.getElementById("r-inicio-p").hidden = modo!=="usuario";
   document.getElementById("r-pie").hidden = !(modo==="usuario" && vista==="progreso");
-  const box = document.getElementById("r-vista"); box.replaceChildren();
+  const box = document.getElementById("r-vista"); box.replaceChildren(); garTecleo = false;
   ({entrenar:vEntrenar, cuerpo:vCuerpo, progreso:vProgreso, historial:vHistorial, reloj:vReloj})[vista](box);
   if(modo==="usuario") guias(box);
 }
@@ -538,6 +538,87 @@ const relojGuarda = d=>{ try{ if(d) localStorage.setItem(REL_KEY, JSON.stringify
 const OBJ_TXT = {"5k":"Mejorar mi 5 km", perder:"Perder grasa", ganar:"Ganar músculo", mantener:"Mantenerme"};
 let relMarca = "garmin", relDatos = relojLee(), relSes = relDatos ? (relDatos.sesiones||[]) : [], relMsg = "";
 
+// v3.9.1: Garmin automático. Al abrir la app (o volver a ella) trae lo nuevo de Garmin.
+// Al Registro solo pasan solas las actividades desde el día en que se conecta; las anteriores
+// sirven para las métricas y se pueden añadir a mano con «Añadir al Registro».
+let garOcupado = false, garCambiar = false;
+// hay algo a medio escribir en esta pestaña: no se repinta encima
+let garTecleo = false;
+["r-vista","r-perfil"].forEach(i=>{ const x = document.getElementById(i); if(x) x.addEventListener("input", ()=>{ garTecleo = true; }); });
+const garEscribiendo = ()=>garTecleo;
+function garminPasa(){
+  if(D.activa || garEscribiendo()) return 0;        /* se queda pendiente para la próxima vez */
+  // Trabaja sobre lo último guardado (puede haber otra ventana abierta) sin cambiar D aquí: la
+  // pantalla está enganchada a D, así que solo se recarga a la vez que se repinta (gd:registro).
+  let r = null;
+  try{ const t = localStorage.getItem(KEY); if(!t || (JSON.parse(t)||{}).v===1) r = cargaDatos(); }catch(e){}
+  if(!r || r.activa) return 0;                      /* si no se entiende, no se toca */
+  const n = Garmin.pendientes(r), nc = n.carrera.length, nf = n.sesiones.length;
+  if(nc || nf){
+    r.carrera = r.carrera.concat(n.carrera).sort((x,y)=>x.f<y.f?-1:x.f>y.f?1:0);
+    r.sesiones = r.sesiones.concat(n.sesiones).sort((x,y)=>x.fecha<y.fecha?-1:x.fecha>y.fecha?1:0);
+    try{ localStorage.setItem(KEY, JSON.stringify(r)); }
+    catch(e){ aviso("No se ha podido guardar lo de Garmin."); return 0; }
+  }
+  Garmin.marcar(n.ids);
+  if(nc || nf){
+    window.dispatchEvent(new CustomEvent("gd:registro"));
+    aviso("Garmin: "+[nc ? nc+(nc===1?" carrera":" carreras") : "", nf ? nf+(nf===1?" fuerza":" fuerzas") : ""].filter(Boolean).join(" y ")+" al Registro");
+  }
+  return nc + nf;
+}
+async function garminSync(aMano){
+  if(typeof Garmin==="undefined" || !Garmin.conectado() || garOcupado) return;
+  if(aMano || Garmin.toca()){
+    garOcupado = true;
+    const pinta = ()=>{ if(vista==="reloj" && !D.activa && !garEscribiendo()) render(); };
+    pinta();
+    let txt = null;
+    try{
+      const r = await Garmin.sincronizar();
+      if(Garmin.conectado()){                       /* por si se desconecta mientras tanto */
+        const j = Garmin.conLoLeido(relojLee(), Conectividad.juntar([r.lectura], hoy()));
+        relojGuarda(j); relDatos = Object.assign({v:1, leido:hoy()}, j); relSes = j.sesiones;
+      }
+      if(aMano) txt = D.activa ? "Leído. Tras el entreno, entra al volver a abrir la app" : "Garmin al día";
+    }catch(e){ if(aMano) txt = e.message; }
+    garOcupado = false;
+    pinta();
+    if(txt) aviso(txt);
+  }
+  if(Garmin.conectado()) garminPasa();
+}
+function vGarmin(c){
+  const g = Garmin.lee();
+  c.append(el("h3",null,"Garmin automático"));
+  if(!g || garCambiar){
+    c.append(el("p","nota","Tus actividades llegan solas al abrir la app. Los pasos están en el README."));
+    const f = el("div","r-form");
+    const l1 = el("label",null,"Intermediario"), i1 = el("input"); i1.type = "url"; i1.placeholder = "https://...workers.dev"; i1.defaultValue = g ? g.proxy : ""; l1.append(i1);
+    const l2 = el("label",null,"Clave personal de Garmin"), i2 = el("input"); i2.type = "password"; i2.autocomplete = "off"; l2.append(i2);
+    f.append(l1, l2); c.append(f);
+    const b = el("button","r-btn ancho", g ? "Guardar clave" : "Conectar Garmin");
+    b.addEventListener("click", ()=>{
+      const err = Garmin.conectar(i1.value, i2.value);
+      if(err){ aviso(err); return; }
+      garCambiar = false; render(); garminSync(true);
+    });
+    c.append(b);
+    return;
+  }
+  const t = g.ultima ? new Date(g.ultima) : null;
+  c.append(el("p",null, t ? "Última vez: "+corta(iso(t))+", "+z2(t.getHours())+":"+z2(t.getMinutes()) : "Aún sin sincronizar"));
+  if(g.error){ const p = el("p","nota",g.error); p.style.color = "var(--amber)"; c.append(p); }
+  const b = el("button","r-btn ancho", garOcupado ? "Sincronizando..." : "Sincronizar ahora");
+  b.disabled = garOcupado;
+  b.addEventListener("click", ()=>garminSync(true));
+  const k = el("button","r-btn ancho sec","Cambiar clave");
+  k.addEventListener("click", ()=>{ garCambiar = true; render(); });
+  const q = el("button","r-btn ancho sec","Desconectar Garmin");
+  q.addEventListener("click", ()=>{ if(!confirm("Se borra la clave de este móvil. Tu Registro no cambia.")) return; Garmin.desconectar(); render(); });
+  c.append(b, k, q);
+}
+
 function vReloj(box){
   const CN = Conectividad;
   const c = el("div","r-card");
@@ -549,9 +630,14 @@ function vReloj(box){
     chips.append(b);
   });
   c.append(chips);
+  if(relMarca==="garmin" && typeof Garmin!=="undefined") vGarmin(c);
   const M = CN.MARCAS.find(x=>x.id===relMarca);
-  const ol = el("ol","nota"); M.pasos.forEach(p=>ol.append(el("li",null,p))); c.append(ol);
-  if(M.url && /^https/.test(M.url)){ const a = el("a","r-btn ancho","Abrir "+M.n); a.href = M.url; a.target = "_blank"; a.rel = "noopener"; a.style.textAlign = "center"; c.append(a); }
+  const ol = el("ol","nota"); M.pasos.forEach(p=>ol.append(el("li",null,p)));
+  // con Garmin conectado, subir archivos queda plegado
+  let man0 = c;
+  if(relMarca==="garmin" && typeof Garmin!=="undefined"){ man0 = el("details"); man0.append(el("summary",null,"Subir archivos a mano")); c.append(man0); }
+  man0.append(ol);
+  if(M.url && /^https/.test(M.url)){ const a = el("a","r-btn ancho","Abrir "+M.n); a.href = M.url; a.target = "_blank"; a.rel = "noopener"; a.style.textAlign = "center"; man0.append(a); }
   const fi = el("input"); fi.type = "file"; fi.multiple = true; fi.accept = M.tipos.join(",");
   fi.setAttribute("aria-label","Subir archivos del reloj");
   const lista = el("div","r-lista");
@@ -567,7 +653,7 @@ function vReloj(box){
     relMsg = errs.join("\n");
     render();
   });
-  c.append(fi);
+  man0.append(fi);
   if(relMsg){ relMsg.split("\n").forEach(t=>{ const p = el("p","nota",t); p.style.color = "var(--amber)"; c.append(p); }); }
   if(relDatos){
     c.append(el("p",null,relDatos.actividades+(relDatos.actividades===1?" actividad":" actividades")+(relDatos.leido?", leído el "+corta(relDatos.leido):"")));
@@ -853,3 +939,6 @@ document.getElementById("r-desc-saltar").addEventListener("click", paraDescanso)
 render();
 // Menús también guarda el peso del día en registro_v1: al hacerlo avisa y aquí se recarga.
 window.addEventListener("gd:registro", ()=>{ D = cargaDatos(); render(); });
+// v3.9.1: Garmin al abrir la app y al volver a ella
+garminSync(false);
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible") garminSync(false); });
