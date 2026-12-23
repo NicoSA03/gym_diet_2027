@@ -115,6 +115,8 @@ self.addEventListener("fetch", e => {
   }
   // Open Food Facts (buscar un código escaneado): siempre a la red, nunca a la copia
   if (new URL(r.url).hostname.endsWith("openfoodfacts.org")) return;
+  // el intermediario de Garmin: siempre a la red, y los datos de salud no se copian en la caché
+  if (new URL(r.url).hostname.endsWith(".workers.dev")) return;
   // las animaciones de los ejercicios (ExerciseDB) tampoco: se piden solo al abrir
   // «Cómo se hace» y guardarlas ocuparía mucho sitio en el móvil
   if (new URL(r.url).hostname.endsWith("exercisedb.dev")) return;

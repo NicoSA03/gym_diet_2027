@@ -712,7 +712,9 @@ function formApCarrera(f){
     if(registroIlegible()) return apAviso(f, "No se puede leer el registro.");
     const r = leeReg() || regVacio();
     r.carrera = Array.isArray(r.carrera) ? r.carrera : [];
-    r.carrera.push({id:Date.now(), f:f, tipo:tp.value, km:kk, min:mm, cal:true});
+    const nueva = {id:Date.now(), f:f, tipo:tp.value, km:kk, min:mm, cal:true};
+    if(window.Garmin) window.Garmin.preguntaRepetida(r, "carrera", nueva);
+    r.carrera.push(nueva);
     r.carrera.sort((x,y)=>x.f<y.f ? -1 : x.f>y.f ? 1 : 0);
     if(!guardaReg(r)) return apAviso(f, "No se pudo guardar.");
     apTipo = null; apMsg = ""; render();
@@ -761,8 +763,10 @@ function formApEntreno(f, r){
     const r2 = leeReg() || regVacio();
     const d = E.dias[idxDia(apCod)], mn = numA(apDur);
     r2.sesiones = Array.isArray(r2.sesiones) ? r2.sesiones : [];
-    r2.sesiones.push({id:Date.now(), fecha:f, fase:faseDeFecha(r2, f), dia:d.cod, nombre:d.dia+": "+d.n,
-      dur: mn>0 ? Math.round(mn*60) : 0, ej:ej, abd:null, cal:true});
+    const nueva = {id:Date.now(), fecha:f, fase:faseDeFecha(r2, f), dia:d.cod, nombre:d.dia+": "+d.n,
+      dur: mn>0 ? Math.round(mn*60) : 0, ej:ej, abd:null, cal:true};
+    if(window.Garmin) window.Garmin.preguntaRepetida(r2, "fuerza", nueva);
+    r2.sesiones.push(nueva);
     r2.sesiones.sort((x,y)=>x.fecha<y.fecha ? -1 : x.fecha>y.fecha ? 1 : x.id-y.id);
     if(!guardaReg(r2)) return apAviso(f, "No se pudo guardar.");
     apTipo = null; apMsg = ""; render();
