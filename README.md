@@ -19,7 +19,7 @@ El archivo no se edita a mano: se **genera** a partir de unos pocos archivos de 
 ## 1. En 30 segundos
 
 ```bash
-# 1. Cambia el dato: datos/perfil.json (peso y 5 km), menu/entreno.py (entreno) o datos/*.csv (alimentos y platos)
+# 1. Cambia el dato: datos/perfil.json (peso y 5 km), datos/plan_entreno.json (entreno), datos/plan_dieta.json (kcal y tomas) o datos/*.csv (alimentos y platos)
 # 2. Regenera todo
 python3 actualizar.py
 # 3. El resultado está en salida/planificacion_dieta_gym.html y la app instalable en docs/
@@ -46,13 +46,15 @@ gym_diet_2027/
 │   ├── alimentos.csv    ← LOS ALIMENTOS: se edita con Excel o el Bloc de notas
 │   ├── platos.csv       ← LOS PLATOS: qué lleva cada uno y cuánto
 │   ├── ejercicios.csv   ← LOS EJERCICIOS: músculos, material, nombre en Garmin y animación (sección 3)
+│   ├── plan_entreno.json ← EL PLAN DE ENTRENO: bloques, ejercicios, días, series, tabata, variantes (v3.9.4)
+│   ├── plan_dieta.json  ← EL PLAN DE DIETA: tomas y su hora, kcal por bloque, tipos de día (v3.9.4)
 │   ├── perfil.json      ← TUS MÉTRICAS: peso, altura y 5 km. Solo en tu PC (está en .gitignore)
 │   ├── perfil_ejemplo.json ← la plantilla de perfil.json con valores genéricos (sí se sube)
 │   └── *.pdf, Workout.csv, exercises.sql ← material de contexto: no se sube (está en .gitignore)
 ├── catalogo/            ← descarga los alimentos de Mercadona, Lidl y Carrefour (sección 10)
 ├── menu/
-│   ├── entreno.py       ← TODO el entreno: bloques, ejercicios, series, tabata, carrera, variantes
-│   ├── modelo.py        ← la dieta: calorías por bloque, tomas del día, tipos de día
+│   ├── entreno.py       ← lee datos/plan_entreno.json y hace las cuentas del entreno (cargas, zonas, calendario)
+│   ├── modelo.py        ← lee datos/plan_dieta.json y resuelve las raciones de cada toma
 │   ├── db.py            ← carga datos/alimentos.csv y lo deja listo para el resto
 │   ├── platos.py        ← carga datos/platos.csv y comprueba que todo cuadre
 │   ├── generar.py       ← INVENTA PLATOS: tú pides calorías, él resuelve los gramos
@@ -64,6 +66,8 @@ gym_diet_2027/
 │   ├── plazos.js        ← el reajuste dinámico cuando fallas: comida del día, cuenta de la semana y avisos (sección 3)
 │   ├── plazos.py        ← la misma cuenta en Python
 │   ├── ver_plazos.py    ← verificación del reajuste: casos fijos y plazos.js igual que plazos.py
+│   ├── modulos.js       ← mover sesiones de día y elegir solo entreno o solo dieta (sección 3, v3.9.4)
+│   ├── ver_modulos.py   ← verificación de modulos.js
 │   ├── escaner.js       ← la cámara que lee códigos de barras en Menús (sección 5, Mis productos)
 │   ├── ejercicios.py    ← carga datos/ejercicios.csv para El entreno y la verificación
 │   ├── ver_alimentos.py ← verificación de la base de datos y lista de datos que faltan
@@ -84,7 +88,7 @@ gym_diet_2027/
 └── obsoleto/            ← lo que la app ya no usa, guardado por versión (mira su LEEME.md)
 ```
 
-**Regla de oro:** los cambios de entreno se hacen en `menu/entreno.py`; los de dieta, en los dos CSV de `datos/`. Solo hace falta tocar Python para cambiar las calorías de un bloque o las horas de las tomas (`menu/modelo.py`).
+**Regla de oro (v3.9.4):** el plan ya no está dentro del código. Los cambios de entreno se hacen en `datos/plan_entreno.json`; las kcal de un bloque, las horas de las tomas y los tipos de día, en `datos/plan_dieta.json`; los alimentos y platos, en los dos CSV de `datos/`. El Python solo lee esos archivos y hace las cuentas, así que no hace falta tocarlo para cambiar el plan. Los JSON se abren con el Bloc de notas: cuidado con las comas y las comillas, y si algo falla `actualizar.py` dice qué archivo no se puede leer.
 
 ---
 
@@ -113,12 +117,13 @@ Usa la **media de 7 días**, nunca el dato de un día suelto. Este número se mu
 
 **Para que la definición no sea agresiva** (v3.6, constantes arriba de `menu/plazos.js` y `menu/plazos.py`): los avisos de peso recortan como mucho 200 kcal por debajo del plan en B4 (`SUELO_DEF`); llegado ahí, el aviso dice que mantengas y no propone más recortes. El freno por bajar rápido salta a 0,4 kg por semana (`FRENO_DEF`). La primera semana de B4 lleva 250 kcal más (`ENTRADA`, función `kcalEntrada`) para no bajar 550 kcal de golpe al salir de B3. Y en las dos primeras semanas de cualquier bloque la app no opina del peso (`SEMANAS_MIN`), porque los pesajes que compararía son del bloque anterior.
 
-Las calorías están en `menu/modelo.py`, en `FASES`. El tercer número de cada línea son las kcal medias del bloque:
+Las calorías están en `datos/plan_dieta.json`, en `fases`. El tercer número de cada bloque son las kcal medias:
 
-```python
-"B1": ("Construcción I", "Sem 5-12",   3300,175,85,459),
-#                                      kcal  P   G   C
+```json
+"B1": ["Construcción I", "Sem 5-12", 3300, 175, 85, 459],
 ```
+
+El orden es nombre, semanas, kcal, proteína (P), grasa (G) y carbohidratos (C).
 
 Cuando subas o bajes kcal, cambia también los carbohidratos (C) en la misma proporción: 100 kcal son unos 25 g de C. Después ejecuta `python3 actualizar.py --recalcular`.
 
@@ -130,12 +135,13 @@ Pon el tiempo nuevo y todas las zonas (Z2 a Z5) y el VO₂máx estimado se recal
 
 ### Series, repeticiones y esfuerzo de un bloque
 
-En `FASES`, dentro de cada bloque (`F0` a `F5`):
+En `datos/plan_entreno.json`, en `fases`, dentro de cada bloque (`F0` a `F5`):
 
-```python
-esquema={"T1":(4,"6-8","RIR 2"), "T2":(3,"8-12","RIR 2"), "T3":(3,"12-15","RIR 1"), "TF":(3,"15-20","RIR 2")},
-#              series reps  esfuerzo
+```json
+"esquema": {"T1": [4, "6-8", "RIR 2"], "T2": [3, "8-12", "RIR 2"], "T3": [3, "12-15", "RIR 1"], "TF": [3, "15-20", "RIR 2"]},
 ```
+
+Cada pauta es series, repeticiones y esfuerzo.
 
 - **T1:** básicos pesados.
 - **T2:** secundarios.
@@ -146,26 +152,26 @@ La verificación comprueba que ningún grupo muscular se quede fuera del rango �
 
 ### Cambiar un ejercicio por otro
 
-Hay que tocar dos sitios de `menu/entreno.py`:
+Hay que tocar dos sitios de `datos/plan_entreno.json`:
 
-**1. Darlo de alta en `EJ`** (si no existe ya):
+**1. Darlo de alta en `ejercicios`** (si no existe ya):
 
-```python
-"Press Arnold": dict(m=["Hombro","Tríceps"], p="Empuje vertical",
-  nota="Explicación larga para la teoría.",
-  cue="Frase corta para el día a día.",
-  sus="Press con mancuernas sentado"),
+```json
+"Press Arnold": {"m": ["Hombro", "Tríceps"], "p": "Empuje vertical",
+  "nota": "Explicación larga para la teoría.",
+  "cue": "Frase corta para el día a día.",
+  "sus": "Press con mancuernas sentado"},
 ```
 
 `m` es la lista de músculos que trabaja de forma directa, y es lo que cuenta la verificación de volumen. `p` es el patrón de movimiento.
 
-**2. Ponerlo en el día que toque, en `DIAS`**, sustituyendo al que sale:
+**2. Ponerlo en el día que toque, en `dias`**, sustituyendo al que sale:
 
-```python
-ej=[("T1","Sentadilla trasera"),("T1","Press banca"), ... ("T2","Press Arnold"), ...],
+```json
+"ej": [["T1", "Sentadilla trasera"], ["T1", "Press banca"], ... ["T2", "Press Arnold"], ...],
 ```
 
-**Opcional:** si quieres explicar cómo organizar sus series (pirámide, series iguales, una pesada y el resto más ligeras…), añádelo en `ESTRUCTURA`. Si no lo pones, usa la regla genérica de series rectas.
+**Opcional:** si quieres explicar cómo organizar sus series (pirámide, series iguales, una pesada y el resto más ligeras…), añádelo en `estructura`. Si no lo pones, usa la regla genérica de series rectas.
 
 **3. Marcarlo como `plan` en `datos/ejercicios.csv`** (y el que sale, como `extra` o `sustituto`). La verificación avisa si un ejercicio del plan no está en la base.
 
@@ -224,9 +230,9 @@ La verificación es estricta aquí:
 
 ### Duración de un bloque
 
-En `FASES`, `sem=` (número de semanas). No hay fechas en ninguna parte del código: el plan se mide en semanas desde que empiezas, y los bloques se encadenan solos en el orden en que están escritos. La verificación comprueba que sumen 39 semanas seguidas, sin huecos ni solapes.
+En `datos/plan_entreno.json`, en `fases`, `"sem"` (número de semanas). No hay fechas en ninguna parte del código: el plan se mide en semanas desde que empiezas, y los bloques se encadenan solos en el orden en que están escritos. La verificación comprueba que sumen 39 semanas seguidas, sin huecos ni solapes.
 
-Si cambias la duración de un bloque de entreno, cambia también el rango de semanas del bloque de dieta equivalente en `menu/modelo.py` (`B0` ↔ `F0`, `B1` ↔ `F1`…), que es solo el texto que se enseña.
+Si cambias la duración de un bloque de entreno, cambia también el rango de semanas del bloque de dieta equivalente en `datos/plan_dieta.json` (`B0` ↔ `F0`, `B1` ↔ `F1`…), que es solo el texto que se enseña.
 
 ### La fecha de inicio
 
@@ -269,6 +275,16 @@ Una otra actividad del mismo tipo que la sesión prevista cuenta entera; de otro
 
 **El peso:** la regla de «Cuándo tocar las calorías» de la sección «Peso de la semana» la comprueba la app sola con la media de 7 días y te propone los ±100 kcal. Compara las tres últimas semanas (21 días) y necesita al menos 10 pesajes en total y 3 en cada semana; si no, no propone nada. Tras aplicar un ajuste, no propone otro hasta pasados 14 días.
 
+### Cambiar días y qué usas (v3.9.4)
+
+**Cambiar días.** En **El entreno**, el desplegable «Cambiar días» lista las sesiones de lunes a viernes: tocas un día y luego otro y se intercambian. Entre semana vale desde hoy (los días ya pasados no se pueden tocar); el sábado y el domingo, desde el lunes que viene. Las semanas anteriores se siguen viendo con el orden que tenían, así que el historial, el calendario y la adherencia no cambian. «Volver al plan» deshace el cambio.
+
+La comida sigue a la sesión de lunes a jueves: un día con fuerza es tipo A y uno con carrera, tipo B. El viernes, el sábado y el domingo no cambian de tipo porque manda el turno o el descanso. Si ese día ya habías marcado una toma o elegido el tipo a mano en Menús, se respeta lo marcado.
+
+**Qué usas.** En **Usuario**, la tarjeta «Qué usas» tiene «Entreno y dieta» (lo de siempre), «Solo entreno» (oculta Menús y Compra) y «Solo dieta» (oculta El entreno y Registro). Usuario siempre se ve. No borra nada: solo oculta pestañas.
+
+Las dos cosas se guardan en el móvil en la clave `modulos_v1` (`{v:1, uso, cambios:[{desde, orden}]}`), sin tocar ninguna otra. Sin esa clave la app es exactamente la de siempre. La lógica está en `menu/modulos.js` (`MODULOS.aplicar`, `mover`, `restablecer`, `tipoDieta`) y se comprueba con `menu/ver_modulos.py`.
+
 ### El Registro
 
 `menu/payload_registro.py`, arriba del todo:
@@ -279,7 +295,7 @@ CORPORAL = {"Flexión clásica", "Dominadas lastradas"}   # en estos, «kg» es 
 RITMO = {"F0": None, "F1": 0.2, ...}                    # kg/semana buscados en cada bloque
 ```
 
-Las sesiones del Registro salen solas de `DIAS` y `FASES` de `menu/entreno.py`: si cambias un ejercicio o las series de un bloque, el Registro lo recoge al regenerar. El historial se guarda por nombre de ejercicio, así que si renombras uno, sus gráficas empiezan de cero.
+Las sesiones del Registro salen solas de `dias` y `fases` de `datos/plan_entreno.json`: si cambias un ejercicio o las series de un bloque, el Registro lo recoge al regenerar. El historial se guarda por nombre de ejercicio, así que si renombras uno, sus gráficas empiezan de cero.
 
 ---
 
@@ -397,7 +413,7 @@ Los cortes son por 100 g de producto, así que castigan a los alimentos grasos a
 
 El pre-entreno, el desayuno, los frutos secos, el potito, el kit del turno y lo de antes de dormir funcionan igual que las comidas: una fila más en `datos/platos.csv` con su código de toma. El sistema iguala las calorías de todas las opciones de una toma, así que da igual cuál elijas en la app. Solo procura que tenga parecida proteína, porque eso no se iguala. Después, `--recalcular`.
 
-Las horas y los nombres de las tomas (no los platos) están en el diccionario `TOMAS`, al principio de `menu/modelo.py`.
+Las horas y los nombres de las tomas (no los platos) están en `tomas`, dentro de `datos/plan_dieta.json`. El orden en que salen lo marca `orden_tomas`.
 
 ### Precios
 
@@ -591,6 +607,7 @@ python3 menu/ver_platos.py
 python3 menu/ver_menu.py
 python3 menu/ver_calculadora.py
 python3 menu/ver_plazos.py
+python3 menu/ver_modulos.py
 ```
 
 `--forzar` construye aunque haya fallos. Úsalo solo si entiendes exactamente qué falla y por qué no importa.
@@ -704,6 +721,7 @@ Cosas que conviene saber:
 | v3.9.1 | Garmin automático: con tu clave personal de Garmin, las actividades llegan solas al abrir la app (o al volver a ella), como mucho cada media hora, a través de un intermediario gratuito en Cloudflare (`servidor/garmin_worker.js`). Al Registro pasan solas las actividades desde el día en que conectas; lo anterior sirve para las métricas. Módulo `menu/garmin.js`, verificación `menu/ver_garmin.py` |
 | v3.9.2 | Cualquier alimento en cualquier comida: en la lista de platos de cada toma salen también los de las demás comidas; «Añadir alimento» busca además en Open Food Facts y se puede usar con la comida ya apuntada; al crear un plato se pueden usar alimentos de tienda (catálogo, Mis productos y Open Food Facts) y ese plato se queda solo en el móvil (`menu/a2.js`, `menu/mis_platos.js`). Tus kcal, tu plan y lo ya guardado no cambian |
 | v3.9.3 | Menús: varios platos en comida y cena (el **+** suma un plato al que ya tienes y la calculadora mantiene tus kcal), **Editar** en cualquier plato (en los del plan crea tu versión en Mis platos sin tocar el plan) y la **hora** de cada toma editable, guardada en el móvil (`horario_v1`). Todo en `menu/a2.js`; lo guardado antes se ve igual |
+| v3.9.4 | Dieta y entreno modulares: el plan sale del código a `datos/plan_entreno.json` y `datos/plan_dieta.json` (la app generada es idéntica); «Cambiar días» en El entreno mueve sesiones entre lunes y viernes y la comida de lunes a jueves sigue a la sesión; «Qué usas» en Usuario deja usar solo entreno o solo dieta. Clave nueva del móvil: `modulos_v1` (sección 3) |
 
 
 ## 12. Conectar el reloj (v3.0)
@@ -792,7 +810,7 @@ Hoy no hay cuentas: la app es un archivo estático en GitHub Pages y todo se gua
 1. Crear el proyecto en el servicio elegido, en una región de la Unión Europea, y activar la entrada por correo.
 2. Crear una tabla `datos_usuario` con cuatro columnas: `usuario` (identificador de la cuenta), `clave` (nombre de la clave del móvil), `valor` (JSON) y `actualizado` (fecha). Activar la seguridad por filas para que cada cuenta solo lea y escriba sus filas. Sin esa regla no se publica.
 3. Añadir `menu/cuenta.js` (un módulo aparte, sin bibliotecas: llamadas `fetch` a la API del servicio) con cuatro funciones: entrar, salir, subir y bajar. Incluirlo desde `menu/standalone.py` en la pestaña Usuario.
-4. Sincronizar estas claves: `registro_v1`, `diario_v1`, `menu_extra_v1`, `mis_productos_v1`, `mis_platos_v1`, `horario_v1`, `perfil_manual_v1`, `reloj_v1` y `usuario_v1`. Antes de empezar, repasar con `grep -n "localStorage" menu/*.js` que no falte ninguna clave nueva. Las de pantalla (`app_sec`, `reg_vista`, `usr_vista`, `e_fase`, `t_fase`) se quedan en el móvil.
+4. Sincronizar estas claves: `registro_v1`, `diario_v1`, `menu_extra_v1`, `mis_productos_v1`, `mis_platos_v1`, `horario_v1`, `modulos_v1`, `perfil_manual_v1`, `reloj_v1` y `usuario_v1`. Antes de empezar, repasar con `grep -n "localStorage" menu/*.js` que no falte ninguna clave nueva. Las de pantalla (`app_sec`, `reg_vista`, `usr_vista`, `e_fase`, `t_fase`) se quedan en el móvil.
 5. Regla al juntar móvil y nube: manda el móvil mientras no haya conexión; al conectar, por cada clave gana la más reciente, y antes de pisar nada se guarda una copia de la anterior (`<clave>_copia`). Nunca se borra lo que hay en el móvil al entrar por primera vez: se sube.
 6. En la pestaña Usuario, cambiar «Añadir nombre y correo» por «Entrar con tu correo», enseñar el estado (sin cuenta, sincronizado, pendiente de subir) y un botón «Salir».
 7. Añadir a `actualizar.py` una verificación de la regla del paso 5 con casos de ejemplo (gemelo en Python, como `ver_plazos.py`).
@@ -816,4 +834,4 @@ Hoy no hay cuentas: la app es un archivo estático en GitHub Pages y todo se gua
 - Con otra cuenta no se ve nada de la primera.
 - Salir de la cuenta no borra lo guardado en el móvil.
 
-*Versión del sistema: v3.9, diciembre de 2026. Ciclo de 39 semanas sin fechas fijas; peso y tiempos de partida en `datos/perfil.json`.*
+*Versión del sistema: v3.9.4, diciembre de 2026. Ciclo de 39 semanas sin fechas fijas; peso y tiempos de partida en `datos/perfil.json`.*

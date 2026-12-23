@@ -1,0 +1,187 @@
+{
+ "_leeme": "Plan de dieta por defecto. Lo lee menu/modelo.py. Ver README, sección 4.",
+ "tomas": {
+  "P": [
+   "Pre-entreno",
+   "06:30",
+   "En casa, 15 min antes de salir"
+  ],
+  "D": [
+   "Desayuno post-entreno",
+   "08:45",
+   "En casa, al volver del entreno"
+  ],
+  "C": [
+   "Comida",
+   "14:00",
+   "En casa, el plato fuerte del día"
+  ],
+  "S1": [
+   "Frutos secos",
+   "17:00",
+   "1 bolsita, en la mochila"
+  ],
+  "S2": [
+   "Potito de fruta",
+   "19:30",
+   "1 potito, en la mochila"
+  ],
+  "N": [
+   "Cena",
+   "22:00",
+   "En casa, la dejas hecha al mediodía"
+  ],
+  "T2": [
+   "Segunda parada del turno",
+   "21:00",
+   "Solo el sábado, turno de 9 h"
+  ],
+  "T": [
+   "Kit de turno de bar",
+   "01:00",
+   "En la mochila del trabajo"
+  ],
+  "Z": [
+   "Antes de dormir",
+   "04:15",
+   "Al llegar del turno"
+  ]
+ },
+ "orden_tomas": [
+  "P",
+  "D",
+  "C",
+  "S1",
+  "S2",
+  "N",
+  "T2",
+  "T",
+  "Z"
+ ],
+ "fases": {
+  "B0": [
+   "Rearranque",
+   "Sem 1-4",
+   3050,
+   170,
+   80,
+   413
+  ],
+  "B1": [
+   "Construcción I",
+   "Sem 5-12",
+   3300,
+   175,
+   85,
+   459
+  ],
+  "B2": [
+   "Fuerza",
+   "Sem 13-17",
+   3300,
+   178,
+   90,
+   445
+  ],
+  "B3": [
+   "Construcción II",
+   "Sem 18-23",
+   3500,
+   185,
+   92,
+   483
+  ],
+  "B4": [
+   "Definición",
+   "Sem 24-35",
+   2950,
+   200,
+   72,
+   375
+  ],
+  "B5": [
+   "Pico",
+   "Sem 36-39",
+   3050,
+   190,
+   76,
+   401
+  ]
+ },
+ "tipos": {
+  "A": [
+   "Fuerza",
+   "Lunes y miércoles",
+   0.91,
+   [
+    "P",
+    "D",
+    "C",
+    "S1",
+    "S2",
+    "N"
+   ]
+  ],
+  "B": [
+   "Series y tirada larga",
+   "Martes y jueves",
+   1.0,
+   [
+    "P",
+    "D",
+    "C",
+    "S1",
+    "S2",
+    "N"
+   ]
+  ],
+  "C": [
+   "Fuerza y turno",
+   "Viernes",
+   1.07,
+   [
+    "P",
+    "D",
+    "C",
+    "S1",
+    "S2",
+    "N",
+    "T"
+   ]
+  ],
+  "D": [
+   "Turno de 9 h",
+   "Sábado",
+   1.21,
+   [
+    "P",
+    "D",
+    "C",
+    "S1",
+    "S2",
+    "T2",
+    "T",
+    "Z"
+   ]
+  ],
+  "E": [
+   "Descanso",
+   "Domingo",
+   0.88,
+   [
+    "D",
+    "C",
+    "S1",
+    "S2",
+    "N"
+   ]
+  ]
+ },
+ "dias_sem": {
+  "A": 2,
+  "B": 2,
+  "C": 1,
+  "D": 1,
+  "E": 1
+ }
+}

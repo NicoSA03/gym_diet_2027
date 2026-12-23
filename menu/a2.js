@@ -7,7 +7,6 @@
 const DIAS_SEM = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
 const CORTO = ["D","L","M","X","J","V","S"];
 const MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
-const TIPO_DE = {1:"A",2:"B",3:"A",4:"B",5:"C",6:"D",0:"E"};   // getDay() -> tipo de día
 const KEY = "diario_v1", KEY_EXTRA = "menu_extra_v1", KEY_REG = "registro_v1", KEY_PROD = "mis_productos_v1";
 const KEY_HORA = "horario_v1";   // v3.9.3: tus horas de cada toma, {v:1, h:{toma:"HH:MM"}}
 const DETALLE_DIAS = 14;          // días con detalle; lo anterior se resume por semanas
@@ -96,7 +95,11 @@ function faseDe(f){
 }
 function dia(f){ return D.dias[f] || null; }
 function faseDia(f){ const d=dia(f); return (d && d.fase) || faseDe(f); }
-function tipoDia(f){ const d=dia(f); return (d && d.tipo) || TIPO_DE[deIso(f).getDay()]; }
+// v3.9.4: si las sesiones se han movido de día, el tipo de dieta sigue a la sesión (MODULOS)
+let modC = null;
+function modulos(){ return modC || (modC = MODULOS.lee()); }
+function tipoAuto(f){ return MODULOS.tipoDieta(modulos(), f, M.sesiones); }
+function tipoDia(f){ const d=dia(f); return (d && d.tipo) || tipoAuto(f); }
 function tomas(f){ return M.tipos[tipoDia(f)].tomas; }
 // v2.6: los avisos de plazos tocan el objetivo de dos formas. Las kcal extra del bloque
 // (aviso de peso aplicado) escalan todas las tomas de hoy en adelante. Y lo que vas a
@@ -125,10 +128,13 @@ function objToma(f, b){
   return k===1 ? o : o.map(v=>v*k);
 }
 function pesoDe(f){ const r = regCache(); let p = null; ((r && r.peso) || []).forEach(x=>{ if(x.f<=f && (!p || x.f>p.f)) p = x; }); return p ? p.kg : 0; }
-// Sesión prevista cuando el tipo del día se cambió a mano en Menús (undefined = la que toca por fecha)
+// Sesión prevista de un día (undefined = la que toca por fecha en el plan): la que cae ese día si
+// las sesiones se han movido, u otra si el tipo del día se cambió a mano en Menús
 function sesionDeTipo(t, f){
-  if(t === TIPO_DE[deIso(f).getDay()]) return undefined;
-  const nat = ["L","M","X","J","V"][(deIso(f).getDay()+6)%7];
+  const k = (deIso(f).getDay()+6)%7;
+  const orden = MODULOS.ordenDe(modulos(), f, Object.keys(M.sesiones).map(cod=>({cod})));
+  if(t === tipoAuto(f)) return orden && k<5 ? orden[k] : undefined;
+  const nat = (orden || ["L","M","X","J","V"])[k];
   return t==="A" ? (nat==="L"||nat==="X" ? nat : "L") : t==="B" ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
 }
 // Ajuste de un día con lo elegido en la pregunta diaria. Vale también para días pasados:
@@ -1294,7 +1300,9 @@ function pintaAjustes(){
 }
 // Si El entreno cambia lo que vas a hacer hoy o aplicas un aviso, se repinta con el nuevo objetivo
 window.addEventListener("gd:plazos", ()=>{ render(); });
+// v3.9.4: se han movido las sesiones de día
+window.addEventListener("gd:modulos", ()=>{ render(); });
 
-function render(){ regC = null; ajMemo = {}; pintaCabecera(); pintaResumen(); pintaAjustes(); pintaTomas(); pintaMisPlatos(); pintaProductos(); pintaSemana(); }
+function render(){ regC = null; ajMemo = {}; modC = null; pintaCabecera(); pintaResumen(); pintaAjustes(); pintaTomas(); pintaMisPlatos(); pintaProductos(); pintaSemana(); }
 compacta();
 render();

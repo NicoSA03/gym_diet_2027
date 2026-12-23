@@ -12,7 +12,7 @@ Te encargas de la parte de nutrición de gym_diet_2027.
 Tus archivos:
 
 - `datos/alimentos.csv` y `datos/platos.csv` (los cambios de dieta van aquí siempre que se pueda).
-- `menu/modelo.py` (kcal por bloque, tomas del día, tipos de día).
+- `datos/plan_dieta.json` (kcal por bloque, tomas del día, tipos de día) y `menu/modelo.py`, que lo lee.
 - `menu/db.py`, `menu/platos.py`, `menu/generar.py`, `menu/calidad.py`, `menu/calculadora.py`, `menu/importar_platos.py`.
 - `catalogo/` (descarga de Mercadona, Lidl y Carrefour).
 

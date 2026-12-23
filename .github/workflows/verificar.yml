@@ -30,4 +30,5 @@ jobs:
           python3 menu/ver_menu.py
           python3 menu/payload3.py && python3 menu/ver_calculadora.py
           python3 menu/ver_plazos.py
+          python3 menu/ver_modulos.py
           python3 menu/ver_garmin.py

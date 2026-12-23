@@ -11,7 +11,7 @@ Te encargas del plan de entrenamiento de gym_diet_2027.
 
 Tus archivos:
 
-- `menu/entreno.py` (todo el entreno: bloques, ejercicios, series, tabata, carrera y variantes).
+- `datos/plan_entreno.json` (todo el plan de entreno: bloques, ejercicios, series, tabata, carrera y variantes) y `menu/entreno.py`, que lo lee y hace las cuentas.
 - `datos/ejercicios.csv` y `menu/ejercicios.py` (base de ejercicios, músculos, material, nombre en Garmin).
 - `menu/payload_entreno.py` y `menu/payload_registro.py`.
 
