@@ -419,7 +419,7 @@ Una pantalla por día con todas las comidas en orden. Arriba, lo que llevas comi
 
 Toca una comida y se abre. Tocas el nombre del plato y sale la lista de platos con un buscador arriba: encuentra por nombre o por ingrediente («salmón», «garbanzos»). Al elegir uno, la app propone los gramos para clavar las kcal y la proteína de esa toma.
 
-- **Platos de otras comidas (v3.9.2).** Debajo de los platos de la toma sale «De otras comidas»: el resto de platos del plan y los tuyos, con su toma al lado. Si eliges uno, los gramos se recalculan al objetivo de la toma en la que estás.
+- **Platos de otras comidas (v3.9.2).** Debajo de los platos de la toma sale «De otras comidas»: el resto de platos del plan y los tuyos, con su toma al lado. Si eliges uno, la receta entera se escala con un solo factor hasta las kcal de la toma en la que estás (verdura incluida), sin deformarla ni dejar ingredientes a 0 g; lo que fijas a mano se respeta (`CALC.escalar` en `menu/calculadora.js` y `escalar` en `menu/calculadora.py`, comprobado en `ver_calculadora.py`).
 - **Todos los platos valen para la comida y para la cena.** En la cena se aplica la cena ligera: se mantiene la proteína y se recorta primero el pan y el aceite.
 - **Si tienes otra cantidad** (descongelaste 137 g de pollo y tocaban 120), escríbela. Ese alimento queda fijado (candado rojo) y el resto se reajusta. Toca el candado para soltarlo.
 - **La verdura no se toca nunca.** La X quita un alimento del plato.
