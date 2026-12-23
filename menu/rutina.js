@@ -32,6 +32,7 @@ const RUTINA = (function(){
   const NOMBRE_DIA = {L:"Lunes", M:"Martes", X:"Miércoles", J:"Jueves", V:"Viernes"};
 
   const clon = o => JSON.parse(JSON.stringify(o));
+  const propio = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const num = (x, [a, b]) => { const n = Number(x); return Number.isFinite(n) && n >= a && n <= b ? Math.round(n) : null; };
   const txt = (x, max) => String(x == null ? "" : x).replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -51,11 +52,12 @@ const RUTINA = (function(){
       if(Object.keys(s).length) r.tiempos[c] = s;
     });
     Object.keys(o.propias || {}).forEach(id => {
-      const p = validaPropia(o.propias[id]); if(p) r.propias[txt(id, 40)] = p;
+      const k = txt(id, 40); if(k === "__proto__") return;
+      const p = validaPropia(o.propias[id]); if(p) r.propias[k] = p;
     });
     Object.keys(o.dia || {}).forEach(c => {
       const v = o.dia[c];
-      if(DIAS_COD.indexOf(c) >= 0 && (v === "-" || r.propias[v])) r.dia[c] = v;
+      if(DIAS_COD.indexOf(c) >= 0 && (v === "-" || propio(r.propias, v))) r.dia[c] = v;
     });
     if(o.antes && typeof o.antes === "object") r.antes = clon(o.antes);
     return r;
@@ -95,7 +97,7 @@ const RUTINA = (function(){
       if(a === "-"){
         return Object.assign(d, {n:"Descanso", sub:"Día libre en tu plan", tipo:"descanso", ej:[], tabata:null, calMin:0, dur:"", nota:"", propia:true});
       }
-      const p = a ? rut.propias[a] : null;
+      const p = a && propio(rut.propias, a) ? rut.propias[a] : null;
       if(p){
         d.n = p.n; d.sub = "Rutina propia"; d.tipo = p.tipo; d.propia = true; d.nota = "";
         d.calMin = p.cal;
@@ -129,11 +131,24 @@ const RUTINA = (function(){
     return Math.round(s / 60);
   }
 
+  // duracion(dia, delPlan, esquema) -> {min, max, pasa} para la cabecera, o null si no es fuerza.
+  //   En un día del plan la cuenta absoluta no sirve (no sabe de superseries): se toma el
+  //   rango del plan («65-80 min») y se mueve lo que suman o restan tus cambios.
+  //   delPlan es ese mismo día sin rutina (aplicar(dias, null)[i]). En una rutina propia, la cuenta tal cual.
+  function duracion(d, delPlan, esquema){
+    if(!d || d.tipo !== "fuerza") return null;
+    const m = minutos(d, esquema), r = !d.propia && delPlan && String(delPlan.dur || "").match(/(\d+)\s*-\s*(\d+)/);
+    if(!r) return {min:m, max:m, pasa: m > MAX_MIN};
+    const dl = m - minutos(delPlan, esquema), lo = Number(r[1]) + dl, hi = Number(r[2]) + dl;
+    return {min:lo, max:hi, pasa: hi > MAX_MIN};
+  }
+  const txtDur = x => x ? (x.min === x.max ? "≈ " + x.min : x.min + "-" + x.max) + " min" : "";
+
   // ---------------------------------------------------------------- plan según métricas
   // Solo pide lo que usa. Peso, altura o edad no cambian la rutina, así que no se piden.
   const PREGUNTAS = {
     dias:     {txt:"Días por semana", ops:[2,3,4,5]},
-    min:      {txt:"Minutos por sesión", rango:[30,120]},
+    min:      {txt:"Minutos por sesión", rango:[35,120]},
     objetivo: {txt:"Objetivo", ops:["musculo","fuerza","carrera","salud"]},
     nivel:    {txt:"Nivel", ops:["inicio","medio","avanzado"]},
   };
@@ -156,6 +171,7 @@ const RUTINA = (function(){
   const RIR = {inicio:3, medio:2, avanzado:1};
   const MIN_EJ = 3;        // menos de tres ejercicios ya no es una sesión de cuerpo entero
   const MIN_SERIES = 2;
+  const MIN_MIN = 35;      // con menos, ni tres ejercicios a dos series caben
 
   function faltan(m){ return Object.keys(PREGUNTAS).filter(k => m == null || m[k] == null || m[k] === ""); }
 
@@ -163,11 +179,12 @@ const RUTINA = (function(){
   // {ok:false, faltan:[...]} o {ok:false, motivo:"Imposible...", reajuste:"..."}.
   function compruebaMetricas(m){
     const f = faltan(m); if(f.length) return {ok:false, faltan:f};
-    const dias = Number(m.dias), min = Number(m.min);
+    const dias = Number(m.dias), min = Number(String(m.min).replace(",", "."));
+    if(!Number.isFinite(min)) return {ok:false, motivo:"Los minutos tienen que ser un número.", reajuste:"Escribe los minutos por sesión, por ejemplo 60."};
     if(PREGUNTAS.dias.ops.indexOf(dias) < 0)
       return {ok:false, motivo:"Imposible con " + m.dias + " días por semana.", reajuste:"Elige entre 2 y 5 días: el plan entrena de lunes a viernes."};
-    if(!(min >= 30))
-      return {ok:false, motivo:"Imposible en menos de 30 minutos.", reajuste:"Sube a 30 minutos o más por sesión."};
+    if(!(min >= MIN_MIN))
+      return {ok:false, motivo:"Imposible en menos de " + MIN_MIN + " minutos.", reajuste:"Sube a " + MIN_MIN + " minutos o más por sesión."};
     if(PREGUNTAS.objetivo.ops.indexOf(m.objetivo) < 0 || PREGUNTAS.nivel.ops.indexOf(m.nivel) < 0)
       return {ok:false, faltan:["objetivo","nivel"].filter(k => PREGUNTAS[k].ops.indexOf(m[k]) < 0)};
     return {ok:true, m:{dias, min: Math.min(min, 120), objetivo:m.objetivo, nivel:m.nivel}};
@@ -215,7 +232,7 @@ const RUTINA = (function(){
       }
     });
     if(peor) return {ok:false, motivo:"Imposible que la fuerza quepa en " + m.min + " minutos (necesita " + peor + ").",
-      reajuste:"Sube a " + peor + " minutos o baja de nivel."};
+      reajuste:"Sube a " + peor + " minutos" + (m.nivel === "inicio" ? "." : " o baja de nivel.")};
     return {ok:true, m, semana};
   }
 
@@ -247,7 +264,7 @@ const RUTINA = (function(){
     return valida(r);
   }
 
-  return {vacia, valida, validaPropia, aplicar, minutos, descansos, faltan, compruebaMetricas,
+  return {vacia, valida, validaPropia, aplicar, minutos, duracion, txtDur, descansos, faltan, compruebaMetricas,
           generarPlan, usarPlan, deshacerPlan, PREGUNTAS, DESC, MAX_MIN, LIM};
 })();
 if(typeof module !== "undefined") module.exports = RUTINA;

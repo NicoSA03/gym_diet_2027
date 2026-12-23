@@ -320,7 +320,7 @@ function vEntrenar(box){
     card.append(el("p",null,"Día libre"));
   } else {
     card.append(el("p",null, d.texto || (d.cod==="M" ? f.mar : f.jue)));
-    card.append(formCarrera(d.cod==="M" ? "Calidad" : "Tirada larga"));
+    card.append(formCarrera(d.propia ? (/tirada/i.test(d.n) ? "Tirada larga" : "Rodaje") : d.cod==="M" ? "Calidad" : "Tirada larga"));
   }
   box.append(card);
   if(D.sesiones.length){

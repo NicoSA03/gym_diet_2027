@@ -81,15 +81,15 @@ function pintaSesion(){
   const izq = el("div");
   izq.append(el("h3",null, d.dia + ": " + d.n), el("p","sub", d.sub));
   // Sin tocar nada se ve la duración del plan (cuenta con las superseries); al editar, la prevista
-  const mins = d.tipo==="fuerza" && d.editado ? RUTINA.minutos(d, f.esquema) : null;
-  const dur = mins ? "≈ "+mins+" min"
-    : d.minCarrera ? d.minCarrera+" min"
+  let du = null; try{ du = d.editado ? RUTINA.duracion(d, RUTINA.aplicar(diasDe(hoy()), null)[dia], f.esquema) : null; }catch(e){}
+  const dur = du ? RUTINA.txtDur(du)
+    : d.minCarrera ? (d.calMin + d.minCarrera)+" min"
     : d.cod==="J" ? f.largo[0]+"-"+f.largo[1]+" min" : d.dur;
   top.append(izq, el("span","dur", dur));
   box.append(top);
   const barra = el("div","rut-barra");
   if(d.propia) barra.append(el("span","rut-et","Rutina propia"));
-  if(mins > RUTINA.MAX_MIN) barra.append(el("span","rut-aviso","Pasa de "+RUTINA.MAX_MIN+" min"));
+  if(du && du.pasa) barra.append(el("span","rut-aviso","Pasa de "+RUTINA.MAX_MIN+" min"));
   if(d.propia) barra.append(boton("Volver al plan", ()=>vuelvePlan(d.cod)));
   barra.append(boton("Editar tiempos", ()=>{ editaT = editaT===d.cod ? null : d.cod; pintaSesion(); }));
   box.append(barra);
@@ -110,7 +110,7 @@ function pintaSesion(){
     d.ej.forEach(([tier,nombre,propia])=>{
       // un ejercicio escrito a mano no está en E.ej: sale sin indicaciones ni animación
       const ej = Object.prototype.hasOwnProperty.call(E.ej, nombre) ? E.ej[nombre] : {};
-      const es = d.propia ? null : estructura(nombre);
+      const es = d.propia && !E.estructura[nombre] ? null : estructura(nombre);
       const p0 = propia || f.esquema[tier];
       const p = marca ? [Math.max(1, p0[0]-1), p0[1], String(p0[2]).replace(/\d+/g, n=>String(+n+1))] : p0;
       const row = el("div","ejer");
@@ -315,10 +315,12 @@ function panelTiempos(d, f){
     const {v} = leeCampos();
     const x = Object.assign({}, d, {calMin: v.cal != null ? v.cal : base.calMin, minCarrera: v.min != null ? v.min : base.minCarrera});
     if(fuerza){ x.desc = Object.assign({}, base.desc || RUTINA.DESC); RUTINA_TIERS.forEach(t=>{ if(v[t] != null) x.desc[t] = v[t]; }); }
-    const m = RUTINA.minutos(x, f.esquema);
-    res.textContent = m == null ? "Duración según el plan" : "Duración prevista ≈ "+m+" min";
-    if(m > RUTINA.MAX_MIN) res.textContent += ". Pasa de "+RUTINA.MAX_MIN+" min";
-    res.classList.toggle("pasa", m > RUTINA.MAX_MIN);
+    let m = null, pasa = false;
+    if(fuerza){ const du = RUTINA.duracion(x, RUTINA.aplicar(diasDe(hoy()), null)[dia], f.esquema); m = RUTINA.txtDur(du); pasa = du.pasa; }
+    else { const mm = RUTINA.minutos(x, f.esquema); if(mm != null){ m = mm+" min"; pasa = mm > RUTINA.MAX_MIN; } }
+    res.textContent = m == null ? "Duración según el plan" : "Duración prevista "+m;
+    if(pasa) res.textContent += ". Pasa de "+RUTINA.MAX_MIN+" min";
+    res.classList.toggle("pasa", pasa);
     err.textContent = "";
   }
   vivo();
@@ -463,7 +465,7 @@ function crearPlan(r){
   };
   const P = RUTINA.PREGUNTAS;
   g.append(campoR("Días por semana", cambia("dias", elige(P.dias.ops.map(n=>[String(n), String(n)]), planM.dias), "change")),
-           campoR("Minutos por sesión", cambia("min", Object.assign(entrada(planM.min), {placeholder:"30 a 120"}), "input")),
+           campoR("Minutos por sesión", cambia("min", Object.assign(entrada(planM.min), {placeholder:"35 a 120"}), "input")),
            campoR("Objetivo", cambia("objetivo", elige(P.objetivo.ops.map(k=>[k, OBJ_TXT[k]]), planM.objetivo), "change"), "full"),
            campoR("Nivel", cambia("nivel", elige(P.nivel.ops.map(k=>[k, NIV_TXT[k]]), planM.nivel), "change"), "full"));
   g.append(boton("Generar", ()=>{

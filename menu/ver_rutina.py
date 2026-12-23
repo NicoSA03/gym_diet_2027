@@ -59,9 +59,9 @@ ok(!f1.ok && eq(f1.faltan, ["min", "objetivo", "nivel"]), "no pide lo que falta"
 const f2 = R.generarPlan({dias:6, min:60, objetivo:"musculo", nivel:"medio"}, E.dias);
 ok(!f2.ok && /^Imposible/.test(f2.motivo) && f2.reajuste, "6 días no da Imposible con reajuste");
 ok(!R.generarPlan({dias:3, min:20, objetivo:"musculo", nivel:"medio"}, E.dias).ok, "20 minutos no da Imposible");
-["musculo", "fuerza", "carrera", "salud"].forEach(o => [2, 3, 4, 5].forEach(n => ["inicio", "medio", "avanzado"].forEach(nv => [35, 60, 90].forEach(mi => {
+["musculo", "fuerza", "carrera", "salud"].forEach(o => [2, 3, 4, 5].forEach(n => ["inicio", "medio", "avanzado"].forEach(nv => [35, 45, 60, 90].forEach(mi => {
   const g = R.generarPlan({dias:n, min:mi, objetivo:o, nivel:nv}, E.dias), id = o + " " + n + " " + nv + " " + mi;
-  if(!g.ok){ ok(/^Imposible/.test(g.motivo) && g.reajuste, id + ": falla sin decir por qué"); return; }
+  if(!g.ok){ ok(false, id + ": no da plan: " + g.motivo); return; }
   ok(g.semana.length === 5 && g.semana.filter(s => s.p).length === n, id + ": no salen " + n + " días");
   ok(g.semana.every(s => !s.p || s.min <= mi), id + ": una sesión no cabe");
   ok(g.semana.every(s => !s.p || s.p.tipo !== "fuerza" || s.p.ej.length >= 3), id + ": fuerza con menos de 3 ejercicios");
@@ -74,6 +74,16 @@ const u2 = JSON.parse(JSON.stringify(u)); u2.propias.nueva = {n:"Nueva", tipo:"c
 const d = R.deshacerPlan(u2);
 ok(d.dia.X === "mia" && d.propias.mia && !d.antes && !d.propias.gen_L, "deshacer no devuelve lo que había");
 ok(d.propias.nueva, "deshacer borra una rutina hecha después del plan");
+
+// Duración en la cabecera: día del plan sin tocar = rango del plan; editado = rango movido
+const pl = R.aplicar(E.dias, null)[0], esqB2 = E.fases.F2.esquema, du0 = R.duracion(pl, pl, esqB2);
+ok(du0.min === 65 && du0.max === 80 && !du0.pasa, "el lunes sin tocar no da 65-80 min: " + JSON.stringify(du0));
+const ed = R.aplicar(E.dias, {v:1, tiempos:{L:{cal:9}}})[0], du1 = R.duracion(ed, pl, esqB2);
+ok(du1.min === 64 && du1.max === 79 && !du1.pasa, "bajar 1 min de calentamiento no mueve el rango 1 min");
+ok(R.duracion(a[2], pl, esqB2).min === R.minutos(a[2], esqB2), "una rutina propia no da su cuenta tal cual");
+ok(!R.generarPlan({dias:3, min:"45,5", objetivo:"musculo", nivel:"medio"}, E.dias).motivo, "la coma en los minutos no se acepta");
+ok(/número/.test(R.generarPlan({dias:3, min:"abc", objetivo:"musculo", nivel:"medio"}, E.dias).motivo), "minutos que no son número sin su mensaje");
+ok(R.aplicar(E.dias, {v:1, dia:{L:"__proto__", M:"toString"}})[0].n === E.dias[0].n, "acepta claves heredadas como rutina");
 
 // 6. Nada se modifica
 ok(JSON.stringify(E.dias) === copia, "aplicar o generarPlan modifican E.dias");
