@@ -70,6 +70,30 @@ const MIS_PLATOS = (function(){
   }
   function quita(id){ D.p = D.p.filter(x=>x.id!==id); return guarda(); }
   function paraCopia(){ return D; }
+
+  // Platos del plan cambiados en este móvil (v3.9.6). Clave platos_plan_v1:
+  //   {v:1, c:{"<toma>|<nombre>": {it:[[alimento, gramos]], fx:{...}}}}
+  // El plato de datos/platos.csv no se toca: la app usa esta receta en su lugar en Menús.
+  // La lista de la compra y las verificaciones siguen con la receta del CSV.
+  const KEY_PLAN = "platos_plan_v1";
+  function normalizaPlan(d){
+    const c = {};
+    Object.entries((d && typeof d.c==="object" && d.c) || {}).forEach(([k, x])=>{
+      if(k.indexOf("|")>0 && x && Array.isArray(x.it) && x.it.length) c[k] = {it:x.it, fx:(x.fx && typeof x.fx==="object") ? x.fx : {}};
+    });
+    return {v:1, c};
+  }
+  let PL = normalizaPlan((()=>{ try{ return JSON.parse(localStorage.getItem(KEY_PLAN)||"null"); }catch(e){ return null; } })());
+  function guardaPlan(){ try{ localStorage.setItem(KEY_PLAN, JSON.stringify(PL)); return true; }catch(e){ return false; } }
+  function cambio(t, n){ return PL.c[t+"|"+n] || null; }
+  function ponCambio(t, n, it, fx){
+    const limpio = it.map(([a,g])=>[a, Math.round(g)]).filter(x=>x[1]>0), f = {};
+    limpio.forEach(([a])=>{ if(fx && fx[a] && !M.foods[a]) f[a] = fx[a]; });
+    PL.c[t+"|"+n] = {it:limpio, fx:f}; return guardaPlan();
+  }
+  function quitaCambio(t, n){ delete PL.c[t+"|"+n]; return guardaPlan(); }
+  function cambiosParaCopia(){ return PL; }
+  function recuperaCambios(d){ PL = normalizaPlan(d); return guardaPlan(); }
   function recupera(d){ D = normaliza(d); return guarda(); }
 
   function totales(it, fx){
@@ -128,5 +152,6 @@ const MIS_PLATOS = (function(){
     return {texto: "﻿"+filas.join("\r\n")+"\r\n", n: filas.length-1, fuera, movil};
   }
 
-  return {lista, uno, deTomas, enPlan, nombreOcupado, pon, quita, paraCopia, recupera, totales, revisa, csv, ficha, fichaDe};
+  return {lista, uno, deTomas, enPlan, nombreOcupado, pon, quita, paraCopia, recupera, totales, revisa, csv, ficha, fichaDe,
+          cambio, ponCambio, quitaCambio, cambiosParaCopia, recuperaCambios};
 })();

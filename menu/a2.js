@@ -8,7 +8,7 @@ const DIAS_SEM = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","S�
 const CORTO = ["D","L","M","X","J","V","S"];
 const MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 const KEY = "diario_v1", KEY_EXTRA = "menu_extra_v1", KEY_REG = "registro_v1", KEY_PROD = "mis_productos_v1";
-const KEY_HORA = "horario_v1";   // v3.9.3: tus horas de cada toma, {v:1, h:{toma:"HH:MM"}}
+const KEY_HORA = "horario_v1";   // tus horas: {v:1, h:{toma:"HH:MM"} todos los días (v3.9.3), d:{"0".."6":{toma:"HH:MM"}} por día de la semana (v3.9.6)}
 const DETALLE_DIAS = 14;          // días con detalle; lo anterior se resume por semanas
 const MARGEN = 0.05, MARGEN_MIN = 25;
 
@@ -38,13 +38,32 @@ function guarda(){
 }
 // Horario (v3.9.3): la hora de cada toma sale del plan (M.horas) salvo que la cambies.
 // Vale para todos los días y solo se guarda lo que difiere del plan.
-let HOR = leeJSON(KEY_HORA, null); if(!HOR || typeof HOR.h!=="object" || !HOR.h) HOR = {v:1, h:{}};
+// v3.9.6: también por día de la semana, que manda sobre «todos los días». Todo opcional:
+// sin nada apuntado se ven las horas ideales del plan.
 const esHora = h => /^([01]\d|2[0-3]):[0-5]\d$/.test(h||"");
-function horaDe(b){ return esHora(HOR.h[b]) ? HOR.h[b] : M.horas[b]; }
-function ponHora(b, h){
-  if(esHora(h) && h!==M.horas[b]) HOR.h[b] = h; else delete HOR.h[b];
+function limpiaHor(x){
+  const h = {}, d = {};
+  Object.entries((x && typeof x.h==="object" && x.h) || {}).forEach(([b,v])=>{ if(M.horas[b] && esHora(v) && v!==M.horas[b]) h[b] = v; });
+  Object.entries((x && typeof x.d==="object" && x.d) || {}).forEach(([w,o])=>{
+    if(!/^[0-6]$/.test(w) || !o || typeof o!=="object") return;
+    Object.entries(o).forEach(([b,v])=>{ if(M.horas[b] && esHora(v)) (d[w] = d[w] || {})[b] = v; });
+  });
+  return {v:1, h, d};
+}
+let HOR = limpiaHor(leeJSON(KEY_HORA, null));
+const diaSem = f => String(deIso(f).getDay());
+function horaPropia(f, b){ const x = HOR.d[diaSem(f)]; return (x && x[b]) || HOR.h[b] || null; }
+function horaDe(b, f){ return horaPropia(f || fecha, b) || M.horas[b]; }
+function guardaHor(){
   try{ localStorage.setItem(KEY_HORA, JSON.stringify(HOR)); }
   catch(e){ aviso("No se ha podido guardar: el navegador tiene el almacenamiento lleno o bloqueado."); }
+}
+// w: "0" a "6" para un día de la semana, o null para todos los días. h vacía: quitar la tuya.
+function ponHora(b, h, w){
+  if(w==null){ if(esHora(h) && h!==M.horas[b]) HOR.h[b] = h; else delete HOR.h[b]; }
+  else { const o = HOR.d[w] || {}; if(esHora(h)) o[b] = h; else delete o[b];
+    if(Object.keys(o).length) HOR.d[w] = o; else delete HOR.d[w]; }
+  guardaHor();
 }
 let avisoT=null;
 function aviso(t){ const a=document.getElementById("m-aviso"); a.textContent=t; a.hidden=false;
@@ -183,8 +202,10 @@ function principalesDe(b){ return M.principales.map((p,i)=>({p, i})).filter(x=>x
 function opciones(b){
   const cn = b==="C"||b==="N";
   const mios = MIS_PLATOS.deTomas(cn ? ["C","N"] : [b]).map(x=>({clave:"U"+x.id, n:x.n, de:x.t, it:x.it, fx:x.fx, mio:true}));
-  return (cn ? M.principales.map((p,i)=>({clave:"P"+i, n:p.n, de:p.de, it:p.it}))
-             : M.bloques[b].ops.map((o,i)=>({clave:"O"+i, n:o.n, it:o.it}))).concat(mios);
+  // un plato del plan cambiado en este móvil (v3.9.6) usa tu receta y lleva «cambiado»
+  const conCambio = (o, t)=>{ const c = MIS_PLATOS.cambio(t, o.n); return c ? Object.assign(o, {it:c.it, fx:c.fx, cambiado:true}) : o; };
+  return (cn ? M.principales.map((p,i)=>conCambio({clave:"P"+i, n:p.n, de:p.de, it:p.it}, p.de))
+             : M.bloques[b].ops.map((o,i)=>conCambio({clave:"O"+i, n:o.n, it:o.it}, b))).concat(mios);
 }
 // Plato por defecto: en comida y cena, el de ese día de la semana (como la lista de la compra)
 function claveDefecto(f, b){
@@ -351,7 +372,7 @@ function pintaTomas(){
     const e = el("span","m-est");
     if(st.ok){ e.classList.add("ok"); e.innerHTML = CHECK; e.setAttribute("aria-label","Hecha"); }
     else if(!dentro(r.tot[0], r.obj[0])){ e.classList.add("aviso"); e.textContent="!"; e.setAttribute("aria-label","Fuera del margen"); }
-    fila.append(el("span","h",horaDe(b)), tx, k, e);
+    fila.append(el("span","h",horaDe(b, fecha)), tx, k, e);
     fila.addEventListener("click", ()=>{ abierta = abierta===b ? null : b; buscando=null; eligiendo=null; render(); });
     art.append(fila);
     if(abierta===b) art.append(calculadora(b));
@@ -378,8 +399,9 @@ function calculadora(b){
     cont.append(f);
   });
   if(!st.ok){
-    // Editar (v3.9.3): tu plato se abre tal cual; uno del plan se copia como tuyo y el del plan no cambia
-    const ed = el("button","m-btn peq", actual.mio ? "Editar este plato" : "Editar: crear mi versión");
+    // Editar: tu plato se abre tal cual. Uno del plan deja elegir (v3.9.6): crear tu versión
+    // (v3.9.3) o cambiar el original en este móvil, con vuelta a la receta del plan.
+    const ed = el("button","m-btn peq", actual.mio ? "Editar este plato" : "Editar plato");
     ed.addEventListener("click", ()=>{
       // la clave del plato guardado vista desde esta toma («X<toma>:U<n>» si viene de otra comida)
       const alGuardar = x=>{ const nueva = actual.otra ? "X"+(x.t==="N" ? "C" : x.t)+":U"+x.id : "U"+x.id;
@@ -387,7 +409,7 @@ function calculadora(b){
         const t = estado(fecha, b), cs = clavesDe(t).map(c=>c===actual.clave ? nueva : c);
         const n = {p:cs[0], it:juntaPlatos(b, cs), ok:false}; if(cs.length>1) n.ps = cs.slice(1); guardaEstado(fecha, b, n); };
       if(actual.mio) fichaPlato(Number(actual.clave.slice(actual.clave.lastIndexOf(":")+1).slice(1)), b, null, alGuardar);
-      else fichaPlato(0, actual.de || b, {n: actual.n+" (mía)", it: actual.it}, alGuardar);
+      else eligeEdicion(b, actual, alGuardar);
     });
     cont.append(ed);
   }
@@ -464,13 +486,25 @@ function calculadora(b){
   }
   cont.append(pie);
 
-  // la hora de la toma (v3.9.3): vale para todos los días
-  const ho = el("label","m-hora"), hi = el("input"); hi.type = "time"; hi.value = horaDe(b);
+  // la hora de la toma: opcional, solo este día de la semana (v3.9.6) o todos los días (v3.9.3)
+  const w = diaSem(fecha), propiaDia = !!(HOR.d[w] && HOR.d[w][b]);
+  const ho = el("div","m-hora"), hi = el("input"); hi.type = "time"; hi.value = horaDe(b, fecha);
   hi.setAttribute("aria-label","Hora de "+M.nombres[b]);
-  hi.addEventListener("change", ()=>{ if(esHora(hi.value)){ ponHora(b, hi.value); render(); } });
-  ho.append(el("span",null,"Hora"), hi);
-  if(esHora(HOR.h[b])){ const rh = el("button","m-btn peq","Hora del plan ("+M.horas[b]+")"); rh.type = "button";
-    rh.addEventListener("click", e=>{ e.preventDefault(); ponHora(b, null); render(); }); ho.append(rh); }
+  const para = el("select"); para.setAttribute("aria-label","Para qué días vale la hora");
+  const dn = DIAS_SEM[Number(w)].toLowerCase();
+  [[w, "Solo los "+dn+(/s$/.test(dn) ? "" : "s")], ["*","Todos los días"]].forEach(([v,t])=>{ const o = el("option",null,t); o.value = v; para.append(o); });
+  para.value = (!propiaDia && HOR.h[b]) ? "*" : w;
+  // «Todos los días» también quita la de este día, para que se vea lo que acabas de poner
+  const aplica = ()=>{ if(!esHora(hi.value)) return;
+    if(para.value==="*"){ ponHora(b, null, w); ponHora(b, hi.value, null); } else ponHora(b, hi.value, w);
+    render(); };
+  hi.addEventListener("change", aplica); para.addEventListener("change", aplica);
+  ho.append(el("span",null,"Hora"), hi, para);
+  if(horaPropia(fecha, b)){
+    const rh = el("button","m-btn peq", propiaDia && HOR.h[b] ? "Hora de todos los días ("+HOR.h[b]+")" : "Hora ideal ("+M.horas[b]+")"); rh.type = "button";
+    // quita la tuya que se está viendo: la de este día si la hay, si no la de todos los días
+    rh.addEventListener("click", ()=>{ if(propiaDia) ponHora(b, null, w); else ponHora(b, null, null); render(); });
+    ho.append(rh); }
   cont.append(ho);
 
   const acc = el("div","m-acc");
@@ -977,29 +1011,54 @@ const racionTipica = n => { const f = M.foods[n]; return f ? Math.max(5, Math.ro
 
 // semilla (v3.9.3): receta de partida para crear tu versión de un plato del plan.
 // alGuardar: se llama con el plato guardado, para ponerlo en la toma abierta.
+// Qué hacer con un plato del plan (v3.9.6): tu versión, cambiar el original o volver a él
+function eligeEdicion(b, actual, alGuardar){
+  const t = actual.de || b, v = abreCapa("Editar plato"), p = v.panel;
+  // al cambiar el original, la toma abierta se rehace con la receta nueva
+  const rehaz = ()=>{ const s = estado(fecha, b), cs = clavesDe(s);
+    const n = {p:cs[0], it:juntaPlatos(b, cs), ok:false}; if(cs.length>1) n.ps = cs.slice(1); guardaEstado(fecha, b, n); };
+  p.append(el("h2",null,actual.n));
+  const acc = el("div","prod-acc ed-elige");
+  const mia = el("button","m-btn","Crear mi versión");
+  mia.addEventListener("click", ()=>{ v.cierra(); fichaPlato(0, t, {n: actual.n+" (mía)", it: actual.it, fx: actual.fx}, alGuardar); });
+  const ori = el("button","m-btn","Cambiar el original");
+  ori.addEventListener("click", ()=>{ v.cierra(); fichaPlato(0, t, {n: actual.n, it: actual.it, fx: actual.fx, original:true}, rehaz); });
+  acc.append(mia, ori);
+  if(actual.cambiado){
+    const vu = el("button","m-btn","Volver a la receta del plan");
+    vu.addEventListener("click", ()=>{ if(!MIS_PLATOS.quitaCambio(t, actual.n)){ aviso("No se ha podido guardar: el navegador tiene el almacenamiento lleno o bloqueado."); return; } rehaz(); v.cierra(); aviso("Vuelve la receta del plan"); render(); });
+    acc.append(vu);
+  }
+  const can = el("button","m-btn","Cancelar"); can.addEventListener("click", v.cierra); acc.append(can);
+  p.append(el("p","m-nota","Tu versión es un plato nuevo y el del plan sigue igual. Cambiar el original cambia su receta en este móvil, en "+nomToma(t).toLowerCase()+", todos los días; la lista de la compra sigue con la receta del plan. Tus kcal no cambian."), acc);
+}
+
+// semilla.original (v3.9.6): se edita la receta de un plato del plan; nombre y toma no cambian.
 function fichaPlato(id, toma, semilla, alGuardar){
+  const orig = !!(semilla && semilla.original);
   const viejo = id ? MIS_PLATOS.uno(id) : null;
   // fx: valores por 100 g de los ingredientes de tienda (v3.9.2), viajan con el plato
   const st = viejo ? {n:viejo.n, t:viejo.t, it:viejo.it.map(x=>x.slice()), no:viejo.no||"", fx:Object.assign({}, viejo.fx||{})}
                    : {n: semilla ? semilla.n : "", t:(toma && M.base[toma]) ? toma : "C",
                       it: semilla ? semilla.it.map(([n,g])=>[n, Math.round(g)]) : [], no:"", fx:Object.assign({}, (semilla && semilla.fx)||{})};
   const fichaIng = n => MIS_PLATOS.fichaDe(n, st.fx);
-  const v = abreCapa(viejo ? "Editar plato" : "Plato nuevo");
+  const titulo = orig ? "Cambiar el original" : viejo ? "Editar plato" : "Plato nuevo";
+  const v = abreCapa(titulo);
   edita();
 
   function edita(){
     const p = v.panel; p.replaceChildren();
-    p.append(el("h2",null, viejo ? "Editar plato" : "Plato nuevo"));
+    p.append(el("h2",null, titulo));
 
     const cNom = el("label","prod-campo"), nom = el("input");
     nom.value = st.n; nom.maxLength = 60; nom.placeholder = "Por ejemplo: Arroz con pavo y calabacín";
-    nom.addEventListener("input", ()=>{ st.n = nom.value; });
+    nom.addEventListener("input", ()=>{ st.n = nom.value; }); nom.disabled = orig;
     cNom.append(el("span",null,"Nombre"), nom);
 
     const cT = el("div","prod-campo"), chips = el("div","prod-etqs");
     const pintaChips = ()=>{
       chips.replaceChildren();
-      M.orden.forEach(t=>{
+      M.orden.filter(t=>!orig || t===st.t).forEach(t=>{
         const ch = el("button","prod-chip", nomToma(t)); ch.type = "button";
         ch.setAttribute("aria-pressed", t===st.t ? "true" : "false");
         ch.addEventListener("click", ()=>{ st.t = t; pintaChips(); pintaRes(); });
@@ -1076,7 +1135,7 @@ function fichaPlato(id, toma, semilla, alGuardar){
       const fallo = t=>{ err.textContent = t; err.hidden = false; };
       if(!n) return fallo("Ponle un nombre.");
       if(/[|;]/.test(n)) return fallo("El nombre no puede llevar «|» ni «;».");
-      if(MIS_PLATOS.nombreOcupado(st.t, n, viejo ? viejo.id : 0)) return fallo("Ya hay un plato con ese nombre en "+nomToma(st.t).toLowerCase()+".");
+      if(!orig && MIS_PLATOS.nombreOcupado(st.t, n, viejo ? viejo.id : 0)) return fallo("Ya hay un plato con ese nombre en "+nomToma(st.t).toLowerCase()+".");
       if(!st.it.length) return fallo("Añade al menos un ingrediente.");
       if(st.it.some(x=>!fichaIng(x[0]))) return fallo("Quita los ingredientes que ya no están en tu plan.");
       st.n = n; revision();
@@ -1097,7 +1156,7 @@ function fichaPlato(id, toma, semilla, alGuardar){
       ? "Tus cantidades encajan con el resto de platos de "+tn+": "+nf(r.tot[0])+" kcal, y lo normal es de "+nf(lo)+" a "+nf(hi)+"."
       : "Así no encaja con el resto de platos de "+tn+": tu receta tiene "+nf(r.tot[0])+" kcal y lo normal es de "+nf(lo)+" a "+nf(hi)+"."));
     r.raciones.forEach(x=>p.append(el("p","prod-aviso", x.n+": "+x.g+" g es una ración rara (lo normal, de "+nf(x.lo)+" a "+nf(x.hi)+" g).")));
-    if(r.afecta.length) p.append(el("p","prod-aviso","Con este plato la media de "+tn+" se mueve y se saldrían del margen: "+r.afecta.join(", ")+"."));
+    if(r.afecta.length && !orig) p.append(el("p","prod-aviso","Con este plato la media de "+tn+" se mueve y se saldrían del margen: "+r.afecta.join(", ")+"."));
     p.append(el("p","m-nota","Las cantidades lógicas son las que dejan el plato en la media de "+tn+" ("+nf(b.m[0])+" kcal) sin cambiar su forma: la verdura no se toca y la proteína se mantiene."));
 
     const tabla = el("div","pla-tabla");
@@ -1112,7 +1171,8 @@ function fichaPlato(id, toma, semilla, alGuardar){
     p.append(tabla);
 
     if(!r.logicasOk) p.append(el("p","prod-aviso","Ni con estas cantidades llega a encajar: cambia o añade algún ingrediente (una base como arroz o patata, o una proteína)."));
-    if(r.tienda.length) p.append(el("p","m-nota","Lleva alimentos de tienda ("+r.tienda.join(", ")+"): el plato se queda en este móvil y no se exporta al CSV."));
+    if(orig){}
+    else if(r.tienda.length) p.append(el("p","m-nota","Lleva alimentos de tienda ("+r.tienda.join(", ")+"): el plato se queda en este móvil y no se exporta al CSV."));
     else if(!r.encaja) p.append(el("p","m-nota","Si guardas las tuyas, el plato se puede usar en la app, pero no se exporta al CSV hasta que encaje."));
 
     const acc = el("div","prod-acc");
@@ -1129,6 +1189,10 @@ function fichaPlato(id, toma, semilla, alGuardar){
   }
 
   function guardaPlato(it){
+    if(orig){
+      if(!MIS_PLATOS.ponCambio(st.t, st.n, it, st.fx)){ aviso("No se ha podido guardar: el navegador tiene el almacenamiento lleno o bloqueado."); return; }
+      if(alGuardar) alGuardar(); v.cierra(); aviso("Receta cambiada en este móvil"); render(); return;
+    }
     const x = MIS_PLATOS.pon({id: viejo ? viejo.id : 0, t:st.t, n:st.n, it, no:st.no, fx:st.fx});
     if(!x){ aviso("No se ha podido guardar: el navegador tiene el almacenamiento lleno o bloqueado."); return; }
     if(alGuardar) alGuardar(x);
@@ -1209,7 +1273,7 @@ function pintaSemana(){
 
 // ---------------------------------------------------------------- copia de seguridad
 document.getElementById("m-exp").addEventListener("click", ()=>{
-  const blob = new Blob([JSON.stringify({app:"gym_diet_2027", tipo:"diario", v:1, diario:D, extra:EXTRA, productos:prodParaGuardar(), platos:MIS_PLATOS.paraCopia(), horario:HOR}, null, 1)], {type:"application/json"});
+  const blob = new Blob([JSON.stringify({app:"gym_diet_2027", tipo:"diario", v:1, diario:D, extra:EXTRA, productos:prodParaGuardar(), platos:MIS_PLATOS.paraCopia(), horario:HOR, cambios:MIS_PLATOS.cambiosParaCopia()}, null, 1)], {type:"application/json"});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "diario_"+hoy()+".json";
   document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
   aviso("Copia descargada");
@@ -1222,7 +1286,8 @@ document.getElementById("m-imp-f").addEventListener("change", function(){
     D = Object.assign(vacio(), j.diario); EXTRA = j.extra || {};
     if(j.productos){ PROD = normalizaProd(j.productos); guardaProductos(); }
     if(j.platos) MIS_PLATOS.recupera(j.platos);
-    if(j.horario && j.horario.h && typeof j.horario.h==="object"){ HOR = {v:1, h:{}}; Object.keys(j.horario.h).forEach(b=>{ if(M.horas[b] && esHora(j.horario.h[b]) && j.horario.h[b]!==M.horas[b]) HOR.h[b] = j.horario.h[b]; }); ponHora("", null); }
+    if(j.horario && typeof j.horario==="object"){ HOR = limpiaHor(j.horario); guardaHor(); }
+    if(j.cambios) MIS_PLATOS.recuperaCambios(j.cambios);
     guarda(); compacta(); render(); aviso("Copia recuperada");
   }).catch(()=>aviso("Ese archivo no es una copia del diario"));
   this.value = "";
