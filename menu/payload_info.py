@@ -3,7 +3,7 @@ import sys, json; sys.path.insert(0,'menu')
 from modelo import FASES, TIPOS, BLOQUES, dia_totales, escalar
 from db import macros
 FACT=json.load(open('menu/factores.json'))
-DIAS_SEM={"A":2,"B":2,"C":1,"D":1,"E":1}
+DIAS_SEM={"A":2,"B":2,"C":1,"D":1,"E":1}   # los tipos F a I (v3.9.9) no están en la semana del plan
 
 HOR = {
  "A":[("06:30","Pre-entreno","casa"),("07:00","Gimnasio, 75 min","fuera"),
@@ -25,6 +25,26 @@ HOR = {
       ("15:30","Comida, el grueso","casa"),("17:15","Bolsita de frutos secos","casa"),
       ("18:00","Turno de bar","trabajo"),("21:00","Segunda parada","trabajo"),
       ("01:00","Kit de turno","trabajo"),("04:15","Antes de dormir","casa")],
+ # v3.9.9: viernes y sábado cuando se mueve un entreno (mismo horario, cambia lo que se entrena)
+ "F":[("06:30","Pre-entreno","casa"),("07:00","Carrera","fuera"),
+      ("08:45","Desayuno, el grueso","casa"),("14:00","Comida, el grueso","casa"),
+      ("17:00","Bolsita de frutos secos","uni"),("19:30","Potito de fruta","uni"),
+      ("22:00","Cena","casa"),("23:00","Turno de bar","trabajo"),
+      ("01:00","Kit de turno","trabajo"),("04:15","Antes de dormir","casa")],
+ "G":[("08:45","Desayuno, el grueso","casa"),("14:00","Comida, el grueso","casa"),
+      ("17:00","Bolsita de frutos secos","uni"),("19:30","Potito de fruta","uni"),
+      ("22:00","Cena","casa"),("23:00","Turno de bar","trabajo"),
+      ("01:00","Kit de turno","trabajo"),("04:15","Antes de dormir","casa")],
+ "H":[("11:30","Despertar, 7 h de sueño","casa"),("12:00","Pre-entreno","casa"),
+      ("12:30","Desayuno, el grueso","casa"),("14:00","Gimnasio, 75 min","fuera"),
+      ("15:30","Comida, el grueso","casa"),("17:15","Bolsita de frutos secos","casa"),
+      ("18:00","Turno de bar","trabajo"),("21:00","Segunda parada","trabajo"),
+      ("01:00","Kit de turno","trabajo"),("04:15","Antes de dormir","casa")],
+ "I":[("11:30","Despertar, 7 h de sueño","casa"),("12:00","Pre-entreno","casa"),
+      ("12:30","Desayuno, el grueso","casa"),("14:00","Carrera","fuera"),
+      ("15:30","Comida, el grueso","casa"),("17:15","Bolsita de frutos secos","casa"),
+      ("18:00","Turno de bar","trabajo"),("21:00","Segunda parada","trabajo"),
+      ("01:00","Kit de turno","trabajo"),("04:15","Antes de dormir","casa")],
  "E":[("11:30","Despertar, 7 h de sueño","casa"),("12:00","Desayuno","casa"),
       ("15:00","Comida","casa"),("17:30","Frutos secos","casa"),("19:30","Fruta","casa"),
       ("21:30","Cena","casa"),("23:30","A dormir","casa")],
@@ -38,10 +58,10 @@ for fcod,(fn,ff,K,P,G,C) in FASES.items():
         ms=[sum(dia_totales(tomas,{"C":j,"N":j},fc,fg,fp)[i] for j in range(7))/7 for i in range(4)]
         tipos[tcod]={"kcal":round(ms[0]),"p":round(ms[1]),"g":round(ms[2]),"c":round(ms[3]),
                      "obj":round(K*mult),"tomas":len(tomas)}
-    media=sum(tipos[t]["kcal"]*DIAS_SEM[t] for t in tipos)/7
+    media=sum(tipos[t]["kcal"]*DIAS_SEM.get(t, 0) for t in tipos)/7
     fases[fcod]={"n":fn,"f":ff,"obj":[K,P,G,C],"tipos":tipos,"media":round(media)}
 
-tipos={t:{"n":v[0],"d":v[1],"mult":v[2],"hor":HOR[t],"dias":DIAS_SEM[t]} for t,v in TIPOS.items()}
+tipos={t:{"n":v[0],"d":v[1],"mult":v[2],"hor":HOR[t],"dias":DIAS_SEM.get(t, 0)} for t,v in TIPOS.items()}
 
 ESCENARIOS=[
  ("Comes fuera con amigos","social",

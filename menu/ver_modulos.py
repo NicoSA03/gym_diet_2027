@@ -41,10 +41,10 @@ ok(M.tipoDieta(m1, "2026-12-21", SES, PLAN) === "B" && M.tipoDieta(m1, "2026-12-
    "la dieta del lunes y el martes sigue a la sesión");
 ok(M.tipoDieta(m1, "2026-12-14", SES, PLAN) === "A", "la dieta de semanas anteriores no cambia");
 
-// 3. el viernes no cambia de dieta aunque se mueva su sesión
+// 3. el viernes con carrera es carrera y turno (F)
 const m2 = M.mover(v, "2026-12-23", 3, 4, PLAN);   // jueves (carrera) con viernes (fuerza)
 ok(M.tipoDieta(m2, "2026-12-24", SES, PLAN) === "A", "el jueves con la fuerza del viernes es día A");
-ok(M.tipoDieta(m2, "2026-12-25", SES, PLAN) === "C", "el viernes sigue siendo C por el turno");
+ok(M.tipoDieta(m2, "2026-12-25", SES, PLAN) === "F", "el viernes con carrera es carrera y turno (F)");
 
 // 4. dos cambios la misma semana se acumulan; volver al plan borra el cambio
 const m3 = M.mover(m1, "2026-12-24", 0, 1, PLAN);
@@ -80,7 +80,12 @@ const a5 = M.aplicar(PLAN, m5, "2026-12-23");
 ok(a5.length === PLAN.length && M.enDia(a5, 0) === null && M.enDia(a5, 5).cod === PLAN[0].cod && M.enDia(a5, 5).dia === "Sábado",
    "una sesión se puede pasar al sábado sin perder ninguna");
 ok(M.tipoDieta(m5, "2026-12-21", SES, PLAN) === "E", "el lunes que se queda sin sesión come como descanso");
-ok(M.tipoDieta(m5, "2026-12-26", SES, PLAN) === "D", "el sábado sigue con la dieta del turno");
+ok(M.tipoDieta(m5, "2026-12-26", SES, PLAN) === "H", "el sábado con fuerza es turno de 9 h y fuerza (H)");
+const m7 = M.mover(v, "2026-12-23", 4, 6, PLAN);   // Fuerza C del viernes al domingo
+ok(M.tipoDieta(m7, "2026-12-25", SES, PLAN) === "G" && M.tipoDieta(m7, "2026-12-27", SES, PLAN) === "A",
+   "el viernes sin entreno es turno sin entreno (G) y el domingo con fuerza, A");
+const m8 = M.mover(v, "2026-12-23", 3, 5, PLAN);   // tirada del jueves al sábado
+ok(M.tipoDieta(m8, "2026-12-26", SES, PLAN) === "I", "el sábado con carrera es turno de 9 h y carrera (I)");
 const m6 = M.mover(v, "2026-12-23", 1, 6, PLAN);   // carrera del martes al domingo
 ok(M.tipoDieta(m6, "2026-12-27", SES, PLAN) === "B" && M.tipoDieta(m6, "2026-12-22", SES, PLAN) === "E",
    "la carrera pasada al domingo lleva su comida y el martes pasa a descanso");

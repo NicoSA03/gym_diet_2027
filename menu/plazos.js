@@ -122,7 +122,8 @@ const PLAZOS = (function(){
     else if(d.modo === "otro_plan" && PREVISTO[d.sesion]){ kHoy = kcalPrevista(d.sesion, peso); que = "Otro entreno del plan"; }
     else return igual("Sin cambios sobre el plan");
     const nuevo = base - kPrev + kHoy;
-    const lo = Math.min(objPlan.kcalE, objPlan.kcalD), hi = Math.max(objPlan.kcalE, objPlan.kcalD);
+    // v3.9.9: un sábado con entreno (tipos H e I) come más que el sábado de siempre; su tope es el suyo
+    const lo = Math.min(objPlan.kcalE, objPlan.kcalD), hi = Math.max(objPlan.kcalE, objPlan.kcalD, base);
     const kcal = redond(Math.min(hi, Math.max(lo, nuevo)));
     if(kcal === redond(base)) return igual("Sin cambios sobre el plan");
     const tope = nuevo < lo ? " (mínimo: día de descanso)" : nuevo > hi ? " (máximo: día de sábado)" : "";

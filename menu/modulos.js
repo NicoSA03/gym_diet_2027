@@ -10,7 +10,9 @@
 //      anteriores siguen con el orden que tenían (aplicar, mover, restablecer).
 //   3. Dice qué tipo de día de dieta toca cada fecha según la sesión que cae ese
 //      día (tipoDieta): fuerza es tipo A, carrera tipo B y sin sesión tipo E
-//      (descanso). El viernes y el sábado no cambian porque manda el turno.
+//      (descanso). El viernes y el sábado llevan además el turno (v3.9.9): viernes
+//      con fuerza C, con carrera F y sin entreno G; sábado sin entreno D, con fuerza
+//      H y con carrera I.
 //   4. Avisa cuando el orden nuevo carga el mismo músculo en días seguidos y el
 //      plan no lo hacía (avisos). El domingo y el lunes también cuentan como seguidos.
 // Reglas fijas:
@@ -31,7 +33,9 @@ const MODULOS = (function(){
   const USOS = ["ambos", "entreno", "dieta"];
   const NOMBRES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
   const TIPO_NATURAL = ["A", "B", "A", "B", "C", "D", "E"];   // tipo de día de dieta, 0 = lunes
-  const FIJOS = [4, 5];   // viernes y sábado: manda el turno, la dieta no sigue a la sesión
+  // tipo de día según lo que se entrena: [fuerza, carrera, sin sesión]; viernes y sábado con turno
+  const POR_DIA = {4: ["C", "F", "G"], 5: ["H", "I", "D"]};
+  const NORMAL = ["A", "B", "E"];
   const PIERNA_CARRERA = ["Cuádriceps", "Isquios", "Gemelo"];   // lo que carga una carrera
   const PRINCIPALES = ["T1", "T2"];   // los ejercicios que cuentan para la fatiga
 
@@ -157,14 +161,13 @@ const MODULOS = (function(){
   //   Una sesión de tipo "descanso" da tipo E.
   function tipoDieta(mod, fecha, sesiones, dias){
     const k = diaSemana(fecha), nat = TIPO_NATURAL[k];
-    if(FIJOS.indexOf(k) >= 0 || !sesiones) return nat;
+    if(!sesiones) return nat;
     const plan = dias || Object.keys(sesiones).map(cod => ({cod}));
     // con el plan de siempre sale lo mismo que TIPO_NATURAL; se calcula igual para
     // que una sesión marcada como "descanso" (un plan de rutina propia que deja el día libre) coma como descanso
     const o = ordenDe(mod, fecha, plan) || natural(plan);
-    if(o[k] === null) return k === 6 ? nat : "E";
-    const t = sesiones[o[k]];
-    return t === "fuerza" ? "A" : t === "carrera" ? "B" : t === "descanso" ? "E" : nat;
+    const tabla = POR_DIA[k] || NORMAL, t = o[k] === null ? "descanso" : sesiones[o[k]];
+    return t === "fuerza" ? tabla[0] : t === "carrera" ? tabla[1] : t === "descanso" ? tabla[2] : nat;
   }
 
   // Músculos que carga una sesión: los de sus ejercicios principales, o la pierna si es carrera

@@ -16,7 +16,8 @@ function pintaFase(){
     box.append(d);
   });
   const tb = document.getElementById("f-tipos"); tb.replaceChildren();
-  Object.keys(I.tipos).forEach(t=>{
+  // v3.9.9: solo los tipos de la semana del plan; F a I salen al mover entrenos y se ven en Menús
+  Object.keys(I.tipos).filter(t=>I.tipos[t].dias>0).forEach(t=>{
     const d = v.tipos[t], ti = I.tipos[t];
     const tr = el("tr");
     if(t===tipo) tr.className="destacada";
@@ -59,7 +60,7 @@ function render(){
     fb.append(c);
   });
   const tb=document.getElementById("tipos"); tb.replaceChildren();
-  Object.keys(I.tipos).forEach(t=>{
+  Object.keys(I.tipos).filter(t=>I.tipos[t].dias>0).forEach(t=>{
     const c=el("button","chip", t+": "+I.tipos[t].d.split(" y ")[0]);
     c.setAttribute("role","tab"); c.setAttribute("aria-selected", t===tipo?"true":"false");
     c.addEventListener("click", ()=>{ tipo=t; guarda("tipo-info",t); render(); });

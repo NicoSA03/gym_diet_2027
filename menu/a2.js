@@ -127,6 +127,8 @@ function tomas(f){ return M.tipos[tipoDia(f)].tomas; }
 // hacer hoy (pregunta de El entreno) escala solo las tomas que aún no has comido.
 let regC = null, ajMemo = {};
 function regCache(){ if(regC===null) regC = registro() || false; return regC || null; }
+// Tipo de día de dieta de esa fecha sin entreno: viernes G, sábado D y el resto E (v3.9.9)
+function sinEntreno(f){ const k = (deIso(f).getDay()+6)%7; return k===4 ? "G" : k===5 ? "D" : "E"; }
 function kcTipo(fase, tipo){ const o = M.obj[fase+"|"+tipo]; return o ? M.tipos[tipo].tomas.reduce((a,b)=>a+(o[b]?o[b][0]:0), 0) : 0; }
 // kcal extra de los avisos de peso aplicados y no deshechos, desde el día en que se aplicaron
 // Semana dentro del bloque (1 = la primera) si el bloque del día sale de la fecha de inicio; si no, null
@@ -154,16 +156,17 @@ function pesoDe(f){ const r = regCache(); let p = null; ((r && r.peso) || []).fo
 function sesionDeTipo(t, f){
   const k = (deIso(f).getDay()+6)%7;
   const orden = MODULOS.ordenDe(modulos(), f, Object.keys(M.sesiones).map(cod=>({cod})));
-  // el sábado la comida es la del turno: aunque le pases una sesión, no cuenta en la dieta
+  // v3.9.9: el sábado con entreno tiene su propia comida (tipos H e I), así que su sesión cuenta
   if(t === tipoAuto(f)){
     // v3.9.8: si tu rutina cambia la sesión de ese día, la comida resta la de tu rutina
     const cod = orden ? orden[k] : (k<5 ? Object.keys(M.sesiones)[k] : null);
     let ru; try{ ru = RUTINA.sesionDieta(cod, M.sesiones, JSON.parse(localStorage.getItem("rutina_v1"))); }catch(e){}
-    if(ru !== undefined && k !== 5) return ru;
-    return orden ? (k===5 ? null : orden[k]) : undefined;
+    if(ru !== undefined) return ru;
+    return orden ? orden[k] : undefined;
   }
   const nat = (orden || ["L","M","X","J","V"])[k];
-  return t==="A" ? (nat==="L"||nat==="X" ? nat : "L") : t==="B" ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
+  // v3.9.9: H es fuerza y turno de sábado; F e I, carrera y turno; G y D, turno sin entreno
+  return (t==="A"||t==="H") ? (nat==="L"||nat==="X" ? nat : "L") : (t==="B"||t==="F"||t==="I") ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
 }
 // Ajuste de un día con lo elegido en la pregunta diaria. Vale también para días pasados:
 // el objetivo no vuelve al plan a medianoche (peso: el último pesaje igual o anterior al día).
@@ -174,7 +177,9 @@ function ajusteDia(f){
     const r = regCache();
     if(r && r.dias && r.dias[f]){
       const fase = faseDia(f), ex = extraKcal(f);
-      const plan = {kcal: kcTipo(fase, tipoDia(f))+ex, kcalE: kcTipo(fase,"E")+ex, kcalD: kcTipo(fase,"D")+ex};
+      const base = kcTipo(fase, tipoDia(f))+ex;
+      // v3.9.9: cancelar el entreno no baja de lo que come ese mismo día sin entreno (viernes G, sábado D)
+      const plan = {kcal: base, kcalE: Math.min(kcTipo(fase, sinEntreno(f))+ex, base), kcalD: kcTipo(fase,"D")+ex};
       const ses = sesionDeTipo(tipoDia(f), f); if(ses !== undefined) plan.sesion = ses;
       const a = PLAZOS.dietaDelDia(r, f, plan, pesoDe(f));
       if(a && a.factor !== 1) res = a;
