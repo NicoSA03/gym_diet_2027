@@ -5,14 +5,14 @@
    Necesita Node; sin Node avisa y no comprueba nada."""
 import json, os, shutil, subprocess, sys
 sys.path.insert(0, 'menu')
-from entreno import DIAS
+from entreno import DIAS, EJ
 
-PLAN = [dict(cod=d["cod"], dia=d["dia"], n=d["n"], tipo=d["tipo"]) for d in DIAS]
+PLAN = [dict(cod=d["cod"], dia=d["dia"], n=d["n"], tipo=d["tipo"], ej=[list(x) for x in d["ej"]]) for d in DIAS]
 SES = {d["cod"]: d["tipo"] for d in DIAS}
 
 JS = r"""
 const M = require(process.argv[1]);
-const PLAN = JSON.parse(process.argv[2]), SES = JSON.parse(process.argv[3]);
+const PLAN = JSON.parse(process.argv[2]), SES = JSON.parse(process.argv[3]), EJ = JSON.parse(process.argv[4]);
 const f = [], ok = (c, m) => { if(!c) f.push(m); };
 const cods = d => d.map(x => x.cod).join("");
 const congela = o => JSON.stringify(o);
@@ -41,10 +41,10 @@ ok(M.tipoDieta(m1, "2026-12-21", SES, PLAN) === "B" && M.tipoDieta(m1, "2026-12-
    "la dieta del lunes y el martes sigue a la sesión");
 ok(M.tipoDieta(m1, "2026-12-14", SES, PLAN) === "A", "la dieta de semanas anteriores no cambia");
 
-// 3. el viernes no cambia de dieta aunque se mueva su sesión
+// 3. el viernes con carrera es carrera y turno (F)
 const m2 = M.mover(v, "2026-12-23", 3, 4, PLAN);   // jueves (carrera) con viernes (fuerza)
 ok(M.tipoDieta(m2, "2026-12-24", SES, PLAN) === "A", "el jueves con la fuerza del viernes es día A");
-ok(M.tipoDieta(m2, "2026-12-25", SES, PLAN) === "C", "el viernes sigue siendo C por el turno");
+ok(M.tipoDieta(m2, "2026-12-25", SES, PLAN) === "F", "el viernes con carrera es carrera y turno (F)");
 
 // 4. dos cambios la misma semana se acumulan; volver al plan borra el cambio
 const m3 = M.mover(m1, "2026-12-24", 0, 1, PLAN);
@@ -74,6 +74,39 @@ M.guarda(m1, st);
 ok(congela(M.lee(st)) === congela(m1) && Object.keys(mem).join() === "modulos_v1", "se guarda solo en modulos_v1");
 mem.modulos_v1 = "{roto"; ok(congela(M.lee(st)) === congela(v), "un JSON roto se lee como vacío");
 
+// 8. v3.9.7: cualquier día, también el fin de semana
+const m5 = M.mover(v, "2026-12-23", 0, 5, PLAN);   // Fuerza A del lunes al sábado
+const a5 = M.aplicar(PLAN, m5, "2026-12-23");
+ok(a5.length === PLAN.length && M.enDia(a5, 0) === null && M.enDia(a5, 5).cod === PLAN[0].cod && M.enDia(a5, 5).dia === "Sábado",
+   "una sesión se puede pasar al sábado sin perder ninguna");
+ok(M.tipoDieta(m5, "2026-12-21", SES, PLAN) === "E", "el lunes que se queda sin sesión come como descanso");
+ok(M.tipoDieta(m5, "2026-12-26", SES, PLAN) === "H", "el sábado con fuerza es turno de 9 h y fuerza (H)");
+const m7 = M.mover(v, "2026-12-23", 4, 6, PLAN);   // Fuerza C del viernes al domingo
+ok(M.tipoDieta(m7, "2026-12-25", SES, PLAN) === "G" && M.tipoDieta(m7, "2026-12-27", SES, PLAN) === "A",
+   "el viernes sin entreno es turno sin entreno (G) y el domingo con fuerza, A");
+const m8 = M.mover(v, "2026-12-23", 3, 5, PLAN);   // tirada del jueves al sábado
+ok(M.tipoDieta(m8, "2026-12-26", SES, PLAN) === "I", "el sábado con carrera es turno de 9 h y carrera (I)");
+const m6 = M.mover(v, "2026-12-23", 1, 6, PLAN);   // carrera del martes al domingo
+ok(M.tipoDieta(m6, "2026-12-27", SES, PLAN) === "B" && M.tipoDieta(m6, "2026-12-22", SES, PLAN) === "E",
+   "la carrera pasada al domingo lleva su comida y el martes pasa a descanso");
+ok(M.enDia(PLAN, 2).cod === PLAN[2].cod && M.enDia(PLAN, 6) === null, "enDia sin cambios da la sesión de siempre");
+const viejo = {v:1, uso:"ambos", cambios:[{desde:"2026-12-21", orden:[PLAN[1].cod, PLAN[0].cod, PLAN[2].cod, PLAN[3].cod, PLAN[4].cod]}]};
+ok(cods(M.aplicar(PLAN, viejo, "2026-12-23")) === PLAN[1].cod + PLAN[0].cod + PLAN[2].cod + PLAN[3].cod + PLAN[4].cod,
+   "lo guardado con la v3.9.4 (5 días) se sigue leyendo igual");
+ok(M.normaliza({v:1, cambios:[{desde:"2026-12-21", orden:["L","M","X","J","V",null,null,null]}]}).cambios.length === 0,
+   "un orden de más de 7 días se ignora");
+
+const SES_D = Object.assign({}, SES, {[PLAN[2].cod]: "descanso"});
+ok(M.tipoDieta(v, "2026-12-23", SES_D, PLAN) === "E", "una sesión de descanso come como descanso aunque no se mueva nada");
+
+// 9. avisos de fatiga
+ok(M.avisos(PLAN, v, "2026-12-23", EJ).length === 0, "sin cambios no hay avisos");
+const mx = M.mover(v, "2026-12-23", 1, 2, PLAN);    // Fuerza B al martes, junto a la Fuerza A
+const av = M.avisos(PLAN, mx, "2026-12-23", EJ);
+ok(av.length >= 1 && av[0].indexOf("Lunes y martes") === 0 && av[0].indexOf("fatiga") > 0, "juntar dos fuerzas que cargan lo mismo avisa");
+ok(M.avisos(PLAN, M.mover(v, "2026-12-23", 4, 5, PLAN), "2026-12-23", EJ).every(x => x.indexOf("Jueves y viernes") < 0),
+   "separar sesiones no avisa de días que ya no van seguidos");
+
 console.log(JSON.stringify(f));
 """
 
@@ -83,7 +116,7 @@ if not node:
     print("TODO OK")
     sys.exit(0)
 r = subprocess.run([node, "-e", JS, os.path.abspath(os.path.join(os.path.dirname(__file__), "modulos.js")),
-                    json.dumps(PLAN, ensure_ascii=False), json.dumps(SES, ensure_ascii=False)],
+                    json.dumps(PLAN, ensure_ascii=False), json.dumps(SES, ensure_ascii=False), json.dumps({k: {"m": v["m"]} for k, v in EJ.items()}, ensure_ascii=False)],
                    capture_output=True, text=True, encoding="utf-8")
 if r.returncode != 0:
     fallos = ["modulos.js no se ha podido ejecutar: " + r.stderr.strip()[:300]]

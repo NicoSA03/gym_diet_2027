@@ -55,18 +55,20 @@ ok(R.validaPropia({n:"Vacía", tipo:"fuerza", ej:[]}) === null, "una rutina de f
 
 // 5. Plan según métricas
 const f1 = R.generarPlan({dias:3}, E.dias);
-ok(!f1.ok && eq(f1.faltan, ["min", "objetivo", "nivel"]), "no pide lo que falta");
-const f2 = R.generarPlan({dias:6, min:60, objetivo:"musculo", nivel:"medio"}, E.dias);
+ok(!f1.ok && eq(f1.faltan, ["min", "objetivo", "nivel", "material"]), "no pide lo que falta");
+const f2 = R.generarPlan({dias:6, min:60, objetivo:"musculo", nivel:"medio", material:"gimnasio"}, E.dias);
 ok(!f2.ok && /^Imposible/.test(f2.motivo) && f2.reajuste, "6 días no da Imposible con reajuste");
-ok(!R.generarPlan({dias:3, min:20, objetivo:"musculo", nivel:"medio"}, E.dias).ok, "20 minutos no da Imposible");
-["musculo", "fuerza", "carrera", "salud"].forEach(o => [2, 3, 4, 5].forEach(n => ["inicio", "medio", "avanzado"].forEach(nv => [35, 45, 60, 90].forEach(mi => {
-  const g = R.generarPlan({dias:n, min:mi, objetivo:o, nivel:nv}, E.dias), id = o + " " + n + " " + nv + " " + mi;
+ok(!R.generarPlan({dias:3, min:20, objetivo:"musculo", nivel:"medio", material:"gimnasio"}, E.dias).ok, "20 minutos no da Imposible");
+["gimnasio", "casa"].forEach(ma => ["musculo", "fuerza", "carrera", "salud"].forEach(o => [2, 3, 4, 5].forEach(n => ["inicio", "medio", "avanzado"].forEach(nv => [35, 45, 60, 90].forEach(mi => {
+  const g = R.generarPlan({dias:n, min:mi, objetivo:o, nivel:nv, material:ma}, E.dias, E.casa), id = ma + " " + o + " " + n + " " + nv + " " + mi;
   if(!g.ok){ ok(false, id + ": no da plan: " + g.motivo); return; }
   ok(g.semana.length === 5 && g.semana.filter(s => s.p).length === n, id + ": no salen " + n + " días");
   ok(g.semana.every(s => !s.p || s.min <= mi), id + ": una sesión no cabe");
   ok(g.semana.every(s => !s.p || s.p.tipo !== "fuerza" || s.p.ej.length >= 3), id + ": fuerza con menos de 3 ejercicios");
-}))));
-const g = R.generarPlan({dias:3, min:60, objetivo:"musculo", nivel:"inicio"}, E.dias);
+  const nombres = g.semana.filter(s => s.p && s.p.tipo === "fuerza").map(s => s.p.n);
+  ok(nombres.every(x => ma === "casa" ? /^Casa/.test(x) : !/^Casa/.test(x)), id + ": mezcla sesiones de casa y de gimnasio");
+})))));
+const g = R.generarPlan({dias:3, min:60, objetivo:"musculo", nivel:"inicio", material:"gimnasio"}, E.dias);
 const previa = {v:1, propias:{mia:rut.propias.mia}, dia:{X:"mia"}};
 const u = R.usarPlan(previa, g.semana), au = R.aplicar(E.dias, u);
 ok(au.filter(d => d.tipo === "descanso").length === 2 && au[0].propia, "usar el plan no lo pone en los días");
@@ -81,9 +83,33 @@ ok(du0.min === 65 && du0.max === 80 && !du0.pasa, "el lunes sin tocar no da 65-8
 const ed = R.aplicar(E.dias, {v:1, tiempos:{L:{cal:9}}})[0], du1 = R.duracion(ed, pl, esqB2);
 ok(du1.min === 64 && du1.max === 79 && !du1.pasa, "bajar 1 min de calentamiento no mueve el rango 1 min");
 ok(R.duracion(a[2], pl, esqB2).min === R.minutos(a[2], esqB2), "una rutina propia no da su cuenta tal cual");
-ok(!R.generarPlan({dias:3, min:"45,5", objetivo:"musculo", nivel:"medio"}, E.dias).motivo, "la coma en los minutos no se acepta");
-ok(/número/.test(R.generarPlan({dias:3, min:"abc", objetivo:"musculo", nivel:"medio"}, E.dias).motivo), "minutos que no son número sin su mensaje");
+ok(!R.generarPlan({dias:3, min:"45,5", objetivo:"musculo", nivel:"medio", material:"gimnasio"}, E.dias).motivo, "la coma en los minutos no se acepta");
+ok(/número/.test(R.generarPlan({dias:3, min:"abc", objetivo:"musculo", nivel:"medio", material:"gimnasio"}, E.dias).motivo), "minutos que no son número sin su mensaje");
 ok(R.aplicar(E.dias, {v:1, dia:{L:"__proto__", M:"toString"}})[0].n === E.dias[0].n, "acepta claves heredadas como rutina");
+
+// v3.9.8: dos planes guardados (gimnasio y casa) y carreras largas
+const gc = R.generarPlan({dias:3, min:60, objetivo:"musculo", nivel:"medio", material:"casa"}, E.dias, E.casa);
+const ug = R.usarPlan(R.usarPlan(null, g.semana, "gimnasio"), gc.semana, "casa");
+ok(ug.planes.gimnasio && ug.planes.casa && R.aplicar(E.dias, ug)[0].n === "Casa A", "no guarda los dos planes o no pone el último");
+ok(R.aplicar(E.dias, R.usarPlan(ug, ug.planes.gimnasio, "gimnasio"))[0].n === "Fuerza A", "no se puede volver al plan de gimnasio");
+ok(!R.generarPlan({dias:3, min:60, objetivo:"musculo", nivel:"medio", material:"casa"}, E.dias, []).ok, "sin sesiones de casa no da Imposible");
+const larga = R.validaPropia({n:"Media maratón", tipo:"carrera", min:150});
+ok(larga && larga.min === 150, "una carrera de 150 min no se puede guardar");
+ok(R.aplicar(E.dias, {v:1, tiempos:{J:{min:150}}})[3].minCarrera === 150, "una tirada de 150 min no se aplica");
+ok(R.duracion(R.aplicar(E.dias, {v:1, propias:{m:larga}, dia:{J:"m"}})[3]) === null, "una carrera larga avisa de los 80 min");
+
+const ses = {L:"fuerza", M:"carrera", X:"fuerza", J:"carrera", V:"fuerza"};
+ok(eq(R.tiposSesion(ses, {v:1, propias:{c:{n:"Rodaje", tipo:"carrera", min:40}}, dia:{L:"c", V:"-"}}), {L:"carrera", M:"carrera", X:"fuerza", J:"carrera", V:"descanso"}), "la comida no sigue a la rutina propia");
+ok(eq(R.tiposSesion(ses, null), ses) && ses.V === "fuerza", "sin rutina la comida cambia o se modifica la entrada");
+
+ok(R.valida({v:1, planes:{gimnasio:[{p:{n:"F", tipo:"fuerza", ej:[{n:"x"}]}, min:{a:1}}, null, null, null, null]}}).planes.gimnasio[0].min === 0, "valida deja basura en planes");
+// De punta a punta con la comida (MODULOS.tipoDieta), sin mover ningún día
+const MOD = require(process.argv[1].replace("rutina.js", "modulos.js"));
+const rc = {v:1, propias:{c:{n:"Rodaje", tipo:"carrera", min:40}}, dia:{L:"c", X:"-"}};
+const lun = "2026-12-21", tdl = k => MOD.tipoDieta(MOD.vacio(), ["2026-12-21","2026-12-22","2026-12-23"][k], R.tiposSesion(ses, rc));
+ok(tdl(0) === "B", "una carrera propia el lunes no come como carrera: " + tdl(0));
+ok(tdl(2) === "E", "un día libre no come como descanso: " + tdl(2));
+ok(MOD.tipoDieta(MOD.vacio(), lun, R.tiposSesion(ses, null)) === "A", "sin rutina el lunes no es tipo A");
 
 // 6. Nada se modifica
 ok(JSON.stringify(E.dias) === copia, "aplicar o generarPlan modifican E.dias");

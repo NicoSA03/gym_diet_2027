@@ -254,7 +254,7 @@ La app da por hecho que no siempre se cumple el plan al 100 %. La lógica está 
 
 **Cada día** eliges qué vas a hacer: lo que toca, otro entreno del plan, otra actividad (escribes qué, el tipo, los minutos y la intensidad) o descanso. Puedes cambiarlo durante el día y se recalculan la comida de lo que queda y la cuenta de la semana. Se guarda en `registro_v1.dias`.
 
-**La comida del día:** objetivo del día menos el entreno previsto más lo que vayas a hacer, calculado con MET (MET menos 1, porque el reposo ya está contado) y tu peso. Se queda siempre entre el objetivo de un día de descanso (tipo E) y el de un sábado (tipo D). Solo cambia lo que queda por comer; si un día te pasas o te quedas corto, al día siguiente no se compensa.
+**La comida del día:** objetivo del día menos el entreno previsto más lo que vayas a hacer, calculado con MET (MET menos 1, porque el reposo ya está contado) y tu peso. Se queda siempre entre el objetivo de un día de descanso (tipo E) y el de un sábado (tipo D), o el del propio día si come más (un sábado con entreno, v3.9.9). Solo cambia lo que queda por comer; si un día te pasas o te quedas corto, al día siguiente no se compensa.
 
 **La semana** (sesiones hechas de las 5 previstas, de la app o del reloj):
 
@@ -279,26 +279,39 @@ Una otra actividad del mismo tipo que la sesión prevista cuenta entera; de otro
 
 **El peso:** la regla de «Cuándo tocar las calorías» de la sección «Peso de la semana» la comprueba la app sola con la media de 7 días y te propone los ±100 kcal. Compara las tres últimas semanas (21 días) y necesita al menos 10 pesajes en total y 3 en cada semana; si no, no propone nada. Tras aplicar un ajuste, no propone otro hasta pasados 14 días.
 
-### Cambiar días y qué usas (v3.9.4)
+### Cambiar días y qué usas (v3.9.4, cualquier día desde la v3.9.7)
 
-**Cambiar días.** En **El entreno**, el desplegable «Cambiar días» lista las sesiones de lunes a viernes: tocas un día y luego otro y se intercambian. Entre semana vale desde hoy (los días ya pasados no se pueden tocar); el sábado y el domingo, desde el lunes que viene. Las semanas anteriores se siguen viendo con el orden que tenían, así que el historial, el calendario y la adherencia no cambian. «Volver al plan» deshace el cambio.
+**Cambiar días.** En **El entreno**, el desplegable «Cambiar días» lista los 7 días con su sesión (o «Descanso»): tocas un día y luego otro y se intercambian, también con el sábado o el domingo (v3.9.7). Nunca se pierde una sesión: la semana sigue teniendo las mismas, solo cambian de día. Entre semana vale desde hoy (los días ya pasados no se pueden tocar); el sábado y el domingo, desde el lunes que viene. Las semanas anteriores se siguen viendo con el orden que tenían, así que el historial, el calendario y la adherencia no cambian. «Volver al plan» deshace el cambio.
 
-La comida sigue a la sesión de lunes a jueves: un día con fuerza es tipo A y uno con carrera, tipo B. El viernes, el sábado y el domingo no cambian de tipo porque manda el turno o el descanso. Si ese día ya habías marcado una toma o elegido el tipo a mano en Menús, se respeta lo marcado.
+La comida de cada día es la asignada a su entreno: un día con fuerza es tipo A, uno con carrera tipo B y uno sin sesión tipo E (descanso). El viernes y el sábado le suman el turno (v3.9.9):
+
+| Día | Con fuerza | Con carrera | Sin entreno |
+|---|---|---|---|
+| Viernes (turno de noche) | C, Fuerza y turno (1,07) | F, Carrera y turno (1,16) | G, Turno sin entreno (1,04) |
+| Sábado (turno de 9 h) | H, Turno de 9 h y fuerza (1,24) | I, Turno de 9 h y carrera (1,24) | D, Turno de 9 h (1,21) |
+
+El número es cuántas veces las kcal medias del bloque come ese día. Los tipos nuevos (F, G, H e I) están en `datos/plan_dieta.json` y solo salen si mueves un entreno al viernes o al sábado, o lo quitas de ahí; con el plan de siempre la semana sigue siendo 2 A, 2 B, 1 C, 1 D y 1 E y las kcal no cambian. Cada factor suma lo que ya separa los días del plan: el turno del viernes vale C menos A (+0,16) y el entreno del sábado, A menos E (+0,03). El sábado con carrera tendría que llevar +0,12, pero con las tomas del sábado el menú no pasa de 1,24 sin salirse de las raciones, así que H e I llevan lo mismo.
+
+**Aviso de fatiga** (v3.9.7): si el orden nuevo carga el mismo músculo en días seguidos y el plan no lo hacía (también domingo y lunes), el desplegable lo avisa y propone bajar una serie o el peso. Los músculos son los de los ejercicios T1 y T2 de cada sesión; una carrera carga cuádriceps, isquios y gemelo (`MODULOS.avisos`). Si ese día ya habías marcado una toma o elegido el tipo a mano en Menús, se respeta lo marcado.
 
 **Qué usas.** En **Usuario**, la tarjeta «Qué usas» tiene «Entreno y dieta» (lo de siempre), «Solo entreno» (oculta Menús y Compra) y «Solo dieta» (oculta El entreno y Registro). Usuario siempre se ve. No borra nada: solo oculta pestañas.
 
-Las dos cosas se guardan en el móvil en la clave `modulos_v1` (`{v:1, uso, cambios:[{desde, orden}]}`), sin tocar ninguna otra. Sin esa clave la app es exactamente la de siempre. La lógica está en `menu/modulos.js` (`MODULOS.aplicar`, `mover`, `restablecer`, `tipoDieta`) y se comprueba con `menu/ver_modulos.py`.
+Las dos cosas se guardan en el móvil en la clave `modulos_v1` (`{v:1, uso, cambios:[{desde, orden}]}`; `orden` tiene 7 huecos, de lunes a domingo, con el código de la sesión o `null`, y los guardados con 5 de la v3.9.4 se siguen leyendo), sin tocar ninguna otra. Sin esa clave la app es exactamente la de siempre. La lógica está en `menu/modulos.js` (`MODULOS.aplicar`, `enDia`, `mover`, `restablecer`, `tipoDieta`, `avisos`) y se comprueba con `menu/ver_modulos.py`. El reajuste (`menu/plazos.js` y `plazos.py`) acepta en cada sesión del plan un campo `slot` con el día en que cae.
+
 ### A tu medida: tiempos, rutina propia y plan según métricas (v3.9.5)
 
 Todo se hace en el móvil, en **El entreno**, y se guarda en una clave aparte (`rutina_v1`). Tu plan y tus registros no cambian: sin nada guardado ahí la app es la de siempre, y «Volver al plan» o «Los de siempre» lo deshacen.
 
-- **Editar tiempos**: en la sesión del día, «Editar tiempos» cambia los minutos de calentamiento, el descanso entre series de cada tipo (T1, T2, T3 y Fijo) y, en carrera, los minutos. La cabecera muestra la duración: en un día del plan es su rango («65-80 min») movido lo que sumen o resten tus cambios; avisa si pasa de 80 min, pero deja guardar. El temporizador del Registro usa tus descansos.
+- **Editar tiempos**: en la sesión del día, «Editar tiempos» cambia los minutos de calentamiento, el descanso entre series de cada tipo (T1, T2, T3 y Fijo) y, en carrera, los minutos. La cabecera muestra la duración: en un día del plan es su rango («65-80 min») movido lo que sumen o resten tus cambios; en fuerza avisa si pasa de 80 min, pero deja guardar. La carrera no tiene tope (hasta 5 h): una media maratón se planifica y se registra igual. El temporizador del Registro usa tus descansos.
 - **Mis rutinas** (plegado, al final): «Crear rutina» con nombre, ejercicios de la lista (o el que escribas), tipo, series, repeticiones y RIR, o una carrera con minutos. «Poner el…» la coloca en un día: ese día se ve y se registra con tu rutina.
-- **Crear plan con mis datos**: pide solo días por semana (2 a 5), minutos por sesión (35 a 120), objetivo y nivel. Usa como base Fuerza A, B y C y recorta para que quepa: primero el tabata, luego los accesorios (mínimo 3 ejercicios) y luego una serie de cada uno (mínimo 2). Si no cabe dice «Imposible» y qué reajustar. «Usar este plan» lo pone en los días y «Deshacer plan» vuelve a lo de antes.
+- **Crear plan con mis datos**: pide solo días por semana (2 a 5), minutos por sesión (35 a 120), objetivo, nivel y dónde entrenas (con gimnasio o sin gimnasio, v3.9.8). Con gimnasio usa como base Fuerza A, B y C; sin gimnasio, Casa A, B y C (`casa` en `datos/plan_entreno.json`: peso corporal, banda y mancuernas ligeras, con más repeticiones) y recorta para que quepa: primero el tabata, luego los accesorios (mínimo 3 ejercicios) y luego una serie de cada uno (mínimo 2). Si no cabe dice «Imposible» y qué reajustar. «Usar este plan» lo pone en los días y «Deshacer plan» vuelve a lo de antes. Se guarda el último plan de cada tipo: «Usar mi plan con gimnasio» y «Usar mi plan sin gimnasio» cambian de uno a otro (por ejemplo, de viaje).
+- **La comida sigue al entreno** (v3.9.8): en Menús, el tipo de comida de cada día sale de la sesión que tienes ese día, también si es una rutina propia (una carrera propia come como carrera) o un día libre de un plan generado (come como descanso).
 
 Con «Cambiar días» (v3.9.4), tus tiempos y tu rutina van con la sesión: si mueves Fuerza B al lunes, lo que pusiste en Fuerza B se ve el lunes. El orden de los días se aplica primero y tu rutina encima.
 
 La cuenta está en `menu/rutina.js` (objeto `RUTINA`, sin pantalla): descansos por defecto los del Registro (`DESC`), 35 s por serie, 30 s de cambio de ejercicio y 6 min de tabata. Límite conocido: con un plan de menos de 5 días, los avisos de semana floja (sección «Cuando fallas») siguen esperando 5 sesiones.
+
+El Registro no limita la duración de nada: una carrera de 21 km o una actividad de varias horas se apuntan igual.
 
 ### Mi semana: preguntas que montan la semana (v4.1)
 
@@ -762,6 +775,9 @@ Cosas que conviene saber:
 | v3.9.4 | Dieta y entreno modulares: el plan sale del código a `datos/plan_entreno.json` y `datos/plan_dieta.json` (la app generada es idéntica); «Cambiar días» en El entreno mueve sesiones entre lunes y viernes y la comida de lunes a jueves sigue a la sesión; «Qué usas» en Usuario deja usar solo entreno o solo dieta. Clave nueva del móvil: `modulos_v1` (sección 3) |
 | v3.9.5 | A tu medida, en El entreno: editar los tiempos de cada día (calentamiento, descansos y minutos de carrera) con la duración prevista y aviso a partir de 80 min; crear rutinas propias y ponerlas en un día (se ven y se registran así); y crear un plan con 4 datos (días, minutos, objetivo y nivel) o un «Imposible» con qué reajustar. Todo en la clave `rutina_v1`; sin ella la app es la de siempre. Lógica en `menu/rutina.js`, verificada con `menu/ver_rutina.py` |
 | v3.9.6 | Menús: **Editar plato** en uno del plan deja crear tu versión o **cambiar el original** en este móvil (`platos_plan_v1`), con vuelta a la receta del plan; las kcal del día y del entreno no cambian. La **hora** de cada toma, opcional, puede ser distinta según el día de la semana (`horario_v1.d`); sin nada apuntado salen las horas ideales del plan |
+| v3.9.7 | «Cambiar días» con los 7 días: una sesión se puede pasar a cualquier día, también sábado o domingo, sin perder ninguna. La comida de cada día es la de su entreno (fuerza A, carrera B, sin sesión E; viernes y sábado, la del turno) y la app avisa de más fatiga si junta el mismo músculo en días seguidos. Reajuste con `slot` por sesión (`menu/plazos.js` y `plazos.py`); lo guardado con la v3.9.4 se sigue leyendo |
+| v3.9.8 | Plan según métricas con dos variantes, con gimnasio y sin gimnasio (sesiones Casa A, B y C), y los dos planes guardados para cambiar de uno a otro; la carrera no tiene tope de 80 min (hasta 5 h); y en Menús la comida sigue a la rutina propia o al día libre del plan generado (`RUTINA.tiposSesion`) |
+| v3.9.9 | El viernes y el sábado también comen según su entreno: cuatro tipos de día nuevos, F (carrera y turno), G (turno sin entreno), H (turno de 9 h y fuerza) e I (turno de 9 h y carrera), que solo salen al mover un entreno a esos días o quitarlo. Con el plan de siempre nada cambia (`datos/plan_dieta.json`, `MODULOS.tipoDieta`) |
 | v4.1 | Sobre el frontend 4.0 (`frontend/`): «Mi semana», preguntas que montan la semana de lunes a domingo con entreno, horas, kcal y comidas para cualquier horario (también de noche y partido) y tres objetivos. Diseño de inicio: Agenda con el tema Noche (se cambia en Personalizar). Lógica en `menu/semana.js`, verificada con `menu/ver_semana.py` (sección 3) |
 
 
@@ -875,4 +891,4 @@ Hoy no hay cuentas: la app es un archivo estático en GitHub Pages y todo se gua
 - Con otra cuenta no se ve nada de la primera.
 - Salir de la cuenta no borra lo guardado en el móvil.
 
-*Versión del sistema: v3.9.4, diciembre de 2026. Ciclo de 39 semanas sin fechas fijas; peso y tiempos de partida en `datos/perfil.json`.*
+*Versión del sistema: v3.9.9, diciembre de 2026. Ciclo de 39 semanas sin fechas fijas; peso y tiempos de partida en `datos/perfil.json`.*

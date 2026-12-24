@@ -170,6 +170,10 @@ f_desc = caso("descanso un lunes", "dietaDelDia", reg(dias={LUNES_A: dia("descan
 f_ultra = caso("actividad enorme un domingo", "dietaDelDia", reg(dias={DOMINGO: dia("otra", None, {"nombre": "Ruta", "tipo": "bici", "min": 400, "int": "alta"})}), DOMINGO, OB_E, PESO)
 f_dom_desc = caso("descanso un domingo", "dietaDelDia", reg(dias={DOMINGO: dia("descanso")}), DOMINGO, OB_E, PESO)
 f_otro_plan = caso("tirada larga en lunes de fuerza", "dietaDelDia", reg(dias={LUNES_A: dia("otro_plan", "J")}), LUNES_A, OB_A, PESO)
+SABADO = "2026-11-07"       # v3.9.9: sábado con fuerza (tipo H) come más que el sábado de siempre
+OB_H = dict(obj_plan("B1", "H"), sesion="L")
+f_sab_mas = caso("sábado con fuerza y además una ruta larga", "dietaDelDia", reg(dias={SABADO: dia("otra", None, {"nombre": "Ruta", "tipo": "bici", "min": 400, "int": "alta"})}), SABADO, OB_H, PESO)
+f_sab_igual = caso("sábado con fuerza hecha", "dietaDelDia", reg(dias={SABADO: dia("otro_plan", "L")}), SABADO, OB_H, PESO)
 k_padel = caso("kcal del pádel", "kcalActividad", PADEL, PESO)
 k_nat = caso("kcal de natación con tilde", "kcalActividad", {"tipo": "Natación", "min": 30, "int": "alta"}, 80)
 k_raro = caso("tipo desconocido es otro", "kcalActividad", {"tipo": "yoga", "min": 60}, 70)
@@ -260,6 +264,21 @@ def resumen(res, r):
     return out
 
 
+# v3.9.7: sesiones movidas a cualquier día (slot). Carrera de calidad el lunes,
+# martes libre y Fuerza A el sábado.
+PLAN_MOV = {"dias": [
+    {"cod": "M", "n": "Carrera de calidad", "tipo": "carrera", "slot": 0},
+    {"cod": "X", "n": "Fuerza B", "tipo": "fuerza", "slot": 2},
+    {"cod": "J", "n": "Tirada larga", "tipo": "carrera", "slot": 3},
+    {"cod": "V", "n": "Fuerza C", "tipo": "fuerza", "slot": 4},
+    {"cod": "L", "n": "Fuerza A", "tipo": "fuerza", "slot": 5}]}
+R_MOV = reg(sesiones=[ses("2026-10-07"), ses("2026-10-09"), ses("2026-10-10")], carrera=[car("2026-10-05"), car("2026-10-08")])
+m_perfecta = caso("movida: semana perfecta con sábado", "adherencia", R_MOV, LUN, PLAN_MOV)
+R_MOV_SIN_S = reg(sesiones=[ses("2026-10-07"), ses("2026-10-09")], carrera=[car("2026-10-05"), car("2026-10-08")])
+m_recupera = caso("movida: domingo propone recuperar la del sábado", "propuestaDia", R_MOV_SIN_S, "2026-10-11", PLAN_MOV)
+R_INI_S = reg(inicio="2026-10-10", sesiones=[ses("2026-10-10")])
+m_inicio = caso("movida: empezar el sábado solo prevé la del sábado", "adherencia", R_INI_S, LUN, PLAN_MOV)
+
 R = []
 for c in casos:
     args = copy.deepcopy(c["args"])
@@ -279,6 +298,11 @@ adh(c_perfecta, 5); ok(casi(R[c_perfecta]["pct"], 1), "semana perfecta: pct")
 adh(c_cuatro, 4); ok(casi(R[c_cuatro]["pct"], 0.8), "4 de 5: pct 0,8")
 adh(c_tres, 3); adh(c_dos, 2)
 ok(R[s_perfecta] is None and R[s_cuatro] is None, "con 4 o 5 de 5 no debe proponer nada")
+ok(R[m_perfecta]["pct"] == 1 and R[m_perfecta]["hechas"] == 5, "con sesiones movidas, cumplirlas en su nuevo día es semana perfecta")
+p = R[m_recupera]
+ok(p and p["tipo"] == "recuperar" and "sábado 10 oct" in p["texto"] and "Fuerza A" in p["texto"],
+   "con la Fuerza A movida al sábado, el domingo propone recuperarla")
+ok(R[m_inicio]["previstas"] == 1 and R[m_inicio]["hechas"] == 1, "si se empieza el sábado, solo cuenta la sesión del sábado")
 
 # 3 de 5: repetir cargas, sin mover el inicio
 p = R[s_tres]
@@ -378,6 +402,8 @@ ok(R[a_carrera_x]["detalle"][1]["fecha"] == "2026-10-07", "carrera registrada en
 ok(R[f_sin]["factor"] == 1 and R[f_sin]["kcal"] == OB_A["kcal"], "sin marcar el día: factor 1")
 ok(R[f_plan]["factor"] == 1, "modo plan: factor 1")
 esp = OB_A["kcal"] - P._netas(5, 70, PESO) + P.kcal_actividad(PADEL, PESO)
+ok(OB_H["kcal"] > OB_H["kcalD"] and R[f_sab_igual]["factor"] == 1 and R[f_sab_mas]["kcal"] >= OB_H["kcal"],
+   "un sábado con entreno no se recorta al tope del sábado de siempre")
 ok(abs(R[f_padel]["kcal"] - esp) <= 1 and casi(R[f_padel]["factor"], P._r3(R[f_padel]["kcal"] / OB_A["kcal"])),
    f"pádel: kcal {R[f_padel]['kcal']} y se esperaban {esp:.0f}")
 ok(R[f_padel]["factor"] > 1, "pádel (más gasto que la fuerza prevista): el factor sube")
