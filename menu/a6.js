@@ -273,11 +273,28 @@ document.addEventListener("gd:modo", e=>{
 
 // ---------------------------------------------------------------- entrenar
 let selFase = null, selDia = null, resumen = null;
+let actividadDia=null;
+function usarHoy(cod){
+  if(!actividadDia || window.GD.entreno.dia(hoy()).cod===cod) return true;
+  if(actividadDia.elegir(cod)) return true;
+  aviso("No se pudo guardar la actividad de hoy.");
+  return false;
+}
 
 function vEntrenar(box){
   if(D.activa){ vSesion(box); return; }
   if(resumen) box.append(tarjetaResumen(resumen));
   const h = hoy();
+  const prevista=actividadDia && window.GD.entreno.dia(h);
+  if(prevista && selDia===null && !prevista.cod){
+    const c=el("div","r-card");
+    c.append(el("h3",null,prevista.n||"Descanso"),el("p","nota",[prevista.dur,prevista.sub].filter(Boolean).join(" · ") || "Hoy no hay sesión programada."));
+    const cambiar=el("button","r-btn full","Cambiar actividad");
+    cambiar.addEventListener("click",()=>document.dispatchEvent(new Event("gd:editarActividad")));
+    c.append(cambiar);
+    if(prevista.actividad==="carrera") c.append(formCarrera("Rodaje"));
+    box.append(c);return;
+  }
   if(selFase===null) selFase = faseHoy();
   if(selDia===null){ const d=diaDe(h); selDia = d===null ? 0 : d; }
   const f = R.fases[selFase], sem = diasEf(h), d = sem.find(x=>x.cod===R.dias[selDia].cod);
@@ -305,9 +322,15 @@ function vEntrenar(box){
   const w = semanaDe(h);
   if(w !== null && w > R.semanas)
     card.append(el("p","nota","Has terminado las "+R.semanas+" semanas del ciclo. Elige arriba con qué bloque sigues; si quieres empezar otro ciclo entero, pon la fecha de inicio de hoy."));
-  if(diaDe(h)===null) card.append(el("p","nota",((deIso(h).getDay()+6)%7 >= 5 ? "Hoy es fin de semana y el plan no entrena." : "Hoy no toca ninguna sesión.")+" Si aun así vas a recuperar una sesión, elige cuál."));
+  if(!prevista && diaDe(h)===null) card.append(el("p","nota",((deIso(h).getDay()+6)%7 >= 5 ? "Hoy es fin de semana y el plan no entrena." : "Hoy no toca ninguna sesión.")+" Si aun así vas a recuperar una sesión, elige cuál."));
 
-  card.append(el("h3",null,d.dia+": "+d.n), el("p","nota",d.sub));
+  const otra=prevista && prevista.cod!==d.cod;
+  card.append(el("h3",null,(prevista&&!otra?"Hoy":d.dia)+": "+d.n), el("p","nota",d.sub));
+  if(otra && d.tipo!=="descanso"){
+    const elegir=el("button","r-btn sec full","Usar hoy");
+    elegir.addEventListener("click",()=>{ if(usarHoy(d.cod)){render();aviso("Actividad de hoy actualizada");} });
+    card.append(elegir);
+  }
   if(d.tipo==="fuerza"){
     const lm = lineaMarca(); if(lm) card.append(lm);
     const l = el("div","r-prev");
@@ -321,7 +344,7 @@ function vEntrenar(box){
     card.append(el("p",null,"Día libre"));
   } else {
     card.append(el("p",null, d.texto || (d.cod==="M" ? f.mar : f.jue)));
-    card.append(formCarrera(d.propia ? (/tirada/i.test(d.n) ? "Tirada larga" : "Rodaje") : d.cod==="M" ? "Calidad" : "Tirada larga"));
+    card.append(formCarrera(d.propia ? (/tirada/i.test(d.n) ? "Tirada larga" : "Rodaje") : d.cod==="M" ? "Calidad" : "Tirada larga",d.cod));
   }
   box.append(card);
   if(D.sesiones.length){
@@ -333,8 +356,9 @@ function vEntrenar(box){
 function empezar(fk, di){
   const d = diasEf(hoy()).find(x=>x.cod===R.dias[di].cod), f = R.fases[fk];
   if(!d || d.tipo==="descanso") return;
+  if(!usarHoy(d.cod)) return;
   D.activa = {
-    id: Date.now(), inicio: Date.now(), fecha: hoy(), fase: fk, dia: d.cod, nombre: d.dia+": "+d.n,
+    id: Date.now(), inicio: Date.now(), fecha: hoy(), fase: fk, dia: d.cod, nombre: (actividadDia?["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"][new Date().getDay()]:d.dia)+": "+d.n,
     abd: d.tabata && R.tabatas[d.tabata] ? {n:R.tabatas[d.tabata], hecha:false} : null,
     ej: d.ej.map(([t,n,x])=>({ n, t, notas:"",
       series: Array.from({length:pautaDe(f,t,x)[0]}, ()=>({kg:"", reps:"", tipo:"N", hecha:false})) }))
@@ -502,7 +526,7 @@ function pintaDescanso(){
 function paraDescanso(){ clearInterval(descT); descT = null; document.getElementById("r-descanso").hidden = true; }
 
 // ---------------------------------------------------------------- peso y carrera
-function formCarrera(tipoDef){
+function formCarrera(tipoDef,cod=null){
   const w = el("div","r-form");
   const campo = (t,inp,ancho)=>{ const l=el("label",ancho?"ancho":null,t); l.append(inp); w.append(l); return inp; };
   const f = campo("Fecha", el("input")); f.type="date"; f.value=hoy();
@@ -514,6 +538,7 @@ function formCarrera(tipoDef){
   b.addEventListener("click", ()=>{
     const k=num(km.value), m=num(mi.value);
     if(!(k>0) || !(m>0)){ aviso("Pon los km y los minutos."); return; }
+    if(cod && (!f.value || f.value===hoy()) && !usarHoy(cod)) return;
     const nueva = {id:Date.now(), f:f.value||hoy(), tipo:tp.value, km:k, min:m};
     Garmin.preguntaRepetida(D, "carrera", nueva);
     D.carrera.push(nueva);
@@ -998,11 +1023,16 @@ document.addEventListener("visibilitychange", ()=>{ if(!enMarco && document.visi
 
 // Comparte el registro en memoria con la interfaz 4.0, sin duplicar el almacenamiento.
 document.addEventListener("gd:conectar", e=>{
-  const planDia=f=>MODULOS.enDia(diasEf(f),(deIso(f).getDay()+6)%7);
+  actividadDia=e.detail.actividad;
   e.detail.registro={
     dia(f){
       const d=window.GD.entreno.dia(f), activa=D.activa;
-      return {tipo:d.tipo||'descanso',nombre:d.n||'Descanso',detalle:d.sub||'',dur:d.dur||'',
+      if(activa?.fecha===f){
+        const sesion=diasEf(f).find(x=>x.cod===activa.dia);
+        return {tipo:'fuerza',nombre:activa.nombre?.replace(/^[^:]+: /,'')||sesion?.n||'Entreno',
+          detalle:sesion?.sub||'',dur:d.cod===activa.dia?d.dur||'':'',ejercicios:activa.ej.length,activa:true,pendiente:true,hecho:d.hecha};
+      }
+      return {tipo:d.tipo||'descanso',actividad:d.actividad,nombre:d.n||'Descanso',detalle:d.sub||'',dur:d.dur||'',
         ejercicios:d.ej?.length||0,semana:semanaDe(f),semanas:R.semanas,
         hecho:d.hecha,activa:activa?.fecha===f,pendiente:!!activa};
     },
@@ -1010,7 +1040,8 @@ document.addEventListener("gd:conectar", e=>{
       modo=VISTAS_MODO.usuario.includes(destino)?'usuario':'registro';
       vista=destino; editaPerfil=false;
       if(destino==="entrenar" && !D.activa){
-        const d=planDia(hoy());
+        const plan=window.GD.entreno.dia(hoy());
+        const d=plan.cod && diasEf(hoy()).find(x=>x.cod===plan.cod);
         selDia=d?idxCod(d.cod):null;
         selFase=faseHoy();
         if(iniciar && d?.tipo==="fuerza" && selDia>=0){ empezar(selFase,selDia); return; }

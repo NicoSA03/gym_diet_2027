@@ -26,7 +26,7 @@ const days=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'
 
 
 function core(){return ['today','train','food',cfg.shortcut,'more']}
-function extra(){return ['progress','record','history','calendar','shop','watch','user','guide','style'].filter(k=>!core().includes(k))}
+function extra(){return ['progress','record','history','calendar','shop','watch','guide','style'].filter(k=>!core().includes(k))}
 
 function grid(a,b){return b?`<div class="grid"><div class="stack">${a}</div><div class="stack">${b}</div></div>`:`<div class="stack">${a}</div>`}
 function home(){
@@ -57,9 +57,9 @@ const dlg=$('dialog');
 dlg.addEventListener('close',()=>{if(!dlg.open)dlg.replaceChildren()});
 
 function navigation(primary){
- const navButton=(k,side)=>btn('go:'+k,(side?icon(k):'<span>'+icon(k,22)+'</span>')+names[k],side?'side':'',page===k||(!side&&k==='more'&&!primary.includes(page))?'aria-current="page"':'');
+ const navButton=(k,side)=>btn('go:'+k,(side?icon(k):'<span>'+icon(k,22)+'</span>')+names[k],side?'side':'',page===k||(!side&&k==='more'&&page!=='user'&&!primary.includes(page))?'aria-current="page"':'');
  $('aside').innerHTML='<div class="brand">'+logo+'Gym Diet</div>'+primary.map(k=>navButton(k,true)).join('')+'<hr>'+extra().filter(k=>!['style','user'].includes(k)).map(k=>navButton(k,true)).join('')+'<footer class="stack" style="gap:2px">'+navButton('style',true)+navButton('user',true)+'</footer>';
- $('nav').innerHTML=primary.map(k=>navButton(k,false)).join('');
+ $('nav').innerHTML=[...primary,'user'].map(k=>navButton(k,false)).join('');
 }
 
 function modal(title,body,stay=false){

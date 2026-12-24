@@ -4,6 +4,8 @@ La dirección principal de GitHub Pages sirve `docs/index.html`. Al generar la a
 
 Para abrir la interfaz anterior usa `?clasica=1`. Desde Más se puede abrir también la simulación Mi semana de `/v4/?view=week`. Los formularios de registro, peso, reloj y menús siguen siendo los originales. Para comprobar una actualización, registra una toma y una serie en un perfil de prueba, recarga la página y comprueba que las kcal y el volumen se mantienen, también sin conexión.
 
+En **Hoy → Cambiar** puedes elegir otra sesión del plan, una actividad propia o descanso. **Entreno → Usar hoy** confirma una sesión que estabas consultando. Al comenzar una sesión distinta también se actualiza la elección. La sesión en curso tiene prioridad para que puedas continuarla. El cálculo de las comidas conserva el criterio de la calculadora y requiere un peso registrado para ajustar el objetivo. La barra inferior mantiene **Perfil** a la derecha independientemente del acceso rápido configurado.
+
 ## Prototipo local de Gym Diet 4.0
 
 Abre [comparar.html](comparar.html) para recorrer cuatro propuestas o [index.html](index.html) para elegir tus propios ajustes. Ambos archivos funcionan sin servidor. Conserva también la carpeta de iconos en `../icons/`.

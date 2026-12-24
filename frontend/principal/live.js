@@ -1,5 +1,12 @@
 // Las secciones originales siguen gestionando sus formularios, cálculos y almacenamiento.
-const {menu,registro}=api;
+const {menu,registro,actividad}=api;
+let volverTrasCambio=null;
+function cambiarActividad(){
+  const origen=page;
+  go('calendar');
+  volverTrasCambio=origen;
+  actividad.editar();
+}
 const key='gymdiet_4_prefs';
 let cfg={...defaults},page,noticeTimer,model,weekDays,day,selected;
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(key))||{})}catch{}
@@ -26,15 +33,18 @@ function week(){
 }
 function hero(){
   const d=weekDays[day], libre=d.tipo==='descanso', fuerza=d.tipo==='fuerza';
-  const tipo=libre?'leaf':fuerza?'train':'run', hoy=selected===menu.hoy();
+  const personal=d.tipo==='actividad';
+  const tipo=libre?'leaf':fuerza||d.actividad==='fuerza'?'train':'run', hoy=selected===menu.hoy();
   const label=d.activa?'En curso':d.hecho?'Sesión completada':
     d.semana>0&&d.semana<=d.semanas?'Semana '+d.semana+' / '+d.semanas:'Plan semanal';
-  const action=d.activa?'go:train':d.hecho?'go:history':!hoy||libre?'go:calendar':fuerza&&!d.pendiente?'start':'go:train';
-  const text=d.activa?'Continuar':d.hecho?'Ver historial':!hoy||libre?'Ver plan':d.pendiente?'Continuar sesión':fuerza?'Empezar':'Registrar carrera';
+  const soloCambio=hoy&&!d.activa&&!d.hecho&&!d.pendiente&&(libre||personal&&d.actividad!=='carrera');
+  const action=soloCambio?'changeDay':d.activa?'go:train':d.hecho?'go:history':!hoy?'go:calendar':fuerza&&!d.pendiente?'start':'go:train';
+  const text=soloCambio?'Cambiar actividad':d.activa?'Continuar':d.hecho?'Ver historial':!hoy?'Ver plan':d.pendiente?'Continuar sesión':fuerza?'Empezar':'Registrar carrera';
   return `<section class="hero">${art(tipo)}<span class="label">${icon(tipo,18)} ${label}</span>
   <h2>${esc(d.nombre)}</h2><p>${esc(d.detalle)}</p>
-  ${d.ejercicios||d.dur?'<div class="metadata">'+[esc(d.dur),d.ejercicios?d.ejercicios+' ejercicios':''].filter(Boolean).join(' · ')+'</div>':''}
-  ${btn(action,text+icon(action==='start'?'play':'arr',16),'primary')}</section>`;
+  ${d.ejercicios||d.dur?'<div class="metadata">'+[esc(d.dur||""),d.ejercicios?d.ejercicios+' ejercicios':''].filter(Boolean).join(' · ')+'</div>':''}
+  <div class="heroActions">${btn(action,text+icon(action==='start'?'play':'arr',16),'primary')}
+  ${hoy&&!soloCambio&&!d.activa&&!d.pendiente?btn('changeDay','Cambiar','changeDay','aria-label="Cambiar actividad de hoy"'):''}</div></section>`;
 }
 function summary(){
   const done=weekDays.filter(d=>d.hecho).length, planned=weekDays.filter(d=>d.tipo!=='descanso').length;
@@ -45,7 +55,7 @@ function summary(){
 function agenda(){
   const d=weekDays[day];
   return card(head('Agenda',btn('go:calendar','Plan semanal'))+
-    row('go:calendar','train',esc(d.nombre),esc(d.detalle))+
+    row(selected===menu.hoy()&&!d.activa?'changeDay':'go:calendar',d.tipo==='descanso'?'leaf':d.tipo==='fuerza'?'train':'run',esc(d.nombre),esc([d.dur,d.detalle].filter(Boolean).join(' · ')))+
     model.meals.map((m,i)=>[m.time<'05:00'?'z'+m.time:m.time,i]).sort().map(([,i])=>mealRow(i)).join(''));
 }
 const sections={train:'registro',food:'menus',shop:'compra',calendar:'entreno',guide:'info',theory:'teoria',
@@ -84,6 +94,7 @@ function paint(){
 }
 function go(k,start=false){
   if(!Object.hasOwn(names,k))return;
+  volverTrasCambio=null;
   dlg.close(); $('#toast').textContent='';page=k;
   if(sections[k]){
     const target=sections[k]==='usuario'?'registro':sections[k];
@@ -98,6 +109,7 @@ uiRoot.addEventListener('click',async e=>{
   const action=button.dataset.a,[a,k,v]=action.split(':'),i=Number(k);
   switch(a){
     case 'go':return go(k);
+    case 'changeDay':return cambiarActividad();
     case 'start':return go('train',true);
     case 'close':dlg.close();return;
     case 'day':menu.elegir(weekDays[i].date);focusAgain(action);return;
@@ -134,6 +146,15 @@ try{
   go(registro.dia(menu.hoy()).pendiente?'train':['today','food','train'].includes(cfg.start)?cfg.start:'today');
   native.parentNode.insertBefore(host,native);host.append(native);
   document.addEventListener('gd:menu',updateMenu);
+  document.addEventListener('gd:editarActividad',cambiarActividad);
+  document.addEventListener('gd:actividad',()=>{
+    if(selected!==menu.hoy())menu.elegir(menu.hoy());
+    if(volverTrasCambio)go(volverTrasCambio);
+    else updateMenu();
+  });
+  document.addEventListener('gd:cancelarActividad',()=>{
+    if(volverTrasCambio)go(volverTrasCambio);
+  });
   native.addEventListener('click',jump);
   let today=menu.hoy();
   document.addEventListener('visibilitychange',()=>{

@@ -591,7 +591,7 @@ let editandoQ = false, subQ = null;
 function textoDia(d){
   if(d.modo==="descanso") return "Descanso";
   if(d.modo==="otra" && d.act) return (d.act.nombre || "Otra actividad")+", "+d.act.min+" min";
-  const s = sesionCod(codApuntado(d));
+  const s = diasEf().find(x=>x.cod===codApuntado(d));
   return s ? s.n : "Descanso";
 }
 function guardaDia(d){
@@ -603,13 +603,28 @@ function guardaDia(d){
   editandoQ = false; subQ = null;
   const i = idxHoy(d.sesion); if(i>=0) dia = i;
   render();
+  document.dispatchEvent(new Event("gd:actividad"));
   return true;
 }
+// Reutiliza la pregunta diaria también desde el inicio y el registro.
+document.addEventListener("gd:conectar", e=>{
+  e.detail.actividad={
+    editar(){
+      editandoQ=true; subQ=null; pintaPregunta();
+      document.getElementById("hoyq").scrollIntoView({block:"start"});
+    },
+    elegir(cod){
+      if(registroIlegible() || !diasEf().some(d=>d.cod===cod)) return false;
+      const corresponde=sesionEn(hoy(), (new Date().getDay()+6)%7);
+      return guardaDia({modo:corresponde?.cod===cod?"plan":"otro_plan",sesion:cod});
+    }
+  };
+});
 function pintaPregunta(){
   const box = document.getElementById("hoyq"); box.replaceChildren();
   if(registroIlegible()){ box.append(el("p","hq-err","No se puede leer el registro: no se guarda nada.")); return; }
   const r = leeReg(), h = hoy(), d = r && r.dias && r.dias[h];
-  const w = (new Date().getDay()+6)%7, semana = diasDe(h), toca = sesionEn(h, w), cod = toca ? toca.cod : null;
+  const w = (new Date().getDay()+6)%7, semana = diasEf(), toca = MODULOS.enDia(semana,w), cod = toca ? toca.cod : null;
   if(d && d.modo && !editandoQ){
     const f = el("div","hq-lin");
     f.append(el("span","et","Hoy"), el("b",null,textoDia(d)));
@@ -646,7 +661,7 @@ function pintaPregunta(){
   if(subQ==="otra") c.append(formActividad(d && d.modo==="otra" ? d.act : null));
   if(editandoQ){
     const x = el("button","hq-btn","Dejarlo como está"); x.type = "button";
-    x.addEventListener("click", ()=>{ editandoQ = false; subQ = null; pintaPregunta(); });
+    x.addEventListener("click", ()=>{ editandoQ = false; subQ = null; pintaPregunta(); document.dispatchEvent(new Event("gd:cancelarActividad")); });
     c.append(x);
   }
   box.append(c);
@@ -1271,15 +1286,26 @@ window.GD.entreno = {
   dia(f){
     f = f || hoy();
     const w = (deIso(f).getDay()+6)%7, r = leeReg();
-    let d = null; try{ d = MODULOS.enDia(RUTINA.aplicar(diasDe(f), leeRut()), w); }catch(e){ d = sesionEn(f, w); }
+    const eleccion=r?.dias?.[f];
+    let semana=diasDe(f);
+    try{ semana=RUTINA.aplicar(semana,leeRut()); }catch(e){}
+    // «Lo que toca» sigue el calendario. Una sustitución explícita sigue su código.
+    const d=eleccion?.modo==="otro_plan" ? semana.find(x=>x.cod===eleccion.sesion) : MODULOS.enDia(semana,w);
     let fa = fase; try{ fa = faseDeHoy() || fase; }catch(e){}
     // Hecha: una sesión de fuerza, una carrera o el día marcado como hecho, igual que el Registro
     const hecha = !!(r && ((r.sesiones || []).some(s=>s.fecha===f) || (r.carrera || []).some(c=>c.f===f) || (r.dias && r.dias[f] && r.dias[f].hecho)));
-    if(!d || d.tipo==="descanso") return {fecha:f, fase:fa, descanso:true, hecha};
+    if(eleccion?.modo==="otra" && eleccion.act){
+      const a=eleccion.act;
+      const intensidad=INTS_ACT.find(x=>x[0]===a.int)?.[1];
+      return {fecha:f,fase:fa,hecha,tipo:"actividad",n:a.nombre||"Otra actividad",
+        sub:intensidad?"Intensidad "+intensidad.toLowerCase():"Otra actividad",
+        dur:a.min+" min",ej:[],actividad:a.tipo};
+    }
+    if(eleccion?.modo==="descanso" || !d || d.tipo==="descanso") return {fecha:f, fase:fa, descanso:true, hecha};
     // La misma duración que enseña la pestaña (pintaSesion)
     const fx = E.fases[fa]; let dur = d.dur || "";
     try{
-      const du = d.editado ? RUTINA.duracion(d, MODULOS.enDia(RUTINA.aplicar(diasDe(f), null), w), fx.esquema) : null;
+      const du = d.editado ? RUTINA.duracion(d, RUTINA.aplicar(diasDe(f), null).find(x=>x.cod===d.cod), fx.esquema) : null;
       dur = du ? RUTINA.txtDur(du) : d.minCarrera ? (d.calMin + d.minCarrera)+" min" : d.cod==="J" ? fx.largo[0]+"-"+fx.largo[1]+" min" : d.dur;
     }catch(e){}
     return {fecha:f, fase:fa, cod:d.cod, n:d.n, sub:d.sub || "", tipo:d.tipo, dur:dur || "",

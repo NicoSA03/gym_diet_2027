@@ -217,3 +217,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .colorField input[type=color]{width:32px}
 }
 @media(max-width:360px){.meal .time{display:none}.meal{grid-template-columns:minmax(0,1fr) auto auto}.colorField>div{padding:2px;gap:4px}.colorField .tone{font-size:.78rem}.sessionStats small{font-size:.66rem}.sessionStats strong{font-size:.87rem}#restPanel .between{flex-wrap:wrap}}
+
+.heroActions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:18px}
+.hero .heroActions .primary{margin:0}
+.hero .changeDay{min-height:44px;color:white;font-size:.88rem;text-decoration:underline;text-underline-offset:4px}
+nav button{min-width:0}
+nav button span{width:100%;max-width:48px}
+@media(max-width:370px){
+ nav button{font-size:.66rem}
+ .hero .heroActions .primary{padding-inline:13px;font-size:.88rem}
+ .heroActions{gap:10px}
+}
