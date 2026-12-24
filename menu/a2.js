@@ -1400,6 +1400,6 @@ window.GD.menus = {
     });
     const o = objDia(f).map(Math.round);
     return {fecha:f, tipo:tipoDia(f), nombreTipo:(M.tipos[tipoDia(f)] || {}).n || "", fase:faseDia(f),
-      obj:{kcal:o[0], prot:o[1], grasa:o[2], hc:o[3]}, tomas:ts.sort((a, b)=>a.hora.localeCompare(b.hora))};
+      obj:{kcal:o[0], prot:o[1], grasa:o[2], hc:o[3]}, tomas:ts};   // en el orden del plan, que ya es el del día (una toma tras medianoche va al final)
   }
 };

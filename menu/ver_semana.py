@@ -113,6 +113,18 @@ const im2 = S.montar({...base, dias:3, horarios:{rutina:six}});
 ok(!im2.ok && !/a 1 días|a 0 días/.test(im2.reajuste), "propone menos de 2 días: " + im2.reajuste);
 ok(S.faltan({...base, acostarse:"06:30"}).indexOf("acostarse") >= 0, "acepta levantarse y acostarse a la misma hora");
 
+// 8c. Segunda revisión (ToFix)
+const mad = S.montar({...base, desplaz:75, horarios:{rutina:{...base.horarios.rutina, L:[["01:00","09:00"]]}}});
+ok(mad.ok || mad.motivo, "turno de madrugada con desplazamiento da error");
+const men = S.montar({...base, objetivo:"grasa", edad:15, peso:40, altura:170});
+const men2 = S.montar({...base, objetivo:"mantener", edad:15, peso:40, altura:170});
+ok(men.ok && men.semana.every((d, i) => d.sesion || men2.semana[i].sesion || d.kcal === men2.semana[i].kcal) && men.avisos.some(x => /profesional/.test(x)), "déficit a un menor");
+const flaco = S.montar({...base, objetivo:"grasa", peso:50, altura:180});
+ok(flaco.avisos.some(x => /peso ya es bajo/.test(x)), "déficit con IMC bajo sin aviso");
+S.montar({...base, comidas:6}).semana.forEach(d => ok(new Set(d.comidas.map(c => c.n)).size === d.comidas.length, "toma repetida el " + d.dia));
+const tarde = S.montar({...base, levantarse:"10:00", acostarse:"02:00", horarios:{rutina:{L:[],M:[],X:[],J:[],V:[],S:[],D:[]}}});
+tarde.semana.forEach(d => ok(d.comidas.every((c, k) => !k || c.t - d.comidas[k - 1].t >= 60), "comidas a menos de 1 h el " + d.dia));
+
 // 9
 const copia = JSON.stringify(base); S.montar(base); S.faltan(base);
 ok(JSON.stringify(base) === copia, "modifica lo que recibe");

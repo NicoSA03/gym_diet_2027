@@ -49,7 +49,7 @@ const SEMANA = (function(){
     hibrido:  n => Math.min(3, Math.ceil(n / 2)),
     grasa:    n => Math.min(3, n),
   };
-  const PESO_TOMA = {Desayuno:3, Comida:4, Cena:3.5, Preentreno:1.2, Postentreno:1.5, Merienda:1.2, "Media mañana":1.2, Recena:1};
+  const PESO_TOMA = {Desayuno:3, Comida:4, Cena:3.5, Preentreno:1.2, Postentreno:1.5, Merienda:1.2, "Media mañana":1.2, Recena:1, "Tentempié":1};
 
   const aMin = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || "")); if(!m) return null;
     const h = +m[1], mi = +m[2]; return h < 24 && mi < 60 ? h * 60 + mi : null; };
@@ -105,11 +105,14 @@ const SEMANA = (function(){
     return {kcal: 10 * o.peso + 6.25 * o.altura - 5 * o.edad + (o.sexo === "h" ? 5 : -161), metodo:"mifflin"};
   }
 
+  // Sin déficit para menores de 18 ni con un IMC por debajo de 18,5 (peso bajo)
+  const imc = o => o.peso / Math.pow(o.altura / 100, 2);
+  const sinDeficit = o => o.edad < 18 || imc(o) < 18.5;
   function kcalDia(o, base, trabajoMin, sesion){
     const neat = trabajoMin > 0 ? NEAT[o.trabajo] : NEAT.libre;
     let k = base * neat;
     if(sesion) k += (MET[sesion.clase] - 1) * o.peso * sesion.min / 60;
-    if(o.objetivo === "grasa") k = Math.max(base, k - Math.min(DEFICIT.max, k * DEFICIT.pct));
+    if(o.objetivo === "grasa" && !sinDeficit(o)) k = Math.max(base, k - Math.min(DEFICIT.max, k * DEFICIT.pct));
     return r10(k);
   }
 
@@ -120,6 +123,7 @@ const SEMANA = (function(){
     const sueno = ((lev - aco0) + 1440) % 1440 || 480;
     const ocup = DIAS.map(() => []);
     const marca = (d, a, b) => { // [a, b) en minutos desde el inicio del día d, puede pasar al siguiente
+      while(a < 0){ a += 1440; b += 1440; d = (d + 6) % 7; }   // empieza antes de medianoche: es del día anterior
       for(let x = a; x < b; ){ const dd = (d + Math.floor(x / 1440)) % 7, ini = x % 1440, fin = Math.min(1440, ini + (b - x));
         ocup[dd].push([ini, fin]); x += fin - ini; }
     };
@@ -133,8 +137,11 @@ const SEMANA = (function(){
       if(pisa){
         const a = pisa[0] - o.desplaz, b = pisa[1] + o.desplaz;
         // Si el turno solo roza el sueño, se recorta; si cae en medio, se duerme al salir
-        if(Math.min(fin, b) - Math.max(ini, a) < sueno / 2){ if(a > ini) fin = Math.min(fin, a); else ini = Math.max(ini, b); }
-        else { ini = b; fin = ini + sueno; }
+        // Turno de tarde o de noche (empieza antes de la hora de dormir o poco después): se duerme al salir.
+        // Turno de mañana: se duerme menos y se levanta antes. Si solo roza el final del turno, se recorta.
+        if(a <= ini + 120 && b - ini >= sueno / 2){ ini = b; fin = ini + sueno; }
+        else if(a > ini) fin = Math.min(fin, a);
+        else ini = Math.max(ini, b);
       }
       return {ini, fin};
     });
@@ -236,36 +243,48 @@ const SEMANA = (function(){
     return (lista.find(([, t]) => t.every(x => noCome.indexOf(x) < 0)) || lista[lista.length - 1])[0];
   }
 
+  // Las horas posibles para comer: despierto, nunca en las 2 h antes de dormir ni durante el entreno
+  // (ni 30 min antes ni 15 después). Entre dos comidas, al menos 1 h.
+  const SEPARA = 60;
   function comidas(o, dia, ses, kcal){
-    const des = dia.despierta, aco = dia.acuesta;
-    const lista = [{n:"Desayuno", t:des + 30}, {n:"Cena", t:aco - 150}];
-    lista.push({n:"Comida", t:Math.round((des + 30 + aco - 150) / 2 / PASO) * PASO});
+    const des = dia.despierta, aco = dia.acuesta, ini = ses ? ses.t : 0, fin = ses ? ses.t + ses.min : 0;
+    const cand = [];
+    for(let t = Math.ceil((des + 30) / PASO) * PASO; t <= aco - 120; t += PASO) if(!ses || t <= ini - 30 || t >= fin + 15) cand.push(t);
+    if(!cand.length) cand.push(des + 30);
+    const lista = [], cabe = t => lista.every(c => Math.abs(c.t - t) >= SEPARA);
+    const cerca = (obj, ok) => cand.filter(t => cabe(t) && (!ok || ok(t))).reduce((m, t) => m === null || Math.abs(t - obj) < Math.abs(m - obj) ? t : m, null);
+    const pon = (n, t) => { if(t !== null){ lista.push({n, t}); return true; } return false; };
+    pon("Desayuno", cand[0]);
+    pon("Cena", cerca(aco - 150));
+    const ds = lista[0].t, ce = (lista[1] || lista[0]).t;
+    pon("Comida", cerca((ds + ce) / 2, t => t > ds && t < ce));
     if(ses){
-      const ini = ses.t, fin = ses.t + ses.min;
-      // Ninguna comida durante el entreno ni justo antes: pasa a después
-      lista.forEach(c => { if(c.t > ini - 30 && c.t < fin) c.t = fin + 15; });
-      // Antes y después del entreno, salvo que ya haya una comida cerca
-      if(lista.length < o.comidas && !lista.some(c => Math.abs(c.t - (ini - 75)) < 60) && ini - 75 > des + 60) lista.push({n:"Preentreno", t:ini - 75});
-      const post = lista.find(c => c.t >= fin && c.t - fin <= 90);
+      if(lista.length < o.comidas) pon("Preentreno", cerca(ini - 75, t => t <= ini - 30 && t >= ini - 120));
+      const post = lista.find(c => c.t >= fin + 15 && c.t <= fin + 90);
       if(post) post.post = true;
-      else if(lista.length < o.comidas) lista.push({n:"Postentreno", t:fin + 30});
+      else if(lista.length < o.comidas) pon("Postentreno", cerca(fin + 30, t => t >= fin + 15 && t <= fin + 120));
     }
     while(lista.length < o.comidas){
-      // El entreno cuenta como ocupado: ningún hueco entre su inicio y su final
-      const marcas = ses ? [{t:ses.t - 30, ini:true}, {t:ses.t + ses.min + 15}] : [];
-      const s = lista.concat(marcas).sort((a, b) => a.t - b.t);
-      let g = 0, at = 0;
-      s.slice(1).forEach((c, k) => { if(!s[k].ini && c.t - s[k].t > g){ g = c.t - s[k].t; at = s[k].t + g / 2; } });
-      if(g < 120) break;
-      const t = (n) => lista.find(c => c.n === n).t;
-      lista.push({n: at < t("Comida") ? "Media mañana" : at < t("Cena") ? "Merienda" : "Recena", t:Math.round(at / PASO) * PASO});
+      const s = lista.slice().sort((a, b) => a.t - b.t);
+      let mejor = null;
+      s.slice(1).forEach((c, k) => { const t = cerca((s[k].t + c.t) / 2, x => x > s[k].t && x < c.t);
+        if(t !== null && (!mejor || c.t - s[k].t > mejor.g)) mejor = {t, g:c.t - s[k].t}; });
+      if(!mejor) break;
+      lista.push({n:"", t:mejor.t});
     }
-    const total = lista.reduce((s, c) => s + PESO_TOMA[c.n] + (c.post ? 0.5 : 0), 0);
+    lista.sort((a, b) => a.t - b.t);
+    // Nombre de los tentempiés según dónde caen, sin repetir
+    const tC = (lista.find(c => c.n === "Comida") || lista.find(c => c.n === "Cena") || {t:Infinity}).t;
+    const tN = (lista.find(c => c.n === "Cena") || {t:Infinity}).t, usados = {};
+    lista.forEach(c => { if(c.n) return; let n = c.t < tC ? "Media mañana" : c.t < tN ? "Merienda" : "Recena";
+      if(usados[n]){ n = "Tentempié"; let k = 2; while(usados[n]) n = "Tentempié " + k++; } usados[n] = 1; c.n = n; });
+    const peso = c => (PESO_TOMA[c.n.replace(/ \d+$/, "")] || 1) + (c.post ? 0.5 : 0);
+    const total = lista.reduce((a, c) => a + peso(c), 0);
     const turno = o.horario[dia.cod];
-    return lista.sort((a, b) => a.t - b.t).map(c => ({
-      n:c.n, hora:aHora(c.t), kcal:r10(kcal * (PESO_TOMA[c.n] + (c.post ? 0.5 : 0)) / total),
+    return lista.map(c => ({
+      n:c.n, hora:aHora(c.t), t:c.t, kcal:r10(kcal * peso(c) / total),
       plato: plato(["Desayuno","Comida","Cena"].indexOf(c.n) >= 0 ? c.n : "Snack", o.noCome),
-      enTurno: turno.some(([a, b]) => c.t >= a && c.t < b) || turno.some(([a, b]) => c.t + 1440 >= a && c.t + 1440 < b),
+      enTurno: turno.some(([a, b]) => (c.t >= a && c.t < b) || (c.t + 1440 >= a && c.t + 1440 < b) || (c.t - 1440 >= a && c.t - 1440 < b)),
       post: !!c.post,
     }));
   }
@@ -291,6 +310,8 @@ const SEMANA = (function(){
     const ses = sesiones(o, sel, fDias, m);
     const rep = reposo(o);
     if(OPC_GRASA && rep.metodo === "mifflin") avisos.push("Para afinar más las kcal, mide tu % de grasa con una báscula de bioimpedancia, por ejemplo en una farmacia, y apúntalo.");
+    if(o.objetivo === "grasa" && sinDeficit(o)) avisos.push(o.edad < 18 ? "Con menos de 18 años no se resta nada a las kcal: consulta con un profesional antes de buscar perder grasa."
+      : "Tu peso ya es bajo para tu altura: no se resta nada a las kcal. Consulta con un profesional.");
     if(o.lesion !== "ninguna") avisos.push("Molestia de " + o.lesion + ": consulta con un profesional antes de cargar esa zona.");
     if(o.min > TOPE_FUERZA && nF) avisos.push("Las sesiones de fuerza se quedan en " + TOPE_FUERZA + " min; las de carrera o cardio usan tus " + o.min + ".");
     const semana = m.map((d, i) => {
@@ -299,8 +320,10 @@ const SEMANA = (function(){
       const kcal = kcalDia(o, rep.kcal, d.trabajo, s);
       const tipo = d.trabajo ? (s ? "turno_entreno" : "turno") : (s ? "libre_entreno" : "descanso");
       return {cod:d.cod, dia:NOMBRE[d.cod], tipo, trabajo:o.horario[d.cod].map(([a, b]) => [aHora(a), aHora(b)]),
-        sesion: s ? {n:s.n, sub:s.sub, clase:s.clase, min:s.min, hora:s.hora} : null, kcal, comidas:comidas(o, d, s, kcal)};
+        sesion: s ? {n:s.n, sub:s.sub, clase:s.clase, min:s.min, hora:s.hora, t:s.t} : null, kcal, comidas:comidas(o, d, s, kcal)};
     });
+    if(semana.some(d => d.comidas.some((c, k) => k && c.t - d.comidas[k - 1].t > 420))) avisos.push("Algún día pasas más de 7 h despierto sin comer: sube las comidas al día.");
+    if(semana.some(d => d.comidas.length < o.comidas)) avisos.push("Algunos días solo caben " + Math.min(...semana.map(d => d.comidas.length)) + " comidas: el horario no deja más separadas al menos 1 h.");
     return {ok:true, semana, kcalReposo:r10(rep.kcal), metodo:rep.metodo, avisos, material:o.material, patron:o.patron};
   }
 

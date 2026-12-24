@@ -991,5 +991,7 @@ window.addEventListener("gd:registro", ()=>{ D = cargaDatos(); render(); });
 // v3.9.4: cambió lo que usas o el orden de las sesiones
 window.addEventListener("gd:modulos", ()=>{ selDia = null; render(); });
 // v3.9.1: Garmin al abrir la app y al volver a ella
-garminSync(false);
-document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible") garminSync(false); });
+// v4.1.1: dentro del marco oculto del frontend 4.0 (solo lectura) no se sincroniza
+const enMarco = (()=>{ try{ return window.top !== window; }catch(e){ return true; } })();
+if(!enMarco) garminSync(false);
+document.addEventListener("visibilitychange", ()=>{ if(!enMarco && document.visibilityState==="visible") garminSync(false); });

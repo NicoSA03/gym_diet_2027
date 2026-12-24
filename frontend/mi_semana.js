@@ -83,9 +83,9 @@ function resultado(){
 function verDia(i){
  const d=built.semana[i];
  modal(d.dia,`<div><span class="label">${SEMANA.TIPOS[d.tipo]}</span><h2>${fmt(d.kcal)} kcal</h2>${d.trabajo.length?`<small>Trabajo ${d.trabajo.map(x=>x.join(' a ')).join(' y ')}</small>`:''}</div>
- <div>${[...(d.sesion?[[d.sesion.hora,`<span class="time">${d.sesion.hora}</span><span class="grow"><b>${d.sesion.n}</b><small>${esc(d.sesion.sub)} / ${d.sesion.min} min</small></span>`]]:[]),
-  ...d.comidas.map(c=>[c.hora,`<span class="time">${c.hora}</span><span class="grow"><b>${c.n}${c.post?' y postentreno':''}</b><small>${esc(c.plato)}${c.enTurno?' / en el turno':''}</small></span><small>${fmt(c.kcal)} kcal</small>`])]
-  .sort((a,b)=>a[0].localeCompare(b[0])).map(x=>`<div class="row">${x[1]}</div>`).join('')}</div>${btn('close','Cerrar','secondary full')}`)
+ <div>${[...(d.sesion?[[d.sesion.t,`<span class="time">${d.sesion.hora}</span><span class="grow"><b>${d.sesion.n}</b><small>${esc(d.sesion.sub)} / ${d.sesion.min} min</small></span>`]]:[]),
+  ...d.comidas.map(c=>[c.t,`<span class="time">${c.hora}</span><span class="grow"><b>${c.n}${c.post?' y postentreno':''}</b><small>${esc(c.plato)}${c.enTurno?' / en el turno':''}</small></span><small>${fmt(c.kcal)} kcal</small>`])]
+  .sort((a,b)=>a[0]-b[0]).map(x=>`<div class="row">${x[1]}</div>`).join('')}</div>${btn('close','Cerrar','secondary full')}`)
 }
 function weekView(){
  if(wiz.paso>=PASOS.length&&built)return resultado();
@@ -138,9 +138,9 @@ function weekInput(e){
 // Agenda de Hoy con la semana montada: sesión y comidas a sus horas
 function agendaMine(){
  const d=mine.semana[day];
- const items=[...(d.sesion?[[d.sesion.hora,btn('go:train',`<span class="time">${d.sesion.hora}</span><span class="grow"><b>${d.sesion.n}</b><small>${esc(d.sesion.sub)}</small></span>${current().done?tick(true):icon('right',17)}`,'row')]]:[]),
-  ...d.comidas.map(c=>[c.hora,`<div class="row"><span class="time">${c.hora}</span><span class="grow"><b>${c.n}</b><small>${esc(c.plato)}</small></span><small>${fmt(c.kcal)} kcal</small></div>`])];
- return card(head('Agenda',btn('go:week',icon('week',19),'text','aria-label="Mi semana"'))+items.sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]).join(''),'timeline')
+ const items=[...(d.sesion?[[d.sesion.t,btn('go:train',`<span class="time">${d.sesion.hora}</span><span class="grow"><b>${d.sesion.n}</b><small>${esc(d.sesion.sub)}</small></span>${current().done?tick(true):icon('right',17)}`,'row')]]:[]),
+  ...d.comidas.map(c=>[c.t,`<div class="row"><span class="time">${c.hora}</span><span class="grow"><b>${c.n}</b><small>${esc(c.plato)}</small></span><small>${fmt(c.kcal)} kcal</small></div>`])];
+ return card(head('Agenda',btn('go:week',icon('week',19),'text','aria-label="Mi semana"'))+items.sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join(''),'timeline')
 }
 // Si la app se abrió directamente en Mi semana (?view=week), se pinta ya con la vista cargada
 if(page==='week')paint();

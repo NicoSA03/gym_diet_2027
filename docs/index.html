@@ -1487,7 +1487,7 @@ body{padding-top:0;padding-bottom:calc(72px + env(safe-area-inset-bottom));font-
 </main>
 <nav class="appnav"><div class="tiras" id="appnav"></div></nav>
 <div class="sello">
-  versión 7271d59d, 24 de diciembre de 2026
+  versión 0d7178d6, 24 de diciembre de 2026
 </div>
 <script>
 
@@ -4468,7 +4468,7 @@ window.GD.menus = {
     });
     const o = objDia(f).map(Math.round);
     return {fecha:f, tipo:tipoDia(f), nombreTipo:(M.tipos[tipoDia(f)] || {}).n || "", fase:faseDia(f),
-      obj:{kcal:o[0], prot:o[1], grasa:o[2], hc:o[3]}, tomas:ts.sort((a, b)=>a.hora.localeCompare(b.hora))};
+      obj:{kcal:o[0], prot:o[1], grasa:o[2], hc:o[3]}, tomas:ts};   // en el orden del plan, que ya es el del día (una toma tras medianoche va al final)
   }
 };
 
@@ -6871,9 +6871,16 @@ window.GD.entreno = {
     const w = (deIso(f).getDay()+6)%7, r = leeReg();
     let d = null; try{ d = MODULOS.enDia(RUTINA.aplicar(diasDe(f), leeRut()), w); }catch(e){ d = sesionEn(f, w); }
     let fa = fase; try{ fa = faseDeHoy() || fase; }catch(e){}
-    const hecha = !!(r && r.sesiones.some(s=>s.fecha===f));
-    if(!d) return {fecha:f, fase:fa, descanso:true, hecha};
-    return {fecha:f, fase:fa, cod:d.cod, n:d.n, sub:d.sub || "", tipo:d.tipo, dur:d.dur || "",
+    // Hecha: una sesión de fuerza, una carrera o el día marcado como hecho, igual que el Registro
+    const hecha = !!(r && ((r.sesiones || []).some(s=>s.fecha===f) || (r.carrera || []).some(c=>c.f===f) || (r.dias && r.dias[f] && r.dias[f].hecho)));
+    if(!d || d.tipo==="descanso") return {fecha:f, fase:fa, descanso:true, hecha};
+    // La misma duración que enseña la pestaña (pintaSesion)
+    const fx = E.fases[fa]; let dur = d.dur || "";
+    try{
+      const du = d.editado ? RUTINA.duracion(d, MODULOS.enDia(RUTINA.aplicar(diasDe(f), null), w), fx.esquema) : null;
+      dur = du ? RUTINA.txtDur(du) : d.minCarrera ? (d.calMin + d.minCarrera)+" min" : d.cod==="J" ? fx.largo[0]+"-"+fx.largo[1]+" min" : d.dur;
+    }catch(e){}
+    return {fecha:f, fase:fa, cod:d.cod, n:d.n, sub:d.sub || "", tipo:d.tipo, dur:dur || "",
       ej:(d.ej || []).map(e=>Array.isArray(e) ? e[1] : e.n).filter(Boolean), hecha};
   }
 };
@@ -9115,8 +9122,10 @@ window.addEventListener("gd:registro", ()=>{ D = cargaDatos(); render(); });
 // v3.9.4: cambió lo que usas o el orden de las sesiones
 window.addEventListener("gd:modulos", ()=>{ selDia = null; render(); });
 // v3.9.1: Garmin al abrir la app y al volver a ella
-garminSync(false);
-document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible") garminSync(false); });
+// v4.1.1: dentro del marco oculto del frontend 4.0 (solo lectura) no se sincroniza
+const enMarco = (()=>{ try{ return window.top !== window; }catch(e){ return true; } })();
+if(!enMarco) garminSync(false);
+document.addEventListener("visibilitychange", ()=>{ if(!enMarco && document.visibilityState==="visible") garminSync(false); });
 
 })();
 </script>
