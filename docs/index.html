@@ -1487,7 +1487,7 @@ body{padding-top:0;padding-bottom:calc(72px + env(safe-area-inset-bottom));font-
 </main>
 <nav class="appnav"><div class="tiras" id="appnav"></div></nav>
 <div class="sello">
-  versión ce5e1705, 24 de diciembre de 2026
+  versión 7271d59d, 24 de diciembre de 2026
 </div>
 <script>
 
@@ -4455,6 +4455,23 @@ function render(){ regC = null; ajMemo = {}; modC = null; pintaCabecera(); pinta
 compacta();
 render();
 
+// v4.1.1: puente de solo lectura para el frontend 4.0 (docs/v4/). No guarda nada:
+// devuelve lo mismo que pinta esta pestaña para un día (por defecto, hoy).
+window.GD = window.GD || {};
+window.GD.menus = {
+  dia(f){
+    f = f || hoy(); regC = null; ajMemo = {}; modC = null;
+    const ts = tomas(f).map(b=>{
+      const st = estado(f, b), r = st.ok ? null : calcula(f, b), m = st.ok ? (st.m || [0,0,0,0]) : r.tot;
+      return {b, n:M.nombres[b], hora:horaDe(b, f), platos:nombrePlatos(b, st), kcal:Math.round(m[0]),
+        prot:Math.round(m[1]), grasa:Math.round(m[2]), hc:Math.round(m[3]), hecha:!!st.ok};
+    });
+    const o = objDia(f).map(Math.round);
+    return {fecha:f, tipo:tipoDia(f), nombreTipo:(M.tipos[tipoDia(f)] || {}).n || "", fase:faseDia(f),
+      obj:{kcal:o[0], prot:o[1], grasa:o[2], hc:o[3]}, tomas:ts.sort((a, b)=>a.hora.localeCompare(b.hora))};
+  }
+};
+
 })();
 </script>
 <script>
@@ -6844,6 +6861,22 @@ try{ const h = faseDeHoy(); if(h) fase = h; }catch(e){}
 { const w = (new Date().getDay()+6)%7; dia = w < 5 || sesionEn(hoy(), w) ? w : -1;
   try{ const r = leeReg(), d = r && r.dias && r.dias[hoy()]; const i = d && (d.modo==="plan" || d.modo==="otro_plan") ? idxHoy(codApuntado(d)) : -1; if(i>=0) dia = i; }catch(e){} }
 pintaZonas(); pintaVariantes(); render();
+
+// v4.1.1: puente de solo lectura para el frontend 4.0 (docs/v4/). No guarda nada.
+// dia(fecha) devuelve la sesión que toca ese día (con tus cambios de día y tu rutina) y si está hecha.
+window.GD = window.GD || {};
+window.GD.entreno = {
+  dia(f){
+    f = f || hoy();
+    const w = (deIso(f).getDay()+6)%7, r = leeReg();
+    let d = null; try{ d = MODULOS.enDia(RUTINA.aplicar(diasDe(f), leeRut()), w); }catch(e){ d = sesionEn(f, w); }
+    let fa = fase; try{ fa = faseDeHoy() || fase; }catch(e){}
+    const hecha = !!(r && r.sesiones.some(s=>s.fecha===f));
+    if(!d) return {fecha:f, fase:fa, descanso:true, hecha};
+    return {fecha:f, fase:fa, cod:d.cod, n:d.n, sub:d.sub || "", tipo:d.tipo, dur:d.dur || "",
+      ej:(d.ej || []).map(e=>Array.isArray(e) ? e[1] : e.n).filter(Boolean), hecha};
+  }
+};
 
 })();
 </script>

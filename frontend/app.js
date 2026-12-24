@@ -52,7 +52,8 @@ const kindOf=i=>!plan[i][2]?'leaf':plan[i][4]||([1,3].includes(i)?'run':'train')
 
 function core(){return ['today',...(hasTrain()?['train']:[]),...(hasFood()?['food']:[]),...((cfg.shortcut==='shop'&&!hasFood())?['progress']:[cfg.shortcut]),'more']}
 function extra(){return ['week','progress','record','history','calendar',...(hasFood()?['shop']:[]),'watch','user','guide','style'].filter(k=>!core().includes(k))}
-function week(){return '<div class="week" role="group" aria-label="Semana del 14 al 20 de diciembre">'+days.map((d,i)=>btn('day:'+i,`<span>${['L','M','X','J','V','S','D'][i]}</span><b>${14+i}</b><span class="dot ${(hasTrain()?records[i].done:records[i].eaten.every(Boolean))?'done':''}"></span>`,'',`aria-label="${d} ${14+i}" aria-pressed="${i===day}"`)).join('')+'</div>'}
+const real=()=>typeof REAL!=='undefined'&&REAL.ok;
+function week(){if(real())return realWeek();return '<div class="week" role="group" aria-label="Semana del 14 al 20 de diciembre">'+days.map((d,i)=>btn('day:'+i,`<span>${['L','M','X','J','V','S','D'][i]}</span><b>${14+i}</b><span class="dot ${(hasTrain()?records[i].done:records[i].eaten.every(Boolean))?'done':''}"></span>`,'',`aria-label="${d} ${14+i}" aria-pressed="${i===day}"`)).join('')+'</div>'}
 function hero(){
  const [name,desc,time,ex]=session(),r=current();
  return `<section class="hero">${art(type())}<span class="label">${icon(type(),18)} ${r.done?'Sesión completada':r.active?'En curso':'Semana 15 / 39'}</span><h2>${name}</h2><p>${desc}</p>
@@ -92,6 +93,7 @@ function agenda(){
 }
 function grid(a,b){return b?`<div class="grid"><div class="stack">${a}</div><div class="stack">${b}</div></div>`:`<div class="stack">${a}</div>`}
 function home(){
+ if(real())return realHome();
  const h=hasTrain()?hero():'',n=hasFood()?nutrition():'',m=hasFood()?meals():'',s=cfg.progress?summary():'';
  const first=cfg.first==='train'?h||n:n||h,second=h&&n?(first===h?n:h):'';
  if(cfg.layout==='agenda')return grid(agenda(),first+second+s);
@@ -179,10 +181,10 @@ function paint(){
  const navButton=(k,side)=>btn('go:'+k,(side?icon(k):'<span>'+icon(k,22)+'</span>')+names[k],side?'side':'',page===k||(!side&&k==='more'&&!primary.includes(page))?'aria-current="page"':'');
  $('aside').innerHTML='<div class="brand">'+logo+'Gym Diet</div>'+primary.slice(0,-1).map(k=>navButton(k,true)).join('')+'<hr>'+extra().filter(k=>!['style','user'].includes(k)).map(k=>navButton(k,true)).join('')+'<footer class="stack" style="gap:2px">'+navButton('style',true)+navButton('user',true)+'</footer>';
  $('nav').innerHTML=primary.map(k=>navButton(k,false)).join('');
- $('main').innerHTML=`<header class="heading"><div><h1>${page==='today'&&day!==2?days[day]:names[page]}</h1>
- <div class="sub">${daily?days[day]+', '+(14+day)+' de diciembre':desc[page]||'Vista previa 4.0'}</div></div>
+ $('main').innerHTML=`<header class="heading"><div><h1>${page==='today'&&day!==(real()?REAL.hoy:2)?days[day]:names[page]}</h1>
+ <div class="sub">${daily?(real()?realTxt(day):days[day]+', '+(14+day)+' de diciembre'):desc[page]||'Vista previa 4.0'}</div></div>
  <div class="actions">${btn('custom',icon('style',18)+'Personalizar','pill desktop')}${ib('custom','style','Personalizar').replace('class="icon"','class="icon mobile"')}${ib('quick','plus','Registrar')}</div></header>
- ${daily?week():''}${section()}<div class="foot">Vista previa 4.0 / Datos de ejemplo ${btn('go:guide','Cómo funciona')} ${!example?'<a class="text" href="comparar.html">Comparar diseños</a>':''}</div>`;
+ ${daily?week():''}${section()}<div class="foot">Vista previa 4.0 / ${real()?'Tus datos, solo lectura':'Datos de ejemplo'} ${btn('go:guide','Cómo funciona')} ${!example?'<a class="text" href="comparar.html">Comparar diseños</a>':''}</div>`;
  document.title=names[page]+' | Gym Diet 4.0';
 }
 function go(k){dlg.close();page=k;paint();$('main').focus({preventScroll:true});window.scrollTo(0,0)}
@@ -233,6 +235,7 @@ document.addEventListener('click',async e=>{
  const button=e.target.closest('button[data-a]');
  if(!button)return;
  const action=button.dataset.a,[a,k,v]=action.split(':'),i=Number(k),r=current();
+ if(typeof realClick==='function'&&realClick(a,k))return;
  if(weekClick(a,k,v))return;
  switch(a){
  case 'go':return go(k);

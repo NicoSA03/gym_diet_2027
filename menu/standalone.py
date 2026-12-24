@@ -265,5 +265,21 @@ def construir():
     print(f"planificacion_dieta_gym.html: {len(doc)//1024} KB, versión {firma}, {len(SECCIONES)} secciones")
     return destino
 
+def publicar_v4():
+    """v4.1.1: copia el frontend 4.0 a docs/v4/, junto a la app, para que lea tus datos (solo lectura)."""
+    import os, shutil
+    destino = 'docs/v4'
+    if os.path.isdir(destino): shutil.rmtree(destino)
+    os.makedirs(destino + '/icons')
+    for f in ('app.css', 'app.js', 'mi_semana.js', 'datos.js', 'comparar.html'):
+        shutil.copy('frontend/' + f, destino + '/' + f)
+    for f in sorted(os.listdir('frontend/icons')):
+        shutil.copy('frontend/icons/' + f, destino + '/icons/' + f)
+    shutil.copy('menu/semana.js', destino + '/semana.js')
+    html = open('frontend/index.html', encoding='utf8').read().replace('../menu/semana.js', 'semana.js')
+    open(destino + '/index.html', 'w', encoding='utf8').write(html)
+    print("docs/v4: frontend 4.0 copiado")
+
 if __name__ == "__main__":
     construir()
+    publicar_v4()
