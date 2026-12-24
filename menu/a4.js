@@ -798,15 +798,16 @@ function sesionDeTipo(t, f){
   const orden = MODULOS.ordenDe(mod, f, E.dias), rut = leeRut();
   // v3.9.8: el mismo objetivo que Menús, con tu rutina encima (tipo del día y sesión que resta)
   let conRut = tipos; try{ conRut = RUTINA.tiposSesion(tipos, rut); }catch(e){}
-  // el sábado la comida es la del turno: aunque le pases una sesión, no cuenta en la dieta
+  // v3.9.9: el sábado con entreno tiene su propia comida (tipos H e I), así que su sesión cuenta
   if(t === MODULOS.tipoDieta(mod, f, conRut, E.dias)){
     const cod = orden ? orden[k] : (k<5 ? E.dias[k].cod : null);
     let ru; try{ ru = RUTINA.sesionDieta(cod, tipos, rut); }catch(e){}
-    if(ru !== undefined && k !== 5) return ru;
-    return orden ? (k===5 ? null : orden[k]) : undefined;
+    if(ru !== undefined) return ru;
+    return orden ? orden[k] : undefined;
   }
   const nat = (orden || ["L","M","X","J","V"])[k];
-  return t==="A" ? (nat==="L"||nat==="X" ? nat : "L") : t==="B" ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
+  // v3.9.9: H es fuerza y turno de sábado; F e I, carrera y turno; G y D, turno sin entreno
+  return (t==="A"||t==="H") ? (nat==="L"||nat==="X" ? nat : "L") : (t==="B"||t==="F"||t==="I") ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
 }
 function pesoDe(r, f){ let p = null; (Array.isArray(r.peso) ? r.peso : []).forEach(x=>{ if(x && x.f<=f && (!p || x.f>p.f)) p = x; }); return p ? p.kg : 0; }
 // Dieta del día según el diario de Menús: {estado, kc, obj, p, objP} o null.
@@ -1206,7 +1207,7 @@ function pintaMover(){
   // el sábado y el domingo, la semana que viene.
   const w = (new Date().getDay()+6)%7, finde = w >= 5;
   const h = finde ? sumaDias(lunesDe(hoy()), 7) : hoy(), desde = finde ? 0 : w;
-  box.append(el("p","nota","Toca dos días para intercambiarlos, también el fin de semana. Vale "+(finde ? "desde el lunes que viene" : "desde hoy")+" y las semanas siguientes, hasta que vuelvas al plan. La comida de cada día sigue a su entreno; viernes y sábado mantienen la del turno."));
+  box.append(el("p","nota","Toca dos días para intercambiarlos, también el fin de semana. Vale "+(finde ? "desde el lunes que viene" : "desde hoy")+" y las semanas siguientes, hasta que vuelvas al plan. La comida de cada día sigue a su entreno; el viernes y el sábado le suman la del turno."));
   MODULOS.NOMBRES.forEach((nombre,i)=>{
     const d = sesionEn(h, i);
     const b = el("button","hq-op"); b.type = "button";

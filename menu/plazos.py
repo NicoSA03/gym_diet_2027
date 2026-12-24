@@ -184,7 +184,8 @@ def dieta_del_dia(registro, fecha, obj_plan, peso):
     else:
         return igual("Sin cambios sobre el plan")
     nuevo = base - k_prev + k_hoy
-    lo, hi = min(obj_plan["kcalE"], obj_plan["kcalD"]), max(obj_plan["kcalE"], obj_plan["kcalD"])
+    # v3.9.9: un sábado con entreno (tipos H e I) come más que el sábado de siempre; su tope es el suyo
+    lo, hi = min(obj_plan["kcalE"], obj_plan["kcalD"]), max(obj_plan["kcalE"], obj_plan["kcalD"], base)
     kcal = _redond(min(hi, max(lo, nuevo)))
     if kcal == _redond(base):
         return igual("Sin cambios sobre el plan")

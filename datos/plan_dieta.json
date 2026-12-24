@@ -175,6 +175,63 @@
     "S2",
     "N"
    ]
+  ],
+  "F": [
+   "Carrera y turno",
+   "Viernes con carrera",
+   1.16,
+   [
+    "P",
+    "D",
+    "C",
+    "S1",
+    "S2",
+    "N",
+    "T"
+   ]
+  ],
+  "G": [
+   "Turno sin entreno",
+   "Viernes sin entreno",
+   1.04,
+   [
+    "D",
+    "C",
+    "S1",
+    "S2",
+    "N",
+    "T"
+   ]
+  ],
+  "H": [
+   "Turno de 9 h y fuerza",
+   "Sábado con fuerza",
+   1.24,
+   [
+    "P",
+    "D",
+    "C",
+    "S1",
+    "S2",
+    "T2",
+    "T",
+    "Z"
+   ]
+  ],
+  "I": [
+   "Turno de 9 h y carrera",
+   "Sábado con carrera",
+   1.24,
+   [
+    "P",
+    "D",
+    "C",
+    "S1",
+    "S2",
+    "T2",
+    "T",
+    "Z"
+   ]
   ]
  },
  "dias_sem": {
@@ -183,5 +240,6 @@
   "C": 1,
   "D": 1,
   "E": 1
- }
+ },
+ "_tipos_turno": "v3.9.9: F a I solo salen si mueves un entreno al viernes o al sábado (o lo quitas). Su factor suma lo mismo que separa los días del plan: el turno del viernes es C menos A (+0,16) y el entreno del sábado es A menos E (+0,03). El sábado con carrera tendría que ser +0,12, pero con las tomas del sábado el menú no llega a más de 1,24 sin salirse de las raciones, así que H e I llevan 1,24."
 }

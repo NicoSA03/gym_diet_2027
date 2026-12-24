@@ -154,16 +154,17 @@ function pesoDe(f){ const r = regCache(); let p = null; ((r && r.peso) || []).fo
 function sesionDeTipo(t, f){
   const k = (deIso(f).getDay()+6)%7;
   const orden = MODULOS.ordenDe(modulos(), f, Object.keys(M.sesiones).map(cod=>({cod})));
-  // el sábado la comida es la del turno: aunque le pases una sesión, no cuenta en la dieta
+  // v3.9.9: el sábado con entreno tiene su propia comida (tipos H e I), así que su sesión cuenta
   if(t === tipoAuto(f)){
     // v3.9.8: si tu rutina cambia la sesión de ese día, la comida resta la de tu rutina
     const cod = orden ? orden[k] : (k<5 ? Object.keys(M.sesiones)[k] : null);
     let ru; try{ ru = RUTINA.sesionDieta(cod, M.sesiones, JSON.parse(localStorage.getItem("rutina_v1"))); }catch(e){}
-    if(ru !== undefined && k !== 5) return ru;
-    return orden ? (k===5 ? null : orden[k]) : undefined;
+    if(ru !== undefined) return ru;
+    return orden ? orden[k] : undefined;
   }
   const nat = (orden || ["L","M","X","J","V"])[k];
-  return t==="A" ? (nat==="L"||nat==="X" ? nat : "L") : t==="B" ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
+  // v3.9.9: H es fuerza y turno de sábado; F e I, carrera y turno; G y D, turno sin entreno
+  return (t==="A"||t==="H") ? (nat==="L"||nat==="X" ? nat : "L") : (t==="B"||t==="F"||t==="I") ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
 }
 // Ajuste de un día con lo elegido en la pregunta diaria. Vale también para días pasados:
 // el objetivo no vuelve al plan a medianoche (peso: el último pesaje igual o anterior al día).
