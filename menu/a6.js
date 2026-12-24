@@ -74,10 +74,11 @@ function esqAj(f, t){
   return marcaSemana() ? [Math.max(1, p[0]-1), p[1], String(p[2]).replace(/\d+/g, n=>String(+n+1))] : p;
 }
 // v3.9.4: las sesiones pueden cambiar de día (menu/modulos.js). semana(fecha) es el plan de esa semana
-// (índice 0 = lunes); diaDe devuelve el índice en R.dias de la sesión que cae ese día, o null.
+// (cada sesión en su día, que puede ser cualquiera); diaDe devuelve el índice en R.dias de la sesión
+// que cae ese día, o null.
 const semana = s=>MODULOS.aplicar(R.dias, MODULOS.lee(), s);
 const idxCod = cod=>R.dias.findIndex(x=>x.cod===cod);
-function diaDe(s){ const w=(deIso(s).getDay()+6)%7; return w<5 ? idxCod(semana(s)[w].cod) : null; }
+function diaDe(s){ const d = MODULOS.enDia(semana(s), (deIso(s).getDay()+6)%7); return d ? idxCod(d.cod) : null; }
 // v3.9.5: rutina propia y tiempos de la pestaña El entreno (rutina_v1, aquí solo se lee)
 function leeRut(){ try{ return RUTINA.valida(JSON.parse(localStorage.getItem("rutina_v1"))); }catch(e){ return RUTINA.vacia(); } }
 // Primero el orden de la semana (MODULOS) y encima tu rutina
@@ -304,7 +305,7 @@ function vEntrenar(box){
   const w = semanaDe(h);
   if(w !== null && w > R.semanas)
     card.append(el("p","nota","Has terminado las "+R.semanas+" semanas del ciclo. Elige arriba con qué bloque sigues; si quieres empezar otro ciclo entero, pon la fecha de inicio de hoy."));
-  if(diaDe(h)===null) card.append(el("p","nota","Hoy es fin de semana y el plan no entrena. Si aun así vas a recuperar una sesión, elige cuál."));
+  if(diaDe(h)===null) card.append(el("p","nota",((deIso(h).getDay()+6)%7 >= 5 ? "Hoy es fin de semana y el plan no entrena." : "Hoy no toca ninguna sesión.")+" Si aun así vas a recuperar una sesión, elige cuál."));
 
   card.append(el("h3",null,d.dia+": "+d.n), el("p","nota",d.sub));
   if(d.tipo==="fuerza"){

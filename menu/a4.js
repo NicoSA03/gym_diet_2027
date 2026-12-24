@@ -1,4 +1,4 @@
-let fase = "F0", dia = 0;   // dia: 0-4 de lunes a viernes, -1 el fin de semana (descanso)
+let fase = "F0", dia = 0;   // dia: día de la semana (0 = lunes a 6 = domingo), -1 el fin de semana sin sesión
 
 const el = (t,c,x)=>{const n=document.createElement(t); if(c)n.className=c;
   if(x!==undefined)n.textContent=x; return n;};
@@ -45,16 +45,24 @@ const boton = (txt, fn, cl)=>{ const b = el("button", cl || "hq-btn", txt); b.ty
 function pintaDias(){
   const box = document.getElementById("dias");
   box.replaceChildren();
-  diasEf().forEach((d,i)=>{
+  const sem = diasEf(), libres = [5,6].filter(k=>!MODULOS.enDia(sem,k));
+  if(dia >= 5 && libres.includes(dia)) dia = -1;
+  // De lunes a viernes siempre hay pestaña; sábado y domingo, solo si se les ha pasado una sesión
+  for(let i=0;i<7;i++){
+    const d = MODULOS.enDia(sem, i);
+    if(!d && i>=5) continue;
     const b = el("button","dia-btn");
     b.setAttribute("role","tab");
     b.setAttribute("aria-selected", i===dia?"true":"false");
-    b.append(el("span",null,d.dia.slice(0,3)),
-             el("small",null, d.tipo==="fuerza" ? d.n : d.tipo==="descanso" ? "Libre" : "Carrera"));
+    b.append(el("span",null,MODULOS.NOMBRES[i].slice(0,3)),
+             el("small",null, !d || d.tipo==="descanso" ? "Libre" : d.tipo==="fuerza" ? d.n : "Carrera"));
     b.addEventListener("click", ()=>{ dia=i; render(); });
     box.append(b);
-  });
+  }
+  box.style.gridTemplateColumns = box.children.length > 5 ? "repeat(4,1fr)" : "";
   const fin = document.getElementById("finde");
+  fin.hidden = !libres.length;
+  if(libres.length) fin.textContent = (libres.length===2 ? "Sábado y domingo" : MODULOS.NOMBRES[libres[0]])+", descanso completo";
   fin.setAttribute("aria-selected", dia<0 ? "true":"false");
   fin.onclick = ()=>{ dia=-1; render(); };
 }
@@ -62,14 +70,15 @@ function pintaDias(){
 function pintaSesion(){
   const box = document.getElementById("sesion");
   box.replaceChildren();
-  if(dia < 0){
+  const d = dia < 0 ? null : MODULOS.enDia(diasEf(), dia), f = E.fases[fase];
+  if(!d){
     const w = (new Date().getDay()+6)%7;
     const c = el("div","descanso");
-    c.append(el("h3",null, w>=5 ? "Hoy descanso" : "Fin de semana, descanso"));
+    c.append(el("h3",null, dia>=0 ? (dia===w ? "Hoy descanso" : MODULOS.NOMBRES[dia]+", descanso")
+      : w>=5 ? "Hoy descanso" : "Fin de semana, descanso"));
     box.append(c);
     return;
   }
-  const d = diasEf()[dia], f = E.fases[fase];
   if(d.tipo==="descanso"){
     const c = el("div","descanso");
     c.append(el("h3",null,"Día libre"), el("p","nota",d.dia), boton("Volver al plan", ()=>vuelvePlan(d.cod)));
@@ -81,7 +90,7 @@ function pintaSesion(){
   const izq = el("div");
   izq.append(el("h3",null, d.dia + ": " + d.n), el("p","sub", d.sub));
   // Sin tocar nada se ve la duración del plan (cuenta con las superseries); al editar, la prevista
-  let du = null; try{ du = d.editado ? RUTINA.duracion(d, RUTINA.aplicar(diasDe(hoy()), null)[dia], f.esquema) : null; }catch(e){}
+  let du = null; try{ du = d.editado ? RUTINA.duracion(d, MODULOS.enDia(RUTINA.aplicar(diasDe(hoy()), null), dia), f.esquema) : null; }catch(e){}
   const dur = du ? RUTINA.txtDur(du)
     : d.minCarrera ? (d.calMin + d.minCarrera)+" min"
     : d.cod==="J" ? f.largo[0]+"-"+f.largo[1]+" min" : d.dur;
@@ -287,7 +296,7 @@ function panelTiempos(d, f){
   const w = el("div","rut-panel"), g = el("div","hq-form");
   // lo que se ve sin tiempos guardados en este día: solo se guarda lo que cambies
   const sin = leeRut(); delete sin.tiempos[d.cod];
-  let base = d; try{ base = RUTINA.aplicar(diasDe(hoy()), sin)[dia]; }catch(e){}
+  let base = d; try{ base = MODULOS.enDia(RUTINA.aplicar(diasDe(hoy()), sin), dia); }catch(e){}
   const campos = [];
   const campo = (clave, txt, valor, lim, cl)=>{
     const i = entrada(valor); campos.push({clave, i, lim});
@@ -316,7 +325,7 @@ function panelTiempos(d, f){
     const x = Object.assign({}, d, {calMin: v.cal != null ? v.cal : base.calMin, minCarrera: v.min != null ? v.min : base.minCarrera});
     if(fuerza){ x.desc = Object.assign({}, base.desc || RUTINA.DESC); RUTINA_TIERS.forEach(t=>{ if(v[t] != null) x.desc[t] = v[t]; }); }
     let m = null, pasa = false;
-    if(fuerza){ const du = RUTINA.duracion(x, RUTINA.aplicar(diasDe(hoy()), null)[dia], f.esquema); m = RUTINA.txtDur(du); pasa = du.pasa; }
+    if(fuerza){ const du = RUTINA.duracion(x, MODULOS.enDia(RUTINA.aplicar(diasDe(hoy()), null), dia), f.esquema); m = RUTINA.txtDur(du); pasa = du.pasa; }
     else { const mm = RUTINA.minutos(x, f.esquema); if(mm != null){ m = mm+" min"; pasa = mm > RUTINA.MAX_MIN; } }
     res.textContent = m == null ? "Duración según el plan" : "Duración prevista "+m;
     if(pasa) res.textContent += ". Pasa de "+RUTINA.MAX_MIN+" min";
@@ -477,9 +486,12 @@ function crearPlan(r){
     const a = el("div","avi"); a.append(el("p",null,planRes.motivo), el("p",null,planRes.reajuste)); sal.append(a);
   } else if(planRes){
     const l = el("div","rut-semana");
-    planRes.semana.forEach(s=>{
+    // El plan va por código de sesión: se enseña en el día en que cae ahora cada una
+    const orden = diasDe(hoy()).map(d=>d.cod);
+    planRes.semana.slice().sort((a,b)=>orden.indexOf(a.cod)-orden.indexOf(b.cod)).forEach(s=>{
+      const d = diasDe(hoy()).find(x=>x.cod===s.cod);
       const fl = el("div");
-      fl.append(el("span",null,s.dia), el("b",null, s.p ? s.p.n : "Libre"), el("span",null, s.p ? s.min+" min" : ""));
+      fl.append(el("span",null,d ? d.dia : s.dia), el("b",null, s.p ? s.p.n : "Libre"), el("span",null, s.p ? s.min+" min" : ""));
       l.append(fl);
     });
     sal.append(l, boton("Usar este plan", ()=>{
@@ -513,20 +525,23 @@ const lunesDe = s=>{ const d=deIso(s); d.setDate(d.getDate()-(d.getDay()+6)%7); 
 const cortaF = s=>{ const d=deIso(s); return d.getDate()+" "+MES_C[d.getMonth()]; };
 const nfe = n=>Math.round(n).toLocaleString("es-ES");
 const esFecha = s=>typeof s==="string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
-// v3.9.4: las sesiones pueden cambiar de día (menu/modulos.js). diasDe(fecha) es el plan de esa semana,
-// con el índice igual al día de la semana (0 = lunes). El contenido de una sesión se busca por cod.
+// v3.9.4: las sesiones pueden cambiar de día (menu/modulos.js). diasDe(fecha) es el plan de esa semana.
+// Desde la v3.9.7 pueden caer en cualquier día: la de un día se busca con sesionEn (0 = lunes) y
+// nunca por índice. El contenido de una sesión se busca por cod.
 let cacheDias = {};
 function diasDe(f){
   const l = lunesDe(f);
   return cacheDias[l] || (cacheDias[l] = MODULOS.aplicar(E.dias, MODULOS.lee(), l));
 }
-const planDe = f=>({dias: diasDe(f).map(d=>({cod:d.cod, n:d.n, tipo:d.tipo}))});
+const planDe = f=>({dias: diasDe(f).map(d=>({cod:d.cod, n:d.n, tipo:d.tipo, slot:d.slot}))});
+const sesionEn = (f,k)=>MODULOS.enDia(diasDe(f), k);
 const sesionCod = cod=>E.dias.find(x=>x.cod===cod);
-const idxHoy = cod=>diasDe(hoy()).findIndex(x=>x.cod===cod);
+// Día de la semana en que cae hoy la sesión (o -1)
+const idxHoy = cod=>[0,1,2,3,4,5,6].find(k=>{ const d = sesionEn(hoy(), k); return d && d.cod===cod; }) ?? -1;
 // Sesión apuntada hoy: «Lo que toca» sigue a la sesión de hoy aunque se haya movido después
 function codApuntado(d){
-  const w = (new Date().getDay()+6)%7;
-  return d.modo==="plan" && d.sesion && w<5 ? diasDe(hoy())[w].cod : d.sesion;
+  const s = sesionEn(hoy(), (new Date().getDay()+6)%7);
+  return d.modo==="plan" && d.sesion && s ? s.cod : d.sesion;
 }
 
 function leeJ(k){ try{ const t=localStorage.getItem(k); if(t){ const d=JSON.parse(t); if(d) return d; } }catch(e){} return null; }
@@ -586,7 +601,7 @@ function pintaPregunta(){
   const box = document.getElementById("hoyq"); box.replaceChildren();
   if(registroIlegible()){ box.append(el("p","hq-err","No se puede leer el registro: no se guarda nada.")); return; }
   const r = leeReg(), h = hoy(), d = r && r.dias && r.dias[h];
-  const w = (new Date().getDay()+6)%7, semana = diasDe(h), cod = w<5 ? semana[w].cod : null;
+  const w = (new Date().getDay()+6)%7, semana = diasDe(h), toca = sesionEn(h, w), cod = toca ? toca.cod : null;
   if(d && d.modo && !editandoQ){
     const f = el("div","hq-lin");
     f.append(el("span","et","Hoy"), el("b",null,textoDia(d)));
@@ -604,7 +619,7 @@ function pintaPregunta(){
     b.addEventListener("click", fn); ops.append(b);
   };
   const m = d && d.modo;
-  op("Lo que toca", cod ? semana[w].n : "Fin de semana", m==="plan", ()=>guardaDia({modo:"plan", sesion:cod}));
+  op("Lo que toca", toca ? toca.n : w>=5 ? "Fin de semana" : "Descanso", m==="plan", ()=>guardaDia({modo:"plan", sesion:cod}));
   op("Otro entreno", "del plan", subQ==="otro" || m==="otro_plan", ()=>{ subQ = "otro"; pintaPregunta(); });
   op("Otra actividad", null, subQ==="otra" || m==="otra", ()=>{ subQ = "otra"; pintaPregunta(); });
   op("Descanso", null, m==="descanso", ()=>guardaDia({modo:"descanso", sesion:null}));
@@ -772,7 +787,8 @@ function sesionDeTipo(t, f){
   const k = (deIso(f).getDay()+6)%7, mod = MODULOS.lee();
   const tipos = E.dias.reduce((o,d)=>{ o[d.cod] = d.tipo; return o; }, {});
   const orden = MODULOS.ordenDe(mod, f, E.dias);
-  if(t === MODULOS.tipoDieta(mod, f, tipos, E.dias)) return orden && k<5 ? orden[k] : undefined;
+  // el sábado la comida es la del turno: aunque le pases una sesión, no cuenta en la dieta
+  if(t === MODULOS.tipoDieta(mod, f, tipos, E.dias)) return orden ? (k===5 ? null : orden[k]) : undefined;
   const nat = (orden || ["L","M","X","J","V"])[k];
   return t==="A" ? (nat==="L"||nat==="X" ? nat : "L") : t==="B" ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
 }
@@ -827,10 +843,12 @@ function marcasDia(f, h, ctx){
   const m = {fuerza:!!ctx.ses[f], carrera:!!ctx.car[f], otra: !!(dd && dd.modo==="otra" && dd.act), descanso: !!(dd && dd.modo==="descanso"),
              falta:false, prev:null, ajuste:false, dieta:dietaDe(f, h, ctx)};
   const hecho = m.fuerza || m.carrera || m.otra;
-  if(k<5 && !hecho && !m.descanso){
-    if(f >= h) m.prev = diasDe(f)[k].tipo==="carrera" ? "pc" : "pf";
+  const toca = sesionEn(f, k);
+  if(toca && !hecho && !m.descanso){
+    if(f >= h) m.prev = toca.tipo==="carrera" ? "pc" : "pf";
     else if(esFecha(r.inicio)){
-      const det = adhDe(lunesDe(f), ctx).detalle[k];
+      // el detalle sigue el orden del plan que se le pasa, no el día de la semana
+      const det = adhDe(lunesDe(f), ctx).detalle[diasDe(f).indexOf(toca)];
       if(det && det.prevista && det.valor===0) m.falta = true;
     }
   }
@@ -906,7 +924,7 @@ function detalleDia(f, r, h, ctx){
   }
   if(dd && dd.modo==="otra" && dd.act) linea("Otra: "+(dd.act.nombre||"actividad")+", "+dd.act.min+" min, "+dd.act.int);
   if(dd && dd.modo==="descanso") linea("Descanso");
-  if(m.falta) linea("Tocaba "+diasDe(f)[k].n+" y no se hizo.");
+  if(m.falta) linea("Tocaba "+sesionEn(f,k).n+" y no se hizo.");
   if(m.dieta){
     linea("Dieta: "+nfe(m.dieta.kc)+" de "+nfe(m.dieta.obj)+" kcal, proteína "+nfe(m.dieta.p)+" de "+nfe(m.dieta.objP)+" g"+
           (m.dieta.estado ? ", "+({ok:"cumplida", corta:"corta", pasada:"pasada"})[m.dieta.estado] : ""));
@@ -968,11 +986,11 @@ function pintaApuntar(c, f, r){
       else{
         apTipo = tipo;
         if(tipo==="entreno"){
-          const toca = k<5 ? diasDe(f)[k] : null;
+          const toca = sesionEn(f, k);
           const nat = toca && toca.tipo==="fuerza" ? toca.cod : E.dias.find(x=>x.tipo==="fuerza").cod;
           apNuevaSesion(r, f, nat); apDur = "";
         } else {
-          const toca = k<5 ? diasDe(f)[k].cod : null;
+          const s = sesionEn(f, k), toca = s ? s.cod : null;
           apCar = {tipo: toca==="M" ? "Calidad" : toca==="J" ? "Tirada larga" : "Rodaje", km:"", min:""};
         }
       }
@@ -1113,7 +1131,7 @@ function pintaCambio(c, f, r, h, ctx, dd){
     }
     c.append(fila); return;
   }
-  const k = (deIso(f).getDay()+6)%7, semana = diasDe(f), cod = k<5 ? semana[k].cod : null;
+  const k = (deIso(f).getDay()+6)%7, semana = diasDe(f), suya = sesionEn(f, k), cod = suya ? suya.cod : null;
   const pasado = f < h, sinSes = !(ctx.ses[f]||[]).length && !(ctx.car[f]||[]).length;
   const manual = pasado && sinSes ? {hecho:true} : {};
   const cuerpo = el("div","hq");
@@ -1126,7 +1144,9 @@ function pintaCambio(c, f, r, h, ctx, dd){
     b.setAttribute("aria-pressed", activo ? "true":"false");
     b.addEventListener("click", fn); ops.append(b);
   };
-  op("Lo que toca", cod ? semana[k].n : "Fin de semana", m==="plan", ()=>guardaCambio(f, Object.assign({modo:"plan", sesion:cod}, manual)));
+  const libre = !suya && k<5;
+  op("Lo que toca", suya ? suya.n : libre ? "Descanso" : "Fin de semana", m==="plan",
+     ()=>guardaCambio(f, libre ? {modo:"descanso", sesion:null} : Object.assign({modo:"plan", sesion:cod}, manual)));
   op("Otro entreno", "del plan", cambSub==="otro" || m==="otro_plan", ()=>{ cambSub = "otro"; pintaCalendario(); });
   op("Otra actividad", null, cambSub==="otra" || m==="otra", ()=>{ cambSub = "otra"; pintaCalendario(); });
   op("Descanso", null, m==="descanso", ()=>guardaCambio(f, {modo:"descanso", sesion:null}));
@@ -1156,7 +1176,7 @@ function pintaV26(){
 window.addEventListener("gd:peso", ()=>{ if(!silencio) pintaV26(); });
 window.addEventListener("gd:registro", ()=>{ if(!silencio) pintaV26(); });
 
-// ---- v3.9.4: cambiar las sesiones de día (lunes a viernes), desde esta semana
+// ---- v3.9.4: cambiar las sesiones de día (cualquiera, desde la v3.9.7), desde esta semana
 let moverSel = null, moverMsg = "";
 function guardaOrden(mod){
   moverSel = null;
@@ -1170,10 +1190,11 @@ function pintaMover(){
   // el sábado y el domingo, la semana que viene.
   const w = (new Date().getDay()+6)%7, finde = w >= 5;
   const h = finde ? sumaDias(lunesDe(hoy()), 7) : hoy(), desde = finde ? 0 : w;
-  box.append(el("p","nota","Toca dos días para intercambiarlos. Vale "+(finde ? "desde el lunes que viene" : "desde hoy")+" y las semanas siguientes, hasta que vuelvas al plan. De lunes a jueves la comida sigue a la sesión."));
-  diasDe(h).forEach((d,i)=>{
+  box.append(el("p","nota","Toca dos días para intercambiarlos, también el fin de semana. Vale "+(finde ? "desde el lunes que viene" : "desde hoy")+" y las semanas siguientes, hasta que vuelvas al plan. La comida de cada día sigue a su entreno; viernes y sábado mantienen la del turno."));
+  MODULOS.NOMBRES.forEach((nombre,i)=>{
+    const d = sesionEn(h, i);
     const b = el("button","hq-op"); b.type = "button";
-    b.append(document.createTextNode(d.dia), el("small",null,d.n));
+    b.append(document.createTextNode(nombre), el("small",null, d ? d.n : "Descanso"));
     b.setAttribute("aria-pressed", moverSel===i ? "true":"false");
     if(i < desde){ b.disabled = true; box.append(b); return; }
     b.addEventListener("click", ()=>{
@@ -1185,18 +1206,23 @@ function pintaMover(){
   if(MODULOS.ordenDe(MODULOS.lee(), h, E.dias)){
     const v = el("button","hq-btn","Volver al plan"); v.type = "button";
     // Si algún día ya pasado de esta semana va movido, volver al plan vale desde el lunes que viene
+    // desde es como mucho viernes: hasta ahí el plan pone E.dias[i] en el día i
     const o = MODULOS.ordenDe(MODULOS.lee(), h, E.dias), limpio = o.slice(0, desde).every((c,i)=>c===E.dias[i].cod);
     const f = limpio ? h : sumaDias(lunesDe(h), 7);
     v.addEventListener("click", ()=>guardaOrden(MODULOS.restablecer(MODULOS.lee(), f, E.dias)));
     box.append(v);
   }
+  MODULOS.avisos(E.dias, MODULOS.lee(), h, E.ej).forEach(t=>{
+    const c = el("div","avi"); c.append(el("p",null,t)); box.append(c);
+  });
+  box.append(el("p","nota","Las sesiones siguen siendo las mismas: solo cambian de día."));
   if(moverMsg) box.append(el("p","nota",moverMsg));
 }
 window.addEventListener("gd:modulos", ()=>{ cacheDias = {}; render(); });
 
 function render(){ pintaMover(); pintaFases(); pintaDias(); pintaSesion(); pintaKm(); pintaMis(); pintaV26(); }
 
-// Al abrir: el día de hoy (sábado y domingo, descanso) y el bloque que toca hoy
+// Al abrir: el día de hoy (sábado y domingo sin sesión, descanso) y el bloque que toca hoy
 // según la fecha de inicio del Registro (misma cuenta que menu/a6.js). Sin fecha
 // o fuera del ciclo, el bloque que dejaste elegido a mano.
 function faseDeHoy(){
@@ -1214,6 +1240,6 @@ try{
   const f = lee("e_fase"); if(f && E.fases[f]) fase = f;
 }catch(e){}
 try{ const h = faseDeHoy(); if(h) fase = h; }catch(e){}
-{ const w = (new Date().getDay()+6)%7; dia = w < 5 ? w : -1;
+{ const w = (new Date().getDay()+6)%7; dia = w < 5 || sesionEn(hoy(), w) ? w : -1;
   try{ const r = leeReg(), d = r && r.dias && r.dias[hoy()]; const i = d && (d.modo==="plan" || d.modo==="otro_plan") ? idxHoy(codApuntado(d)) : -1; if(i>=0) dia = i; }catch(e){} }
 pintaZonas(); pintaVariantes(); render();
