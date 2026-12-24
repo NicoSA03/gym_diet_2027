@@ -65,6 +65,10 @@ const PLAZOS = (function(){
   const corta = s => { const p = s.split("-").map(Number); return p[2] + " " + MES[p[1]-1]; };
   const conComa = x => String(x).replace(".", ",");
   const planDe = plan => (plan && plan.dias && plan.dias.length) ? plan.dias : PLAN.dias;
+  // v3.9.7: una sesión puede caer en cualquier día (slot, 0 = lunes a 6 = domingo).
+  // Sin slot, la sesión i del plan es la del día i, como siempre.
+  const slotDe = (d, i) => (typeof d.slot === "number") ? d.slot : i;
+  function enDia(plan, k){ const ds = planDe(plan); for(let i = 0; i < ds.length; i++) if(slotDe(ds[i], i) === k) return ds[i]; return null; }
   const sinTildes = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const ajustesDe = r => (r && r.ajustes) || [];
   // La fecha más tardía de las que no son null
@@ -92,7 +96,7 @@ const PLAZOS = (function(){
 
   // Sesión que toca por el día de la semana, o null el fin de semana
   function sesionDeHoy(fecha, plan){
-    const d = planDe(plan)[diaSemana(fecha)];
+    const d = enDia(plan, diaSemana(fecha));
     return d ? d.cod : null;
   }
 
@@ -136,7 +140,7 @@ const PLAZOS = (function(){
     const sesion = (r.sesiones || []).filter(s => s.fecha === f)[0];
     const carr = (r.carrera || []).filter(c => c.f === f)[0];
     const natural = sesionDeHoy(f, plan);
-    const tipoNat = natural ? planDe(plan)[diaSemana(f)].tipo : null;
+    const tipoNat = natural ? enDia(plan, diaSemana(f)).tipo : null;
     const explicito = d && d.modo === "otro_plan" && d.sesion ? d.sesion : null;
     // si hay fuerza y carrera el mismo día cuenta una (la que toca ese día)
     let e = null;
@@ -167,7 +171,7 @@ const PLAZOS = (function(){
     const lun = lunesDe(lunesIso);
     const arranque = ultimaDe([r.inicio || null, desde || null]);
     const detalle = dias.map((d, i) => ({sesion:d.cod, fecha:null, valor:0, via:null,
-                                          prevista: !arranque || sumaDias(lun, i) >= arranque}));
+                                          prevista: !arranque || sumaDias(lun, slotDe(d, i)) >= arranque}));
     const libre = i => detalle[i].prevista && detalle[i].valor === 0 && detalle[i].fecha === null;
     const idx = cod => dias.findIndex(d => d.cod === cod);
     const pruebas = [];
@@ -334,12 +338,15 @@ const PLAZOS = (function(){
     const d0 = r.dias && r.dias[hoy];
     if(d0 && d0.modo) return null;
     const ad = adherencia(r, lun, plan, desde);
-    for(let k = Math.min(diaSemana(hoy), dias.length) - 1; k >= 0; k--){
-      const f = sumaDias(lun, k), s = ad.detalle[k];
+    // de la más reciente a la más antigua, solo las de días anteriores a hoy
+    const antes = dias.map((d, i) => i).filter(i => slotDe(dias[i], i) < diaSemana(hoy))
+                      .sort((a, b) => slotDe(dias[b], b) - slotDe(dias[a], a));
+    for(const i of antes){
+      const k = slotDe(dias[i], i), f = sumaDias(lun, k), s = ad.detalle[i];
       if(!s.prevista || s.valor !== 0 || s.fecha !== null) continue;
       const dd = r.dias && r.dias[f];
       if(dd && (dd.modo === "descanso" || dd.modo === "otra")) continue;
-      const cod = s.sesion, nombre = dias[k].n;
+      const cod = s.sesion, nombre = dias[i].n;
       const hubo = (r.sesiones || []).some(x => x.fecha === f) || (r.carrera || []).some(x => x.f === f);
       return {
         tipo:"recuperar",
