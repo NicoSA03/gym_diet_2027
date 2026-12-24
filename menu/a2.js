@@ -1370,6 +1370,7 @@ function pintaAjustes(){
 window.addEventListener("gd:plazos", ()=>{ render(); });
 // v3.9.4: se han movido las sesiones de día
 window.addEventListener("gd:modulos", ()=>{ render(); });
+window.addEventListener("gd:rutina", ()=>{ ajMemo = {}; render(); });   // v3.9.8: la comida sigue a la rutina
 
 function render(){ regC = null; ajMemo = {}; modC = null; pintaCabecera(); pintaResumen(); pintaAjustes(); pintaTomas(); pintaMisPlatos(); pintaProductos(); pintaSemana(); }
 compacta();

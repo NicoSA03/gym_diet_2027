@@ -102,6 +102,15 @@ const ses = {L:"fuerza", M:"carrera", X:"fuerza", J:"carrera", V:"fuerza"};
 ok(eq(R.tiposSesion(ses, {v:1, propias:{c:{n:"Rodaje", tipo:"carrera", min:40}}, dia:{L:"c", V:"-"}}), {L:"carrera", M:"carrera", X:"fuerza", J:"carrera", V:"descanso"}), "la comida no sigue a la rutina propia");
 ok(eq(R.tiposSesion(ses, null), ses) && ses.V === "fuerza", "sin rutina la comida cambia o se modifica la entrada");
 
+ok(R.valida({v:1, planes:{gimnasio:[{p:{n:"F", tipo:"fuerza", ej:[{n:"x"}]}, min:{a:1}}, null, null, null, null]}}).planes.gimnasio[0].min === 0, "valida deja basura en planes");
+// De punta a punta con la comida (MODULOS.tipoDieta), sin mover ningún día
+const MOD = require(process.argv[1].replace("rutina.js", "modulos.js"));
+const rc = {v:1, propias:{c:{n:"Rodaje", tipo:"carrera", min:40}}, dia:{L:"c", X:"-"}};
+const lun = "2026-12-21", tdl = k => MOD.tipoDieta(MOD.vacio(), ["2026-12-21","2026-12-22","2026-12-23"][k], R.tiposSesion(ses, rc));
+ok(tdl(0) === "B", "una carrera propia el lunes no come como carrera: " + tdl(0));
+ok(tdl(2) === "E", "un día libre no come como descanso: " + tdl(2));
+ok(MOD.tipoDieta(MOD.vacio(), lun, R.tiposSesion(ses, null)) === "A", "sin rutina el lunes no es tipo A");
+
 // 6. Nada se modifica
 ok(JSON.stringify(E.dias) === copia, "aplicar o generarPlan modifican E.dias");
 ok(previa.dia.X === "mia" && !previa.antes, "usarPlan modifica la rutina que recibe");

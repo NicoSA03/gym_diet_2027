@@ -65,7 +65,7 @@ const RUTINA = (function(){
     MATERIAL.forEach(k => {
       const sem = o.planes && o.planes[k];
       if(!Array.isArray(sem) || sem.length !== DIAS_COD.length) return;
-      const limpio = sem.map((x, i) => ({cod: DIAS_COD[i], dia: NOMBRE_DIA[DIAS_COD[i]], p: x && x.p ? validaPropia(x.p) : null, min: x && x.min || 0}));
+      const limpio = sem.map((x, i) => ({cod: DIAS_COD[i], dia: NOMBRE_DIA[DIAS_COD[i]], p: x && x.p ? validaPropia(x.p) : null, min: num(x && x.min, [0, 300]) ?? 0}));
       if(limpio.some(x => x.p)) r.planes[k] = limpio;
     });
     return r;
