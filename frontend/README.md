@@ -11,11 +11,17 @@ Abre [comparar.html](comparar.html) para recorrer cuatro propuestas o [index.htm
 | C | Enfoque con una prioridad y accesos rápidos | Arena |
 | D | Resumen con los menús primero | Océano |
 
-En el comparador, el selector superior cambia las cuatro vistas. Cada una admite navegación independiente. Al abrir una opción en otra pestaña, pulsa el icono de ajustes y luego «Ver mi inicio» para guardar las preferencias. En la vista individual se guardan automáticamente. «Copiar mi selección» permite compartir la combinación que se quiere conservar.
+El selector del comparador cambia la pantalla en las cuatro propuestas. Cada ejemplo funciona de forma independiente. Para conservar una pareja, abre la aplicación individual y pulsa Personalizar. Elige un fondo y un acento con los selectores de color o escribe códigos HEX de seis dígitos. Puedes intercambiarlos, guardar varias parejas y volver a aplicarlas. La app deriva el resto de los colores para mantener legibles los controles. El comparador conserva los cambios solo mientras la vista permanece abierta.
+
+Entreno y alimentación permanecen disponibles juntos. Puedes elegir qué aparece primero, el diseño de Hoy, el tamaño del texto, la densidad y el acceso rápido.
 
 ## Alcance
 
-Esta propuesta de frontend se basa en la v3.9.6. Usa una semana ficticia y cantidades ilustrativas. La sesión, las series, las comidas, la compra y sus cambios se simulan en memoria. Al recargar se reinician. Los horarios y nombres de platos son editables, sin recálculo nutricional. El reloj muestra ejemplos sin conectar con Garmin. El único dato persistente es la apariencia en `gymdiet_preview_4_prefs`. No carga claves, perfiles ni registros de la app publicada.
+La vista previa se basa en la v3.9.6. Usa una semana de ejemplo de B2. Entreno muestra los ejercicios, series, objetivos de repeticiones, RIR, descansos, calentamiento y abdominales del día. Al empezar, el cronómetro y el volumen se mantienen visibles. El peso movido es la suma de kilos por repeticiones de las series marcadas, excepto calentamientos. Las carreras muestran distancia y tiempo.
+
+En Menús se ven los ingredientes y los gramos de cada plato. El balance es la diferencia entre el objetivo y las kcal de las comidas registradas. Al editar una cantidad se recalculan los nutrientes del plato. Guardar una toma ya registrada actualiza también el total del día.
+
+`plan.js` contiene una selección del plan, recetas y composición nutricional de la app. Las porciones iniciales son ejemplos ajustados proporcionalmente al objetivo de la toma. La integración con la calculadora completa, el perfil y las sesiones reales queda pendiente. La sesión, las series, las comidas y la compra se simulan en memoria y se reinician al recargar. El reloj muestra ejemplos sin conectar con Garmin. Solo persisten las preferencias de interfaz en `gymdiet_preview_4_prefs`.
 
 Se mantienen separados los archivos de la vista previa y el generador que produce `docs/`. Cuando se apruebe la distribución se podrá integrar por vistas y conectar cada control a los datos del plan vigente.
 
