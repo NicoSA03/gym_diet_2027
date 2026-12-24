@@ -260,6 +260,21 @@ def resumen(res, r):
     return out
 
 
+# v3.9.7: sesiones movidas a cualquier día (slot). Carrera de calidad el lunes,
+# martes libre y Fuerza A el sábado.
+PLAN_MOV = {"dias": [
+    {"cod": "M", "n": "Carrera de calidad", "tipo": "carrera", "slot": 0},
+    {"cod": "X", "n": "Fuerza B", "tipo": "fuerza", "slot": 2},
+    {"cod": "J", "n": "Tirada larga", "tipo": "carrera", "slot": 3},
+    {"cod": "V", "n": "Fuerza C", "tipo": "fuerza", "slot": 4},
+    {"cod": "L", "n": "Fuerza A", "tipo": "fuerza", "slot": 5}]}
+R_MOV = reg(sesiones=[ses("2026-10-07"), ses("2026-10-09"), ses("2026-10-10")], carrera=[car("2026-10-05"), car("2026-10-08")])
+m_perfecta = caso("movida: semana perfecta con sábado", "adherencia", R_MOV, LUN, PLAN_MOV)
+R_MOV_SIN_S = reg(sesiones=[ses("2026-10-07"), ses("2026-10-09")], carrera=[car("2026-10-05"), car("2026-10-08")])
+m_recupera = caso("movida: domingo propone recuperar la del sábado", "propuestaDia", R_MOV_SIN_S, "2026-10-11", PLAN_MOV)
+R_INI_S = reg(inicio="2026-10-10", sesiones=[ses("2026-10-10")])
+m_inicio = caso("movida: empezar el sábado solo prevé la del sábado", "adherencia", R_INI_S, LUN, PLAN_MOV)
+
 R = []
 for c in casos:
     args = copy.deepcopy(c["args"])
@@ -279,6 +294,11 @@ adh(c_perfecta, 5); ok(casi(R[c_perfecta]["pct"], 1), "semana perfecta: pct")
 adh(c_cuatro, 4); ok(casi(R[c_cuatro]["pct"], 0.8), "4 de 5: pct 0,8")
 adh(c_tres, 3); adh(c_dos, 2)
 ok(R[s_perfecta] is None and R[s_cuatro] is None, "con 4 o 5 de 5 no debe proponer nada")
+ok(R[m_perfecta]["pct"] == 1 and R[m_perfecta]["hechas"] == 5, "con sesiones movidas, cumplirlas en su nuevo día es semana perfecta")
+p = R[m_recupera]
+ok(p and p["tipo"] == "recuperar" and "sábado 10 oct" in p["texto"] and "Fuerza A" in p["texto"],
+   "con la Fuerza A movida al sábado, el domingo propone recuperarla")
+ok(R[m_inicio]["previstas"] == 1 and R[m_inicio]["hechas"] == 1, "si se empieza el sábado, solo cuenta la sesión del sábado")
 
 # 3 de 5: repetir cargas, sin mover el inicio
 p = R[s_tres]

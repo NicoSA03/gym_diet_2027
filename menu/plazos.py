@@ -104,6 +104,17 @@ def _plan_de(plan):
     return plan["dias"] if plan and plan.get("dias") else PLAN["dias"]
 
 
+# v3.9.7: una sesión puede caer en cualquier día (slot, 0 = lunes a 6 = domingo).
+# Sin slot, la sesión i del plan es la del día i, como siempre.
+def _slot_de(d, i):
+    s = d.get("slot")
+    return s if isinstance(s, int) and not isinstance(s, bool) else i
+
+
+def _en_dia(plan, k):
+    return next((d for i, d in enumerate(_plan_de(plan)) if _slot_de(d, i) == k), None)
+
+
 def _sin_tildes(t):
     t = unicodedata.normalize("NFD", str(t or "").lower())
     return "".join(c for c in t if unicodedata.category(c) != "Mn")
@@ -143,9 +154,8 @@ def _kcal_prevista(cod, peso):
 
 
 def _sesion_de_hoy(fecha, plan=None):
-    dias = _plan_de(plan)
-    i = _dia_semana(fecha)
-    return dias[i]["cod"] if i < len(dias) else None
+    d = _en_dia(plan, _dia_semana(fecha))
+    return d["cod"] if d else None
 
 
 def dieta_del_dia(registro, fecha, obj_plan, peso):
@@ -200,7 +210,7 @@ def _prueba_dia(r, f, plan):
     sesion = next((s for s in (r.get("sesiones") or []) if s.get("fecha") == f), None)
     carr = next((c for c in (r.get("carrera") or []) if c.get("f") == f), None)
     natural = _sesion_de_hoy(f, plan)
-    tipo_nat = _plan_de(plan)[_dia_semana(f)]["tipo"] if natural else None
+    tipo_nat = _en_dia(plan, _dia_semana(f))["tipo"] if natural else None
     explicito = d["sesion"] if d and d.get("modo") == "otro_plan" and d.get("sesion") else None
     e = None
     if sesion and carr:
@@ -236,7 +246,7 @@ def adherencia(registro, lunes_iso, plan=None, desde=None):
     lun = _lunes_de(lunes_iso)
     arranque = _ultima_de([r.get("inicio"), desde])
     detalle = [{"sesion": d["cod"], "fecha": None, "valor": 0, "via": None,
-                "prevista": not arranque or _suma_dias(lun, i) >= arranque} for i, d in enumerate(dias)]
+                "prevista": not arranque or _suma_dias(lun, _slot_de(d, i)) >= arranque} for i, d in enumerate(dias)]
 
     def libre(i):
         return detalle[i]["prevista"] and detalle[i]["valor"] == 0 and detalle[i]["fecha"] is None
@@ -467,15 +477,19 @@ def propuesta_dia(registro, hoy, plan=None, desde=None):
     if d0 and d0.get("modo"):
         return None
     ad = adherencia(r, lun, plan, desde)
-    for k in range(min(_dia_semana(hoy), len(dias)) - 1, -1, -1):
+    # de la más reciente a la más antigua, solo las de días anteriores a hoy
+    antes = sorted((i for i, d in enumerate(dias) if _slot_de(d, i) < _dia_semana(hoy)),
+                   key=lambda i: -_slot_de(dias[i], i))
+    for i in antes:
+        k = _slot_de(dias[i], i)
         f = _suma_dias(lun, k)
-        s = ad["detalle"][k]
+        s = ad["detalle"][i]
         if not s["prevista"] or s["valor"] != 0 or s["fecha"] is not None:
             continue
         dd = (r.get("dias") or {}).get(f)
         if dd and dd.get("modo") in ("descanso", "otra"):
             continue
-        cod, nombre = s["sesion"], dias[k]["n"]
+        cod, nombre = s["sesion"], dias[i]["n"]
 
         def aplicar(reg, ahora=None, cod=cod):
             antes = copy.deepcopy((reg.get("dias") or {}).get(hoy))

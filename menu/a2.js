@@ -152,7 +152,8 @@ function pesoDe(f){ const r = regCache(); let p = null; ((r && r.peso) || []).fo
 function sesionDeTipo(t, f){
   const k = (deIso(f).getDay()+6)%7;
   const orden = MODULOS.ordenDe(modulos(), f, Object.keys(M.sesiones).map(cod=>({cod})));
-  if(t === tipoAuto(f)) return orden && k<5 ? orden[k] : undefined;
+  // el sábado la comida es la del turno: aunque le pases una sesión, no cuenta en la dieta
+  if(t === tipoAuto(f)) return orden ? (k===5 ? null : orden[k]) : undefined;
   const nat = (orden || ["L","M","X","J","V"])[k];
   return t==="A" ? (nat==="L"||nat==="X" ? nat : "L") : t==="B" ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
 }
