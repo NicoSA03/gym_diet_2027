@@ -293,13 +293,16 @@ Las dos cosas se guardan en el móvil en la clave `modulos_v1` (`{v:1, uso, camb
 
 Todo se hace en el móvil, en **El entreno**, y se guarda en una clave aparte (`rutina_v1`). Tu plan y tus registros no cambian: sin nada guardado ahí la app es la de siempre, y «Volver al plan» o «Los de siempre» lo deshacen.
 
-- **Editar tiempos**: en la sesión del día, «Editar tiempos» cambia los minutos de calentamiento, el descanso entre series de cada tipo (T1, T2, T3 y Fijo) y, en carrera, los minutos. La cabecera muestra la duración: en un día del plan es su rango («65-80 min») movido lo que sumen o resten tus cambios; avisa si pasa de 80 min, pero deja guardar. El temporizador del Registro usa tus descansos.
+- **Editar tiempos**: en la sesión del día, «Editar tiempos» cambia los minutos de calentamiento, el descanso entre series de cada tipo (T1, T2, T3 y Fijo) y, en carrera, los minutos. La cabecera muestra la duración: en un día del plan es su rango («65-80 min») movido lo que sumen o resten tus cambios; en fuerza avisa si pasa de 80 min, pero deja guardar. La carrera no tiene tope (hasta 5 h): una media maratón se planifica y se registra igual. El temporizador del Registro usa tus descansos.
 - **Mis rutinas** (plegado, al final): «Crear rutina» con nombre, ejercicios de la lista (o el que escribas), tipo, series, repeticiones y RIR, o una carrera con minutos. «Poner el…» la coloca en un día: ese día se ve y se registra con tu rutina.
-- **Crear plan con mis datos**: pide solo días por semana (2 a 5), minutos por sesión (35 a 120), objetivo y nivel. Usa como base Fuerza A, B y C y recorta para que quepa: primero el tabata, luego los accesorios (mínimo 3 ejercicios) y luego una serie de cada uno (mínimo 2). Si no cabe dice «Imposible» y qué reajustar. «Usar este plan» lo pone en los días y «Deshacer plan» vuelve a lo de antes.
+- **Crear plan con mis datos**: pide solo días por semana (2 a 5), minutos por sesión (35 a 120), objetivo, nivel y dónde entrenas (con gimnasio o sin gimnasio, v3.9.8). Con gimnasio usa como base Fuerza A, B y C; sin gimnasio, Casa A, B y C (`casa` en `datos/plan_entreno.json`: peso corporal, banda y mancuernas ligeras, con más repeticiones) y recorta para que quepa: primero el tabata, luego los accesorios (mínimo 3 ejercicios) y luego una serie de cada uno (mínimo 2). Si no cabe dice «Imposible» y qué reajustar. «Usar este plan» lo pone en los días y «Deshacer plan» vuelve a lo de antes. Se guarda el último plan de cada tipo: «Usar mi plan con gimnasio» y «Usar mi plan sin gimnasio» cambian de uno a otro (por ejemplo, de viaje).
+- **La comida sigue al entreno** (v3.9.8): en Menús, el tipo de comida de cada día sale de la sesión que tienes ese día, también si es una rutina propia (una carrera propia come como carrera) o un día libre de un plan generado (come como descanso).
 
 Con «Cambiar días» (v3.9.4), tus tiempos y tu rutina van con la sesión: si mueves Fuerza B al lunes, lo que pusiste en Fuerza B se ve el lunes. El orden de los días se aplica primero y tu rutina encima.
 
 La cuenta está en `menu/rutina.js` (objeto `RUTINA`, sin pantalla): descansos por defecto los del Registro (`DESC`), 35 s por serie, 30 s de cambio de ejercicio y 6 min de tabata. Límite conocido: con un plan de menos de 5 días, los avisos de semana floja (sección «Cuando fallas») siguen esperando 5 sesiones.
+
+El Registro no limita la duración de nada: una carrera de 21 km o una actividad de varias horas se apuntan igual.
 
 ### El Registro
 
@@ -749,6 +752,7 @@ Cosas que conviene saber:
 | v3.9.5 | A tu medida, en El entreno: editar los tiempos de cada día (calentamiento, descansos y minutos de carrera) con la duración prevista y aviso a partir de 80 min; crear rutinas propias y ponerlas en un día (se ven y se registran así); y crear un plan con 4 datos (días, minutos, objetivo y nivel) o un «Imposible» con qué reajustar. Todo en la clave `rutina_v1`; sin ella la app es la de siempre. Lógica en `menu/rutina.js`, verificada con `menu/ver_rutina.py` |
 | v3.9.6 | Menús: **Editar plato** en uno del plan deja crear tu versión o **cambiar el original** en este móvil (`platos_plan_v1`), con vuelta a la receta del plan; las kcal del día y del entreno no cambian. La **hora** de cada toma, opcional, puede ser distinta según el día de la semana (`horario_v1.d`); sin nada apuntado salen las horas ideales del plan |
 | v3.9.7 | «Cambiar días» con los 7 días: una sesión se puede pasar a cualquier día, también sábado o domingo, sin perder ninguna. La comida de cada día es la de su entreno (fuerza A, carrera B, sin sesión E; viernes y sábado, la del turno) y la app avisa de más fatiga si junta el mismo músculo en días seguidos. Reajuste con `slot` por sesión (`menu/plazos.js` y `plazos.py`); lo guardado con la v3.9.4 se sigue leyendo |
+| v3.9.8 | Plan según métricas con dos variantes, con gimnasio y sin gimnasio (sesiones Casa A, B y C), y los dos planes guardados para cambiar de uno a otro; la carrera no tiene tope de 80 min (hasta 5 h); y en Menús la comida sigue a la rutina propia o al día libre del plan generado (`RUTINA.tiposSesion`) |
 
 
 ## 12. Conectar el reloj (v3.0)
