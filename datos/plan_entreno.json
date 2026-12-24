@@ -1079,5 +1079,112 @@
    "La barra no distingue entre un mal día y una mala técnica",
    "Si llegas del turno con cinco horas de sueño, baja el peso un 10 % y mantén las series. La sesión cuenta igual y el peso muerto a las siete de la mañana sin dormir es la forma más tonta de perder un mes."
   ]
+ ],
+ "casa": [
+  {
+   "n": "Casa A",
+   "sub": "Empuje y pierna",
+   "tabata": "A",
+   "ej": [
+    [
+     "T1",
+     "Flexión clásica"
+    ],
+    [
+     "T1",
+     "Zancada búlgara"
+    ],
+    [
+     "T2",
+     "Peso muerto rumano con mancuernas"
+    ],
+    [
+     "T2",
+     "Remo con banda"
+    ],
+    [
+     "T3",
+     "Press con mancuernas sentado"
+    ],
+    [
+     "T3",
+     "Curl con mancuernas"
+    ],
+    [
+     "TF",
+     "Elevación de talones"
+    ]
+   ]
+  },
+  {
+   "n": "Casa B",
+   "sub": "Tirón y cadena posterior",
+   "tabata": "B",
+   "ej": [
+    [
+     "T1",
+     "Remo con mancuerna a una mano"
+    ],
+    [
+     "T1",
+     "Sentadilla goblet con mancuerna"
+    ],
+    [
+     "T2",
+     "Flexión diamante"
+    ],
+    [
+     "T2",
+     "Puente de glúteo a una pierna"
+    ],
+    [
+     "T3",
+     "Elevaciones laterales"
+    ],
+    [
+     "T3",
+     "Curl martillo"
+    ],
+    [
+     "TF",
+     "Encogimientos con mancuernas"
+    ]
+   ]
+  },
+  {
+   "n": "Casa C",
+   "sub": "Funcional",
+   "tabata": "C",
+   "ej": [
+    [
+     "T1",
+     "Flexión con pies elevados"
+    ],
+    [
+     "T1",
+     "Zancadas caminando"
+    ],
+    [
+     "T2",
+     "Remo con banda"
+    ],
+    [
+     "T2",
+     "Hip thrust a una pierna"
+    ],
+    [
+     "T3",
+     "Press de hombro con banda"
+    ],
+    [
+     "T3",
+     "Face pull con banda"
+    ],
+    [
+     "TF",
+     "Superman"
+    ]
+   ]
+  }
  ]
 }

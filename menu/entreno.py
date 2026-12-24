@@ -84,6 +84,7 @@ TABATA = _PLAN["tabata"]          # abdominales 20-20
 TABATA_REGLA = _PLAN["tabata_regla"]
 DIAS = _PLAN["dias"]              # la semana: qué sesión va cada día
 VARIANTES = _PLAN["variantes"]    # semanas especiales (exámenes, viaje...)
+CASA = _PLAN.get("casa", [])      # sesiones sin gimnasio para el plan según métricas (v3.9.8)
 MARCAS = _PLAN["marcas"]          # marcas previas para estimar las cargas de arranque
 SEGUIMIENTO = _PLAN["seguimiento"]
 REGLAS = _PLAN["reglas"]

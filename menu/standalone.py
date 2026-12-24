@@ -5,7 +5,7 @@
 import re, json, hashlib, datetime as dt
 
 SECCIONES = [
-    ("menus",   "Menús",        "menu/a2_menus.html",   ("menu/plazos.js", "menu/calculadora.js", "menu/escaner.js", "menu/mis_platos.js", "menu/modulos.js", "menu/a2.js"), "menu/pay_menus.json",   "M"),
+    ("menus",   "Menús",        "menu/a2_menus.html",   ("menu/plazos.js", "menu/calculadora.js", "menu/escaner.js", "menu/mis_platos.js", "menu/modulos.js", "menu/rutina.js", "menu/a2.js"), "menu/pay_menus.json",   "M"),
     ("compra",  "La compra",    "menu/a3_compra.html",  "menu/a3.js", "menu/pay_compra.json",  "C"),
     ("entreno", "El entreno",   "menu/a4_entreno.html", ("menu/plazos.js", "menu/modulos.js", "menu/rutina.js", "menu/a4.js"), "menu/pay_entreno.json", "E"),
     ("registro","Registro",     "menu/a6_registro.html",("menu/conectividad.js", "menu/garmin.js", "menu/modulos.js", "menu/rutina.js", "menu/a6.js"), "menu/pay_registro.json","R"),

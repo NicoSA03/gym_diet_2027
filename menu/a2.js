@@ -117,7 +117,9 @@ function faseDia(f){ const d=dia(f); return (d && d.fase) || faseDe(f); }
 // v3.9.4: si las sesiones se han movido de día, el tipo de dieta sigue a la sesión (MODULOS)
 let modC = null;
 function modulos(){ return modC || (modC = MODULOS.lee()); }
-function tipoAuto(f){ return MODULOS.tipoDieta(modulos(), f, M.sesiones); }
+// v3.9.8: la comida sigue al entreno también con tu rutina propia (rutina_v1, la escribe El entreno)
+function sesionesRut(){ try{ return RUTINA.tiposSesion(M.sesiones, JSON.parse(localStorage.getItem("rutina_v1"))); }catch(e){ return M.sesiones; } }
+function tipoAuto(f){ return MODULOS.tipoDieta(modulos(), f, sesionesRut()); }
 function tipoDia(f){ const d=dia(f); return (d && d.tipo) || tipoAuto(f); }
 function tomas(f){ return M.tipos[tipoDia(f)].tomas; }
 // v2.6: los avisos de plazos tocan el objetivo de dos formas. Las kcal extra del bloque
@@ -153,7 +155,13 @@ function sesionDeTipo(t, f){
   const k = (deIso(f).getDay()+6)%7;
   const orden = MODULOS.ordenDe(modulos(), f, Object.keys(M.sesiones).map(cod=>({cod})));
   // el sábado la comida es la del turno: aunque le pases una sesión, no cuenta en la dieta
-  if(t === tipoAuto(f)) return orden ? (k===5 ? null : orden[k]) : undefined;
+  if(t === tipoAuto(f)){
+    // v3.9.8: si tu rutina cambia la sesión de ese día, la comida resta la de tu rutina
+    const cod = orden ? orden[k] : (k<5 ? Object.keys(M.sesiones)[k] : null);
+    let ru; try{ ru = RUTINA.sesionDieta(cod, M.sesiones, JSON.parse(localStorage.getItem("rutina_v1"))); }catch(e){}
+    if(ru !== undefined && k !== 5) return ru;
+    return orden ? (k===5 ? null : orden[k]) : undefined;
+  }
   const nat = (orden || ["L","M","X","J","V"])[k];
   return t==="A" ? (nat==="L"||nat==="X" ? nat : "L") : t==="B" ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
 }
@@ -1368,6 +1376,7 @@ function pintaAjustes(){
 window.addEventListener("gd:plazos", ()=>{ render(); });
 // v3.9.4: se han movido las sesiones de día
 window.addEventListener("gd:modulos", ()=>{ render(); });
+window.addEventListener("gd:rutina", ()=>{ ajMemo = {}; render(); });   // v3.9.8: la comida sigue a la rutina
 
 function render(){ regC = null; ajMemo = {}; modC = null; pintaCabecera(); pintaResumen(); pintaAjustes(); pintaTomas(); pintaMisPlatos(); pintaProductos(); pintaSemana(); }
 compacta();
