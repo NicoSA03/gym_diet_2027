@@ -57,40 +57,57 @@ function applyPair(pair){
   root.style.setProperty('--pop-invert',vars['on-pop']==='#ffffff'?'1':'0');
   root.style.setProperty('--accent-invert',vars['on-accent']==='#ffffff'?'1':'0');
 }
+// El nombre es aproximado. Conservamos siempre el color exacto del selector.
+const colorNames=Object.entries({
+  'Negro':'#000000','Carbón':'#101213','Azul noche':'#171820','Grafito':'#34363a',
+  'Pizarra':'#526172','Gris':'#808080','Plata':'#bfc1c4','Gris perla':'#e0e1e4',
+  'Nieve':'#f4f6f4','Blanco':'#ffffff','Marfil':'#fffde6','Crema':'#f6f2ec',
+  'Arena':'#dfc9a5','Beige':'#eadfca','Marrón':'#814d2c','Chocolate':'#46281f',
+  'Terracota':'#a5411e','Cobre':'#bd6f3a','Naranja':'#ff8800','Melocotón':'#ffbf95',
+  'Coral':'#ff705e','Rojo':'#ff0000','Carmesí':'#cb173b','Granate':'#82001f',
+  'Burdeos':'#4c0925','Salmón':'#f99e94','Rosa':'#ff89ba','Rosa palo':'#d99ca7',
+  'Rosa pastel':'#eba2e4','Rosa claro':'#ffd5e6','Fucsia':'#ff0088','Magenta':'#ff00ff',
+  'Ciruela':'#732b61','Malva':'#ae79ac','Lila':'#cc9cf5','Lavanda':'#ded4ff',
+  'Morado':'#8622aa','Violeta':'#8125ff','Índigo':'#45148e','Azul marino':'#001750',
+  'Azul':'#0000ff','Azul real':'#264fb7','Azul cielo':'#83c8ff','Azul hielo':'#eaf4ff',
+  'Azul claro':'#b6dafe','Azul acero':'#5986ac','Azul eléctrico':'#0084ff',
+  'Cian':'#00ffff','Turquesa':'#28c9bd','Aguamarina':'#73ffd7','Petróleo':'#00525d',
+  'Verde azulado':'#008080','Menta':'#acf2ce','Jade':'#086751','Esmeralda':'#00b87c',
+  'Verde bosque':'#104629','Verde':'#008000','Verde vivo':'#00ff00','Salvia':'#9ab59e',
+  'Verde claro':'#91e483','Oliva':'#787d1d','Lima':'#b5f200','Pistacho':'#d2f582',
+  'Amarillo':'#ffff00','Limón':'#fff68e','Mostaza':'#c99913','Dorado':'#ffcc00'
+}).map(([name,value])=>[name,rgb(value)]);
+function colorName(value){
+  const [r,g,b]=rgb(value);
+  let min=Infinity,closest='';
+  for(const [name,[red,green,blue]] of colorNames){
+    const distance=2*(r-red)**2+4*(g-green)**2+3*(b-blue)**2;
+    if(distance<min){min=distance;closest=name}
+  }
+  return closest;
+}
+function pairName(pair){return pair.map(colorName).join(' / ')}
 function pairOptions(){
   const controls=['Fondo','Acento'].map((name,i)=>
     `<div class="colorField"><label for="picker${i}">${name}</label>
-    <div><input id="picker${i}" type="color" value="${cfg.pair[i]}" data-color="${i}">
-    <input type="text" maxlength="7" spellcheck="false" aria-label="HEX de ${name}" id="hex${i}" data-hex="${i}" value="${cfg.pair[i].toUpperCase()}"></div></div>`).join('');
+    <div><input id="picker${i}" type="color" value="${cfg.pair[i]}" data-color="${i}" aria-describedby="tone${i}">
+    <label for="picker${i}" id="tone${i}" class="tone" aria-live="polite">${colorName(cfg.pair[i])}</label></div></div>`).join('');
   return `<section class="stack pairs"><h3>Mi pareja de colores</h3>
     <div class="choices">${controls}</div>
     <div class="colorSample between"><strong>Así se verá</strong><span>Empezar</span></div>
     <small>Elige dos colores. La app ajusta el contraste del texto y los controles.</small>
     <div class="between wrap">${btn('swap','Intercambiar')}${btn('savePair','Guardar pareja','secondary')}</div>
     ${cfg.saved.length?'<h3>Mis combinaciones</h3><div>'+cfg.saved.map(([a,b],i)=>
-      `<div class="between saved">${btn('pair:'+i,`<span class="swatch" style="background:linear-gradient(90deg,${a} 50%,${b} 50%)"></span>${a} / ${b}`,'text')}${ib('delPair:'+i,'close','Eliminar pareja '+(i+1))}</div>`).join('')+'</div>':''}
+      `<div class="between saved">${btn('pair:'+i,`<span class="swatch" style="background:linear-gradient(90deg,${a} 50%,${b} 50%)"></span>${pairName([a,b])}`,'text')}${ib('delPair:'+i,'close','Eliminar pareja '+(i+1))}</div>`).join('')+'</div>':''}
     <span id="pairNote" role="status"></span></section>`
 }
-function updateColor(e){
-  const node=e.target, index=node.dataset.color??node.dataset.hex;
-  if(index==null)return;
-  let v=node.value.trim();
-  if(!v.startsWith('#'))v='#'+v;
-  node.setAttribute('aria-invalid',String(!validHex(v)));
-  if(!validHex(v))return;
-  cfg.pair[Number(index)]=v.toLowerCase();
-  $('#picker'+index).value=v;
-  if(node.dataset.color!=null)$('#hex'+index).value=v.toUpperCase();
-  $('#hex'+index).setAttribute('aria-invalid','false');
+document.addEventListener('input',e=>{
+  const node=e.target, index=node.dataset.color;
+  if(index==null||!validHex(node.value))return;
+  cfg.pair[Number(index)]=node.value.toLowerCase();
+  node.closest('.colorField').querySelector('.tone').textContent=colorName(node.value);
   applyPair(cfg.pair);
   persist();
-}
-document.addEventListener('input',updateColor);
-document.addEventListener('change',e=>{
-  const i=e.target.dataset.hex;
-  if(i==null)return;
-  e.target.value=cfg.pair[i].toUpperCase();
-  e.target.setAttribute('aria-invalid','false');
 });
 function changePair(action,i){
   if(action==='savePair'){

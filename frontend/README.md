@@ -11,7 +11,7 @@ Abre [comparar.html](comparar.html) para recorrer cuatro propuestas o [index.htm
 | C | Enfoque con una prioridad y accesos rápidos | Arena |
 | D | Resumen con los menús primero | Océano |
 
-El selector del comparador cambia la pantalla en las cuatro propuestas. Cada ejemplo funciona de forma independiente. Para conservar una pareja, abre la aplicación individual y pulsa Personalizar. Elige un fondo y un acento con los selectores de color o escribe códigos HEX de seis dígitos. Puedes intercambiarlos, guardar varias parejas y volver a aplicarlas. La app deriva el resto de los colores para mantener legibles los controles. El comparador conserva los cambios solo mientras la vista permanece abierta.
+El selector del comparador cambia la pantalla en las cuatro propuestas. Cada ejemplo funciona de forma independiente. Para conservar una pareja, abre la aplicación individual y pulsa Personalizar. Pulsa la muestra o el nombre del fondo y del acento para elegir tus colores. Se muestra el nombre español más cercano y se conserva el tono exacto. Puedes intercambiarlos, guardar varias parejas y volver a aplicarlas. La app deriva el resto de los colores para mantener legibles los controles. El comparador conserva los cambios solo mientras la vista permanece abierta.
 
 Entreno y alimentación permanecen disponibles juntos. Puedes elegir qué aparece primero, el diseño de Hoy, el tamaño del texto, la densidad y el acceso rápido.
 
@@ -19,7 +19,7 @@ Entreno y alimentación permanecen disponibles juntos. Puedes elegir qué aparec
 
 La vista previa se basa en la v3.9.6. Usa una semana de ejemplo de B2. Entreno muestra los ejercicios, series, objetivos de repeticiones, RIR, descansos, calentamiento y abdominales del día. Al empezar, el cronómetro y el volumen se mantienen visibles. El peso movido es la suma de kilos por repeticiones de las series marcadas, excepto calentamientos. Las carreras muestran distancia y tiempo.
 
-En Menús se ven los ingredientes y los gramos de cada plato. El balance es la diferencia entre el objetivo y las kcal de las comidas registradas. Al editar una cantidad se recalculan los nutrientes del plato. Guardar una toma ya registrada actualiza también el total del día.
+En Menús se ven los ingredientes y los gramos de cada plato. La cabecera muestra en grande las kcal ingeridas y el objetivo del día. Debajo de la barra aparece cuánto falta o cuánto se ha superado el objetivo. Al editar una cantidad se recalculan los nutrientes del plato. Guardar una toma ya registrada actualiza también el total del día.
 
 `plan.js` contiene una selección del plan, recetas y composición nutricional de la app. Las porciones iniciales son ejemplos ajustados proporcionalmente al objetivo de la toma. La integración con la calculadora completa, el perfil y las sesiones reales queda pendiente. La sesión, las series, las comidas y la compra se simulan en memoria y se reinician al recargar. El reloj muestra ejemplos sin conectar con Garmin. Solo persisten las preferencias de interfaz en `gymdiet_preview_4_prefs`.
 

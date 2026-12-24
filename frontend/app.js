@@ -101,7 +101,7 @@ function guide(){
  let faq=[['¿Dónde empiezo?','En Hoy, pulsa una fecha. Desde Entreno puedes empezar una sesión y guardar cada serie. En Menús, abre una comida para cambiarla o registrarla.'],['¿Dónde está el registro?','La sesión se apunta dentro de Entreno. Para revisar días anteriores, entra en Más y abre Historial. También puedes fijar Registro en la barra inferior.'],['¿Cómo cambio las vistas?','En Apariencia elige un inicio, la sección prioritaria y el acceso rápido. Siempre puedes volver a los ajustes iniciales.'],['¿Qué significa RIR?','Indica las repeticiones que crees que podrías hacer al terminar la serie. RIR 2 significa que te quedarían dos.'],['¿Cómo funciona el plan?','El plan de ejemplo dura 39 semanas. El bloque de fuerza ocupa las semanas 13 a 17. El calendario muestra una semana de prueba.'],['¿Cómo se lee el balance?','El balance compara las calorías ingeridas con el objetivo diario. Si lo superas, verás el exceso con el signo +. Las barras comparan los gramos anotados con el objetivo de ejemplo.'],['¿Qué se guarda?','Solo se recuerdan las preferencias visuales de esta vista previa en este dispositivo. Los registros de ejemplo se reinician al recargar la página.']];
  return card(faq.map(([q,a],i)=>`<details ${!i?'open':''}><summary>${q}</summary><p>${a}</p></details>`).join(''))
 }
-function profile(){return card(head('Mi plan')+row('go:calendar','calendar','Fuerza','Bloque 2 / Semana 15 de 39')+row('go:style','style','Apariencia',cfg.pair.join(' / '))+row('go:watch','watch','Reloj','Conexiones')+row('go:guide','guide','Ayuda y teoría'))}
+function profile(){return card(head('Mi plan')+row('go:calendar','calendar','Fuerza','Bloque 2 / Semana 15 de 39')+row('go:style','style','Apariencia',pairName(cfg.pair))+row('go:watch','watch','Reloj','Conexiones')+row('go:guide','guide','Ayuda y teoría'))}
 function watch(){return card(head('Garmin Connect')+'<p class="sub">Simulación sin conexión a tu cuenta. En esta vista previa no se solicitan claves.</p>'+row('sync','watch','Simular sincronización','Ver cómo se importaría una carrera')+row('files','record','Importación manual','FIT, CSV, GPX, TCX y XML'))}
 function options(){
  const entries=core().filter(k=>['today','train','food'].includes(k));
@@ -161,7 +161,7 @@ function toast(text){const t=$('#toast');clearTimeout(noticeTimer);t.textContent
 
 function selection(){
  const a={balance:'Resumen',focus:'Enfoque',agenda:'Agenda'};
- return ['Gym Diet v4.0',cfg.pair.join(' / '),a[cfg.layout],'Primero '+names[cfg.first],'Inicio en '+names[cfg.start],'Acceso a '+names[cfg.shortcut],cfg.big?'Texto grande':'Texto normal',cfg.dense?'Compacto':'Espaciado',cfg.macros?'Con macros':'Sin macros',cfg.progress?'Con resumen semanal':'Sin resumen semanal'].join(' / ')
+ return ['Gym Diet v4.0',pairName(cfg.pair),a[cfg.layout],'Primero '+names[cfg.first],'Inicio en '+names[cfg.start],'Acceso a '+names[cfg.shortcut],cfg.big?'Texto grande':'Texto normal',cfg.dense?'Compacto':'Espaciado',cfg.macros?'Con macros':'Sin macros',cfg.progress?'Con resumen semanal':'Sin resumen semanal'].join(' / ')
 }
 function settings(stay=false){modal('Personalizar',options()+btn('apply','Ver mi inicio','primary full'),stay)}
 function persist(){if(example&&window.top!==window.self)return;try{localStorage.setItem(key,JSON.stringify(cfg))}catch{toast('Cambios solo para esta sesión')}}

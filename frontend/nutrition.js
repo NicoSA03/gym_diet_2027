@@ -34,17 +34,20 @@ function dailyTotals(){
 }
 function nutrition(){
   const {goals,logged}=dailyTotals(), left=goals[0]-logged[0];
-  const word=left<0?'por encima del objetivo':left===0?'objetivo alcanzado':'restantes para tu objetivo';
+  const difference=left===0?'Objetivo alcanzado':fmt(Math.abs(left))+' kcal '+(left<0?'por encima del objetivo':'restantes');
   const macros=['Proteína','Carbohidratos','Grasas'].map((m,i)=>{
     const g=goals[i+1],n=logged[i+1];
     return `<div><div class="between"><b>${m}</b><span>${n} / ${g} g</span></div>${bar(n*100/g,['var(--protein)','var(--carb)','var(--fat)'][i])}</div>`;
   }).join('');
   return card(head('Nutrición',page==='food'?btn('go:shop','Compra '+icon('shop',18)):btn('go:food','Ver menús'+icon('right',15)))+
     `<div class="balance" aria-live="polite">
-    <strong>${left<0?'+':''}${fmt(Math.abs(left))} <span>kcal</span></strong>
-    <div>${word}</div></div>
-    ${bar(logged[0]*100/goals[0])}
-    <div class="between consumed"><span>Ingeridas <b>${fmt(logged[0])} kcal</b></span><span>Objetivo <b>${fmt(goals[0])} kcal</b></span></div>
+      <div class="energyTotals">
+        <div>Ingeridas<strong>${fmt(logged[0])} <span>kcal</span></strong></div>
+        <div>Objetivo del día<strong>${fmt(goals[0])} <span>kcal</span></strong></div>
+      </div>
+      ${bar(logged[0]*100/goals[0])}
+      <div class="difference">${difference}</div>
+    </div>
     ${cfg.macros?'<div class="macro line">'+macros+'</div>':''}`,'nutrition');
 }
 function mealRow(i,full=false){
