@@ -1,5 +1,5 @@
-// Service worker de «Junio 2027», versión 506c9374 (lo genera menu/pwa.py)
-const V = "junio2027-506c9374";
+// Service worker de «Junio 2027», versión de49a502 (lo genera menu/pwa.py)
+const V = "junio2027-de49a502";
 const BASE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./catalogo.json",
               "./vendor/quagga.min.js"];
 

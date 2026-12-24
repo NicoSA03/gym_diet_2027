@@ -41,7 +41,7 @@ ok(M.tipoDieta(m1, "2026-12-21", SES, PLAN) === "B" && M.tipoDieta(m1, "2026-12-
    "la dieta del lunes y el martes sigue a la sesión");
 ok(M.tipoDieta(m1, "2026-12-14", SES, PLAN) === "A", "la dieta de semanas anteriores no cambia");
 
-// 3. el viernes no cambia de dieta aunque se mueva su sesión
+// 3. el viernes con carrera es carrera y turno (F)
 const m2 = M.mover(v, "2026-12-23", 3, 4, PLAN);   // jueves (carrera) con viernes (fuerza)
 ok(M.tipoDieta(m2, "2026-12-24", SES, PLAN) === "A", "el jueves con la fuerza del viernes es día A");
 ok(M.tipoDieta(m2, "2026-12-25", SES, PLAN) === "F", "el viernes con carrera es carrera y turno (F)");

@@ -40,7 +40,7 @@ HOR = {
       ("15:30","Comida, el grueso","casa"),("17:15","Bolsita de frutos secos","casa"),
       ("18:00","Turno de bar","trabajo"),("21:00","Segunda parada","trabajo"),
       ("01:00","Kit de turno","trabajo"),("04:15","Antes de dormir","casa")],
- "I":[("11:30","Despertar, 7 h de sueño","casa"),("12:00","Pre-carrera","casa"),
+ "I":[("11:30","Despertar, 7 h de sueño","casa"),("12:00","Pre-entreno","casa"),
       ("12:30","Desayuno, el grueso","casa"),("14:00","Carrera","fuera"),
       ("15:30","Comida, el grueso","casa"),("17:15","Bolsita de frutos secos","casa"),
       ("18:00","Turno de bar","trabajo"),("21:00","Segunda parada","trabajo"),
