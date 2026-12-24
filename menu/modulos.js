@@ -154,13 +154,13 @@ const MODULOS = (function(){
   // tipoDieta(mod, fecha, sesiones, dias) -> letra del tipo de día de dieta (A a E).
   //   sesiones = {cod: "fuerza"|"carrera"}; dias = plan de días (por defecto, el de
   //   las claves de `sesiones`). Sin cambios, el tipo de siempre de ese día.
-//   Una sesión de tipo "descanso" da tipo E.
+  //   Una sesión de tipo "descanso" da tipo E.
   function tipoDieta(mod, fecha, sesiones, dias){
     const k = diaSemana(fecha), nat = TIPO_NATURAL[k];
     if(FIJOS.indexOf(k) >= 0 || !sesiones) return nat;
     const plan = dias || Object.keys(sesiones).map(cod => ({cod}));
     // con el plan de siempre sale lo mismo que TIPO_NATURAL; se calcula igual para
-    // que una sesión marcada como "descanso" (rutina propia, v3.9.8) coma como descanso
+    // que una sesión marcada como "descanso" (un plan de rutina propia que deja el día libre) coma como descanso
     const o = ordenDe(mod, fecha, plan) || natural(plan);
     if(o[k] === null) return k === 6 ? nat : "E";
     const t = sesiones[o[k]];
@@ -205,7 +205,7 @@ const MODULOS = (function(){
       const nuevos = p.comunes.filter(x => !ya || ya.comunes.indexOf(x) < 0);
       if(!nuevos.length) return;
       out.push(NOMBRES[p.a] + " y " + NOMBRES[p.b].toLowerCase() + " cargan seguido " + lista(nuevos)
-               + ": más fatiga en ese músculo. Si lo notas, baja una serie o el peso.");
+               + ": más fatiga en " + (nuevos.length > 1 ? "esos músculos" : "ese músculo") + ". Si lo notas, baja una serie o el peso.");
     });
     return out;
   }

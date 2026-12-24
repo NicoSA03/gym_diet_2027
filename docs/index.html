@@ -473,6 +473,8 @@ body{padding-top:0;padding-bottom:calc(72px + env(safe-area-inset-bottom));font-
   text-transform:uppercase;color:var(--ink-3);text-align:center;padding:12px 9px;background:none;
   border:1px dashed var(--line-2);border-radius:var(--r);margin-top:2px;cursor:pointer;transition:all .12s}
 .finde[aria-selected="true"]{background:var(--accent);border:1px solid var(--accent);color:#FFFFFF}
+.finde[hidden]{display:none}
+#mover-cuerpo .hq-op:disabled{opacity:.45;cursor:default}
 .descanso{padding:30px 20px;text-align:center;display:flex;flex-direction:column;gap:6px}
 .descanso h3{font-size:21px;font-weight:700;letter-spacing:-.015em}
 
@@ -1485,7 +1487,7 @@ body{padding-top:0;padding-bottom:calc(72px + env(safe-area-inset-bottom));font-
 </main>
 <nav class="appnav"><div class="tiras" id="appnav"></div></nav>
 <div class="sello">
-  versión 6ad52f0d, 24 de diciembre de 2026
+  versión 1d7ed29e, 24 de diciembre de 2026
 </div>
 <script>
 
@@ -1633,6 +1635,10 @@ const PLAZOS = (function(){
   const corta = s => { const p = s.split("-").map(Number); return p[2] + " " + MES[p[1]-1]; };
   const conComa = x => String(x).replace(".", ",");
   const planDe = plan => (plan && plan.dias && plan.dias.length) ? plan.dias : PLAN.dias;
+  // v3.9.7: una sesión puede caer en cualquier día (slot, 0 = lunes a 6 = domingo).
+  // Sin slot, la sesión i del plan es la del día i, como siempre.
+  const slotDe = (d, i) => (typeof d.slot === "number") ? d.slot : i;
+  function enDia(plan, k){ const ds = planDe(plan); for(let i = 0; i < ds.length; i++) if(slotDe(ds[i], i) === k) return ds[i]; return null; }
   const sinTildes = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const ajustesDe = r => (r && r.ajustes) || [];
   // La fecha más tardía de las que no son null
@@ -1660,7 +1666,7 @@ const PLAZOS = (function(){
 
   // Sesión que toca por el día de la semana, o null el fin de semana
   function sesionDeHoy(fecha, plan){
-    const d = planDe(plan)[diaSemana(fecha)];
+    const d = enDia(plan, diaSemana(fecha));
     return d ? d.cod : null;
   }
 
@@ -1704,7 +1710,7 @@ const PLAZOS = (function(){
     const sesion = (r.sesiones || []).filter(s => s.fecha === f)[0];
     const carr = (r.carrera || []).filter(c => c.f === f)[0];
     const natural = sesionDeHoy(f, plan);
-    const tipoNat = natural ? planDe(plan)[diaSemana(f)].tipo : null;
+    const tipoNat = natural ? enDia(plan, diaSemana(f)).tipo : null;
     const explicito = d && d.modo === "otro_plan" && d.sesion ? d.sesion : null;
     // si hay fuerza y carrera el mismo día cuenta una (la que toca ese día)
     let e = null;
@@ -1735,7 +1741,7 @@ const PLAZOS = (function(){
     const lun = lunesDe(lunesIso);
     const arranque = ultimaDe([r.inicio || null, desde || null]);
     const detalle = dias.map((d, i) => ({sesion:d.cod, fecha:null, valor:0, via:null,
-                                          prevista: !arranque || sumaDias(lun, i) >= arranque}));
+                                          prevista: !arranque || sumaDias(lun, slotDe(d, i)) >= arranque}));
     const libre = i => detalle[i].prevista && detalle[i].valor === 0 && detalle[i].fecha === null;
     const idx = cod => dias.findIndex(d => d.cod === cod);
     const pruebas = [];
@@ -1902,12 +1908,15 @@ const PLAZOS = (function(){
     const d0 = r.dias && r.dias[hoy];
     if(d0 && d0.modo) return null;
     const ad = adherencia(r, lun, plan, desde);
-    for(let k = Math.min(diaSemana(hoy), dias.length) - 1; k >= 0; k--){
-      const f = sumaDias(lun, k), s = ad.detalle[k];
+    // de la más reciente a la más antigua, solo las de días anteriores a hoy
+    const antes = dias.map((d, i) => i).filter(i => slotDe(dias[i], i) < diaSemana(hoy))
+                      .sort((a, b) => slotDe(dias[b], b) - slotDe(dias[a], a));
+    for(const i of antes){
+      const k = slotDe(dias[i], i), f = sumaDias(lun, k), s = ad.detalle[i];
       if(!s.prevista || s.valor !== 0 || s.fecha !== null) continue;
       const dd = r.dias && r.dias[f];
       if(dd && (dd.modo === "descanso" || dd.modo === "otra")) continue;
-      const cod = s.sesion, nombre = dias[k].n;
+      const cod = s.sesion, nombre = dias[i].n;
       const hubo = (r.sesiones || []).some(x => x.fecha === f) || (r.carrera || []).some(x => x.f === f);
       return {
         tipo:"recuperar",
@@ -2514,35 +2523,42 @@ const MIS_PLATOS = (function(){
           cambio, ponCambio, quitaCambio, cambiosParaCopia, recuperaCambios};
 })();
 
-// Dieta y entreno modulares (v3.9.4). Sin pantalla: solo la cuenta.
-// La verificación está en menu/ver_modulos.py.
+// Dieta y entreno modulares (v3.9.4; cualquier día de la semana desde la v3.9.7).
+// Sin pantalla: solo la cuenta. La verificación está en menu/ver_modulos.py.
 //
 // Qué hace:
 //   1. Dice qué partes de la app usa cada persona: entreno y dieta, solo entreno
 //      o solo dieta (usa).
-//   2. Permite mover las sesiones entre los días de lunes a viernes, desde una
-//      semana en adelante; las semanas anteriores siguen con el orden que tenían
-//      (aplicar, mover, restablecer).
+//   2. Permite mover las sesiones a cualquier día de la semana, también al sábado
+//      y al domingo, desde una semana en adelante. Nunca se pierde una sesión: solo
+//      cambian de día, así que la semana sigue teniendo las mismas. Las semanas
+//      anteriores siguen con el orden que tenían (aplicar, mover, restablecer).
 //   3. Dice qué tipo de día de dieta toca cada fecha según la sesión que cae ese
-//      día (tipoDieta): de lunes a jueves, fuerza es tipo A y carrera tipo B; el
-//      viernes, el sábado y el domingo no cambian porque manda el turno o el descanso.
+//      día (tipoDieta): fuerza es tipo A, carrera tipo B y sin sesión tipo E
+//      (descanso). El viernes y el sábado no cambian porque manda el turno.
+//   4. Avisa cuando el orden nuevo carga el mismo músculo en días seguidos y el
+//      plan no lo hacía (avisos). El domingo y el lunes también cuentan como seguidos.
 // Reglas fijas:
 //   Nunca modifica lo que recibe: mover, restablecer y conUso devuelven una copia.
 //   Quien llama decide si la guarda en localStorage (clave modulos_v1).
 //   Sin nada guardado todo queda como en el plan: mismo orden y misma dieta.
-//   Si lo guardado no encaja con el plan (otro número de sesiones, códigos que no
-//   existen), se ignora y se usa el plan tal cual.
+//   Si lo guardado no encaja con el plan (códigos repetidos o que no existen), se
+//   ignora y se usa el plan tal cual.
 //   Las fechas son texto AAAA-MM-DD.
 // Formato guardado: {v:1, uso:"ambos"|"entreno"|"dieta",
-//                    cambios:[{desde:"AAAA-MM-DD" (un lunes), orden:["L","X","M","J","V"]}]}
-//   orden[i] es el código de la sesión que se hace el día i (0 = lunes).
+//                    cambios:[{desde:"AAAA-MM-DD" (un lunes), orden:[7 códigos o null]}]}
+//   orden[i] es el código de la sesión que se hace el día i (0 = lunes, 6 = domingo)
+//   o null si ese día no hay sesión. Los guardados de la v3.9.4 tienen 5 huecos y se
+//   leen como si sábado y domingo fueran null.
 
 const MODULOS = (function(){
   const CLAVE = "modulos_v1";
   const USOS = ["ambos", "entreno", "dieta"];
   const NOMBRES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
   const TIPO_NATURAL = ["A", "B", "A", "B", "C", "D", "E"];   // tipo de día de dieta, 0 = lunes
-  const HUECOS_LIBRES = 4;   // de lunes a jueves la dieta sigue a la sesión; viernes en adelante, no
+  const FIJOS = [4, 5];   // viernes y sábado: manda el turno, la dieta no sigue a la sesión
+  const PIERNA_CARRERA = ["Cuádriceps", "Isquios", "Gemelo"];   // lo que carga una carrera
+  const PRINCIPALES = ["T1", "T2"];   // los ejercicios que cuentan para la fatiga
 
   const esFecha = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
   const z2 = n => String(n).padStart(2, "0");
@@ -2551,8 +2567,12 @@ const MODULOS = (function(){
   const diaSemana = s => (deIso(s).getDay() + 6) % 7;
   const lunesDe = s => { const d = deIso(s); d.setDate(d.getDate() - diaSemana(s)); return iso(d); };
   const clon = o => JSON.parse(JSON.stringify(o));
+  const slotDe = (d, i) => (typeof d.slot === "number") ? d.slot : i;
 
   function vacio(){ return {v:1, uso:"ambos", cambios:[]}; }
+
+  // 7 huecos: lo que venga con menos se completa con null
+  function siete(o){ const r = o.slice(0, 7); while(r.length < 7) r.push(null); return r; }
 
   // Lo guardado, limpio: nunca falla, como mucho devuelve el vacío
   function normaliza(mod){
@@ -2561,8 +2581,9 @@ const MODULOS = (function(){
     if(USOS.indexOf(mod.uso) >= 0) m.uso = mod.uso;
     if(Array.isArray(mod.cambios)){
       mod.cambios.forEach(c => {
-        if(c && esFecha(c.desde) && Array.isArray(c.orden) && c.orden.every(x => typeof x === "string"))
-          m.cambios.push({desde: lunesDe(c.desde), orden: c.orden.slice()});
+        if(c && esFecha(c.desde) && Array.isArray(c.orden) && c.orden.length <= 7
+           && c.orden.every(x => x === null || typeof x === "string"))
+          m.cambios.push({desde: lunesDe(c.desde), orden: siete(c.orden)});
       });
       m.cambios.sort((a, b) => a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0);
     }
@@ -2581,76 +2602,145 @@ const MODULOS = (function(){
   function usa(mod, parte){ const u = normaliza(mod).uso; return u === "ambos" || u === parte; }
   function conUso(mod, uso){ const m = normaliza(mod); if(USOS.indexOf(uso) >= 0) m.uso = uso; return m; }
 
-  // true si orden es una reordenación exacta de los códigos del plan
-  function encaja(orden, dias){
-    if(!Array.isArray(orden) || orden.length !== dias.length) return false;
-    const a = orden.slice().sort(), b = dias.map(d => d.cod).sort();
-    return a.every((x, i) => x === b[i]);
+  // El orden de siempre: cada sesión en su día
+  function natural(dias){
+    const o = siete([]);
+    dias.forEach((d, i) => { const k = slotDe(d, i); if(k >= 0 && k < 7) o[k] = d.cod; });
+    return o;
   }
 
-  // Orden que vale la semana de `fecha`, o null si es el del plan
+  // true si orden pone cada sesión del plan exactamente una vez
+  function encaja(orden, dias){
+    if(!Array.isArray(orden) || orden.length !== 7) return false;
+    const a = orden.filter(x => x !== null).sort(), b = dias.map(d => d.cod).sort();
+    return a.length === b.length && a.every((x, i) => x === b[i]);
+  }
+  const igual = (a, b) => a.every((x, i) => x === b[i]);
+
+  // Orden de 7 huecos que vale la semana de `fecha`, o null si es el del plan
   function ordenDe(mod, fecha, dias){
     const m = normaliza(mod), lun = esFecha(fecha) ? lunesDe(fecha) : null;
     let o = null;
     m.cambios.forEach(c => { if(!lun || c.desde <= lun) o = c.orden; });
     if(!o || !encaja(o, dias)) return null;
-    return dias.every((d, i) => d.cod === o[i]) ? null : o;
+    return igual(o, natural(dias)) ? null : o.slice();
   }
 
-  // aplicar(dias, mod, fecha) -> copia de dias con las sesiones en su día de esa semana.
-  //   Cada sesión conserva su código (cod) y su contenido; cambia `dia` (el nombre
-  //   del día en que cae) y se añade `natural` con el código del día de siempre.
-  //   Sin fecha, vale el último cambio guardado.
+  // aplicar(dias, mod, fecha) -> copia de dias. Sin cambios, igual que el plan.
+  //   Con cambios, las sesiones van ordenadas por el día en que caen y cada una lleva
+  //   `slot` (0 = lunes a 6 = domingo), `dia` (el nombre de ese día) y `natural`
+  //   (el código de la sesión que ese día tenía en el plan, o null). Conserva su
+  //   código (cod) y su contenido. Sin fecha, vale el último cambio guardado.
   function aplicar(dias, mod, fecha){
     const base = clon(dias || []);
     const o = ordenDe(mod, fecha, base);
     if(!o) return base;
-    return o.map((cod, i) => {
+    const nat = natural(base), out = [];
+    o.forEach((cod, k) => {
+      if(cod === null) return;
       const d = clon(base.filter(x => x.cod === cod)[0]);
-      d.natural = base[i].cod;
-      if(i < NOMBRES.length) d.dia = NOMBRES[i];
-      return d;
+      d.slot = k; d.dia = NOMBRES[k]; d.natural = nat[k];
+      out.push(d);
     });
+    return out;
   }
 
-  // mover(mod, fecha, i, j, dias) -> copia con las sesiones de los días i y j
-  //   (0 = lunes, hasta 4 = viernes) intercambiadas desde la semana de `fecha`.
+  // enDia(diasAplicados, k) -> la sesión que cae el día k (0 = lunes) o null
+  function enDia(dias, k){
+    const ds = dias || [];
+    for(let i = 0; i < ds.length; i++) if(slotDe(ds[i], i) === k) return ds[i];
+    return null;
+  }
+
+  // mover(mod, fecha, i, j, dias) -> copia con lo que hay los días i y j
+  //   (0 = lunes, 6 = domingo) intercambiado desde la semana de `fecha`. Un día sin
+  //   sesión también vale: así se pasa una sesión a un día libre.
   function mover(mod, fecha, i, j, dias){
-    const m = normaliza(mod), n = (dias || []).length;
-    if(!esFecha(fecha) || !(i >= 0 && i < n && j >= 0 && j < n) || i === j) return m;
-    const o = (ordenDe(m, fecha, dias) || dias.map(d => d.cod)).slice();
+    const m = normaliza(mod);
+    if(!esFecha(fecha) || !(i >= 0 && i < 7 && j >= 0 && j < 7) || i === j || !(dias || []).length) return m;
+    const o = ordenDe(m, fecha, dias) || natural(dias);
     const t = o[i]; o[i] = o[j]; o[j] = t;
     return conOrden(m, fecha, o, dias);
   }
 
   // restablecer(mod, fecha, dias) -> copia con el orden del plan desde la semana de `fecha`
   function restablecer(mod, fecha, dias){
-    return esFecha(fecha) ? conOrden(normaliza(mod), fecha, dias.map(d => d.cod), dias) : normaliza(mod);
+    return esFecha(fecha) ? conOrden(normaliza(mod), fecha, natural(dias), dias) : normaliza(mod);
   }
 
   function conOrden(m, fecha, o, dias){
     const lun = lunesDe(fecha);
     m.cambios = m.cambios.filter(c => c.desde < lun);
-    const antes = ordenDe(m, lun, dias) || dias.map(d => d.cod);
-    if(!antes.every((x, i) => x === o[i])) m.cambios.push({desde: lun, orden: o});
+    const antes = ordenDe(m, lun, dias) || natural(dias);
+    if(!igual(antes, o)) m.cambios.push({desde: lun, orden: o});
     return m;
   }
 
   // tipoDieta(mod, fecha, sesiones, dias) -> letra del tipo de día de dieta (A a E).
   //   sesiones = {cod: "fuerza"|"carrera"}; dias = plan de días (por defecto, el de
   //   las claves de `sesiones`). Sin cambios, el tipo de siempre de ese día.
+  //   Una sesión de tipo "descanso" da tipo E.
   function tipoDieta(mod, fecha, sesiones, dias){
     const k = diaSemana(fecha), nat = TIPO_NATURAL[k];
-    if(k >= HUECOS_LIBRES || !sesiones) return nat;
+    if(FIJOS.indexOf(k) >= 0 || !sesiones) return nat;
     const plan = dias || Object.keys(sesiones).map(cod => ({cod}));
-    const o = ordenDe(mod, fecha, plan);
-    if(!o) return nat;
+    // con el plan de siempre sale lo mismo que TIPO_NATURAL; se calcula igual para
+    // que una sesión marcada como "descanso" (un plan de rutina propia que deja el día libre) coma como descanso
+    const o = ordenDe(mod, fecha, plan) || natural(plan);
+    if(o[k] === null) return k === 6 ? nat : "E";
     const t = sesiones[o[k]];
-    return t === "fuerza" ? "A" : t === "carrera" ? "B" : nat;
+    return t === "fuerza" ? "A" : t === "carrera" ? "B" : t === "descanso" ? "E" : nat;
+  }
+
+  // Músculos que carga una sesión: los de sus ejercicios principales, o la pierna si es carrera
+  function musculos(d, ej){
+    if(!d) return [];
+    if(d.tipo === "carrera") return PIERNA_CARRERA.slice();
+    const out = [];
+    (d.ej || []).forEach(x => {
+      if(PRINCIPALES.indexOf(x[0]) < 0) return;
+      ((ej && ej[x[1]] && ej[x[1]].m) || []).forEach(mu => { if(out.indexOf(mu) < 0) out.push(mu); });
+    });
+    return out;
+  }
+  // [{a, b, comunes}] de días seguidos que cargan algún músculo igual
+  function seguidos(o, porCod, ej){
+    const r = [];
+    for(let k = 0; k < 7; k++){
+      const b = (k + 1) % 7;   // el domingo va seguido del lunes de la semana siguiente
+      if(o[k] === null || o[b] === null) continue;
+      const ma = musculos(porCod[o[k]], ej), mb = musculos(porCod[o[b]], ej);
+      const c = ma.filter(x => mb.indexOf(x) >= 0);
+      if(c.length) r.push({a:k, b, comunes:c});
+    }
+    return r;
+  }
+
+  // avisos(dias, mod, fecha, ej) -> lista de frases. Vacía si el orden de esa semana es
+  //   el del plan o si no junta nada que el plan no juntara ya.
+  //   ej = {nombre: {m:[músculos]}} (los ejercicios del plan).
+  function avisos(dias, mod, fecha, ej){
+    const o = ordenDe(mod, fecha, dias || []);
+    if(!o) return [];
+    const porCod = {}; dias.forEach(d => { porCod[d.cod] = d; });
+    const nat = natural(dias), out = [];
+    const antes = seguidos(nat, porCod, ej);
+    seguidos(o, porCod, ej).forEach(p => {
+      const ya = antes.filter(q => q.a === p.a)[0];
+      const nuevos = p.comunes.filter(x => !ya || ya.comunes.indexOf(x) < 0);
+      if(!nuevos.length) return;
+      out.push(NOMBRES[p.a] + " y " + NOMBRES[p.b].toLowerCase() + " cargan seguido " + lista(nuevos)
+               + ": más fatiga en " + (nuevos.length > 1 ? "esos músculos" : "ese músculo") + ". Si lo notas, baja una serie o el peso.");
+    });
+    return out;
+  }
+  function lista(xs){
+    const t = xs.map(x => x.toLowerCase());
+    return t.length > 1 ? t.slice(0, -1).join(", ") + " y " + t[t.length - 1] : t[0];
   }
 
   return {CLAVE, NOMBRES, TIPO_NATURAL, vacio, normaliza, lee, guarda, usa, conUso,
-          ordenDe, aplicar, mover, restablecer, tipoDieta};
+          ordenDe, aplicar, enDia, mover, restablecer, tipoDieta, avisos};
 })();
 if (typeof module !== "undefined") module.exports = MODULOS;
 
@@ -2808,7 +2898,8 @@ function pesoDe(f){ const r = regCache(); let p = null; ((r && r.peso) || []).fo
 function sesionDeTipo(t, f){
   const k = (deIso(f).getDay()+6)%7;
   const orden = MODULOS.ordenDe(modulos(), f, Object.keys(M.sesiones).map(cod=>({cod})));
-  if(t === tipoAuto(f)) return orden && k<5 ? orden[k] : undefined;
+  // el sábado la comida es la del turno: aunque le pases una sesión, no cuenta en la dieta
+  if(t === tipoAuto(f)) return orden ? (k===5 ? null : orden[k]) : undefined;
   const nat = (orden || ["L","M","X","J","V"])[k];
   return t==="A" ? (nat==="L"||nat==="X" ? nat : "L") : t==="B" ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
 }
@@ -4172,6 +4263,10 @@ const PLAZOS = (function(){
   const corta = s => { const p = s.split("-").map(Number); return p[2] + " " + MES[p[1]-1]; };
   const conComa = x => String(x).replace(".", ",");
   const planDe = plan => (plan && plan.dias && plan.dias.length) ? plan.dias : PLAN.dias;
+  // v3.9.7: una sesión puede caer en cualquier día (slot, 0 = lunes a 6 = domingo).
+  // Sin slot, la sesión i del plan es la del día i, como siempre.
+  const slotDe = (d, i) => (typeof d.slot === "number") ? d.slot : i;
+  function enDia(plan, k){ const ds = planDe(plan); for(let i = 0; i < ds.length; i++) if(slotDe(ds[i], i) === k) return ds[i]; return null; }
   const sinTildes = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const ajustesDe = r => (r && r.ajustes) || [];
   // La fecha más tardía de las que no son null
@@ -4199,7 +4294,7 @@ const PLAZOS = (function(){
 
   // Sesión que toca por el día de la semana, o null el fin de semana
   function sesionDeHoy(fecha, plan){
-    const d = planDe(plan)[diaSemana(fecha)];
+    const d = enDia(plan, diaSemana(fecha));
     return d ? d.cod : null;
   }
 
@@ -4243,7 +4338,7 @@ const PLAZOS = (function(){
     const sesion = (r.sesiones || []).filter(s => s.fecha === f)[0];
     const carr = (r.carrera || []).filter(c => c.f === f)[0];
     const natural = sesionDeHoy(f, plan);
-    const tipoNat = natural ? planDe(plan)[diaSemana(f)].tipo : null;
+    const tipoNat = natural ? enDia(plan, diaSemana(f)).tipo : null;
     const explicito = d && d.modo === "otro_plan" && d.sesion ? d.sesion : null;
     // si hay fuerza y carrera el mismo día cuenta una (la que toca ese día)
     let e = null;
@@ -4274,7 +4369,7 @@ const PLAZOS = (function(){
     const lun = lunesDe(lunesIso);
     const arranque = ultimaDe([r.inicio || null, desde || null]);
     const detalle = dias.map((d, i) => ({sesion:d.cod, fecha:null, valor:0, via:null,
-                                          prevista: !arranque || sumaDias(lun, i) >= arranque}));
+                                          prevista: !arranque || sumaDias(lun, slotDe(d, i)) >= arranque}));
     const libre = i => detalle[i].prevista && detalle[i].valor === 0 && detalle[i].fecha === null;
     const idx = cod => dias.findIndex(d => d.cod === cod);
     const pruebas = [];
@@ -4441,12 +4536,15 @@ const PLAZOS = (function(){
     const d0 = r.dias && r.dias[hoy];
     if(d0 && d0.modo) return null;
     const ad = adherencia(r, lun, plan, desde);
-    for(let k = Math.min(diaSemana(hoy), dias.length) - 1; k >= 0; k--){
-      const f = sumaDias(lun, k), s = ad.detalle[k];
+    // de la más reciente a la más antigua, solo las de días anteriores a hoy
+    const antes = dias.map((d, i) => i).filter(i => slotDe(dias[i], i) < diaSemana(hoy))
+                      .sort((a, b) => slotDe(dias[b], b) - slotDe(dias[a], a));
+    for(const i of antes){
+      const k = slotDe(dias[i], i), f = sumaDias(lun, k), s = ad.detalle[i];
       if(!s.prevista || s.valor !== 0 || s.fecha !== null) continue;
       const dd = r.dias && r.dias[f];
       if(dd && (dd.modo === "descanso" || dd.modo === "otra")) continue;
-      const cod = s.sesion, nombre = dias[k].n;
+      const cod = s.sesion, nombre = dias[i].n;
       const hubo = (r.sesiones || []).some(x => x.fecha === f) || (r.carrera || []).some(x => x.f === f);
       return {
         tipo:"recuperar",
@@ -4602,35 +4700,42 @@ const PLAZOS = (function(){
 })();
 if (typeof module !== "undefined") module.exports = PLAZOS;
 
-// Dieta y entreno modulares (v3.9.4). Sin pantalla: solo la cuenta.
-// La verificación está en menu/ver_modulos.py.
+// Dieta y entreno modulares (v3.9.4; cualquier día de la semana desde la v3.9.7).
+// Sin pantalla: solo la cuenta. La verificación está en menu/ver_modulos.py.
 //
 // Qué hace:
 //   1. Dice qué partes de la app usa cada persona: entreno y dieta, solo entreno
 //      o solo dieta (usa).
-//   2. Permite mover las sesiones entre los días de lunes a viernes, desde una
-//      semana en adelante; las semanas anteriores siguen con el orden que tenían
-//      (aplicar, mover, restablecer).
+//   2. Permite mover las sesiones a cualquier día de la semana, también al sábado
+//      y al domingo, desde una semana en adelante. Nunca se pierde una sesión: solo
+//      cambian de día, así que la semana sigue teniendo las mismas. Las semanas
+//      anteriores siguen con el orden que tenían (aplicar, mover, restablecer).
 //   3. Dice qué tipo de día de dieta toca cada fecha según la sesión que cae ese
-//      día (tipoDieta): de lunes a jueves, fuerza es tipo A y carrera tipo B; el
-//      viernes, el sábado y el domingo no cambian porque manda el turno o el descanso.
+//      día (tipoDieta): fuerza es tipo A, carrera tipo B y sin sesión tipo E
+//      (descanso). El viernes y el sábado no cambian porque manda el turno.
+//   4. Avisa cuando el orden nuevo carga el mismo músculo en días seguidos y el
+//      plan no lo hacía (avisos). El domingo y el lunes también cuentan como seguidos.
 // Reglas fijas:
 //   Nunca modifica lo que recibe: mover, restablecer y conUso devuelven una copia.
 //   Quien llama decide si la guarda en localStorage (clave modulos_v1).
 //   Sin nada guardado todo queda como en el plan: mismo orden y misma dieta.
-//   Si lo guardado no encaja con el plan (otro número de sesiones, códigos que no
-//   existen), se ignora y se usa el plan tal cual.
+//   Si lo guardado no encaja con el plan (códigos repetidos o que no existen), se
+//   ignora y se usa el plan tal cual.
 //   Las fechas son texto AAAA-MM-DD.
 // Formato guardado: {v:1, uso:"ambos"|"entreno"|"dieta",
-//                    cambios:[{desde:"AAAA-MM-DD" (un lunes), orden:["L","X","M","J","V"]}]}
-//   orden[i] es el código de la sesión que se hace el día i (0 = lunes).
+//                    cambios:[{desde:"AAAA-MM-DD" (un lunes), orden:[7 códigos o null]}]}
+//   orden[i] es el código de la sesión que se hace el día i (0 = lunes, 6 = domingo)
+//   o null si ese día no hay sesión. Los guardados de la v3.9.4 tienen 5 huecos y se
+//   leen como si sábado y domingo fueran null.
 
 const MODULOS = (function(){
   const CLAVE = "modulos_v1";
   const USOS = ["ambos", "entreno", "dieta"];
   const NOMBRES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
   const TIPO_NATURAL = ["A", "B", "A", "B", "C", "D", "E"];   // tipo de día de dieta, 0 = lunes
-  const HUECOS_LIBRES = 4;   // de lunes a jueves la dieta sigue a la sesión; viernes en adelante, no
+  const FIJOS = [4, 5];   // viernes y sábado: manda el turno, la dieta no sigue a la sesión
+  const PIERNA_CARRERA = ["Cuádriceps", "Isquios", "Gemelo"];   // lo que carga una carrera
+  const PRINCIPALES = ["T1", "T2"];   // los ejercicios que cuentan para la fatiga
 
   const esFecha = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
   const z2 = n => String(n).padStart(2, "0");
@@ -4639,8 +4744,12 @@ const MODULOS = (function(){
   const diaSemana = s => (deIso(s).getDay() + 6) % 7;
   const lunesDe = s => { const d = deIso(s); d.setDate(d.getDate() - diaSemana(s)); return iso(d); };
   const clon = o => JSON.parse(JSON.stringify(o));
+  const slotDe = (d, i) => (typeof d.slot === "number") ? d.slot : i;
 
   function vacio(){ return {v:1, uso:"ambos", cambios:[]}; }
+
+  // 7 huecos: lo que venga con menos se completa con null
+  function siete(o){ const r = o.slice(0, 7); while(r.length < 7) r.push(null); return r; }
 
   // Lo guardado, limpio: nunca falla, como mucho devuelve el vacío
   function normaliza(mod){
@@ -4649,8 +4758,9 @@ const MODULOS = (function(){
     if(USOS.indexOf(mod.uso) >= 0) m.uso = mod.uso;
     if(Array.isArray(mod.cambios)){
       mod.cambios.forEach(c => {
-        if(c && esFecha(c.desde) && Array.isArray(c.orden) && c.orden.every(x => typeof x === "string"))
-          m.cambios.push({desde: lunesDe(c.desde), orden: c.orden.slice()});
+        if(c && esFecha(c.desde) && Array.isArray(c.orden) && c.orden.length <= 7
+           && c.orden.every(x => x === null || typeof x === "string"))
+          m.cambios.push({desde: lunesDe(c.desde), orden: siete(c.orden)});
       });
       m.cambios.sort((a, b) => a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0);
     }
@@ -4669,76 +4779,145 @@ const MODULOS = (function(){
   function usa(mod, parte){ const u = normaliza(mod).uso; return u === "ambos" || u === parte; }
   function conUso(mod, uso){ const m = normaliza(mod); if(USOS.indexOf(uso) >= 0) m.uso = uso; return m; }
 
-  // true si orden es una reordenación exacta de los códigos del plan
-  function encaja(orden, dias){
-    if(!Array.isArray(orden) || orden.length !== dias.length) return false;
-    const a = orden.slice().sort(), b = dias.map(d => d.cod).sort();
-    return a.every((x, i) => x === b[i]);
+  // El orden de siempre: cada sesión en su día
+  function natural(dias){
+    const o = siete([]);
+    dias.forEach((d, i) => { const k = slotDe(d, i); if(k >= 0 && k < 7) o[k] = d.cod; });
+    return o;
   }
 
-  // Orden que vale la semana de `fecha`, o null si es el del plan
+  // true si orden pone cada sesión del plan exactamente una vez
+  function encaja(orden, dias){
+    if(!Array.isArray(orden) || orden.length !== 7) return false;
+    const a = orden.filter(x => x !== null).sort(), b = dias.map(d => d.cod).sort();
+    return a.length === b.length && a.every((x, i) => x === b[i]);
+  }
+  const igual = (a, b) => a.every((x, i) => x === b[i]);
+
+  // Orden de 7 huecos que vale la semana de `fecha`, o null si es el del plan
   function ordenDe(mod, fecha, dias){
     const m = normaliza(mod), lun = esFecha(fecha) ? lunesDe(fecha) : null;
     let o = null;
     m.cambios.forEach(c => { if(!lun || c.desde <= lun) o = c.orden; });
     if(!o || !encaja(o, dias)) return null;
-    return dias.every((d, i) => d.cod === o[i]) ? null : o;
+    return igual(o, natural(dias)) ? null : o.slice();
   }
 
-  // aplicar(dias, mod, fecha) -> copia de dias con las sesiones en su día de esa semana.
-  //   Cada sesión conserva su código (cod) y su contenido; cambia `dia` (el nombre
-  //   del día en que cae) y se añade `natural` con el código del día de siempre.
-  //   Sin fecha, vale el último cambio guardado.
+  // aplicar(dias, mod, fecha) -> copia de dias. Sin cambios, igual que el plan.
+  //   Con cambios, las sesiones van ordenadas por el día en que caen y cada una lleva
+  //   `slot` (0 = lunes a 6 = domingo), `dia` (el nombre de ese día) y `natural`
+  //   (el código de la sesión que ese día tenía en el plan, o null). Conserva su
+  //   código (cod) y su contenido. Sin fecha, vale el último cambio guardado.
   function aplicar(dias, mod, fecha){
     const base = clon(dias || []);
     const o = ordenDe(mod, fecha, base);
     if(!o) return base;
-    return o.map((cod, i) => {
+    const nat = natural(base), out = [];
+    o.forEach((cod, k) => {
+      if(cod === null) return;
       const d = clon(base.filter(x => x.cod === cod)[0]);
-      d.natural = base[i].cod;
-      if(i < NOMBRES.length) d.dia = NOMBRES[i];
-      return d;
+      d.slot = k; d.dia = NOMBRES[k]; d.natural = nat[k];
+      out.push(d);
     });
+    return out;
   }
 
-  // mover(mod, fecha, i, j, dias) -> copia con las sesiones de los días i y j
-  //   (0 = lunes, hasta 4 = viernes) intercambiadas desde la semana de `fecha`.
+  // enDia(diasAplicados, k) -> la sesión que cae el día k (0 = lunes) o null
+  function enDia(dias, k){
+    const ds = dias || [];
+    for(let i = 0; i < ds.length; i++) if(slotDe(ds[i], i) === k) return ds[i];
+    return null;
+  }
+
+  // mover(mod, fecha, i, j, dias) -> copia con lo que hay los días i y j
+  //   (0 = lunes, 6 = domingo) intercambiado desde la semana de `fecha`. Un día sin
+  //   sesión también vale: así se pasa una sesión a un día libre.
   function mover(mod, fecha, i, j, dias){
-    const m = normaliza(mod), n = (dias || []).length;
-    if(!esFecha(fecha) || !(i >= 0 && i < n && j >= 0 && j < n) || i === j) return m;
-    const o = (ordenDe(m, fecha, dias) || dias.map(d => d.cod)).slice();
+    const m = normaliza(mod);
+    if(!esFecha(fecha) || !(i >= 0 && i < 7 && j >= 0 && j < 7) || i === j || !(dias || []).length) return m;
+    const o = ordenDe(m, fecha, dias) || natural(dias);
     const t = o[i]; o[i] = o[j]; o[j] = t;
     return conOrden(m, fecha, o, dias);
   }
 
   // restablecer(mod, fecha, dias) -> copia con el orden del plan desde la semana de `fecha`
   function restablecer(mod, fecha, dias){
-    return esFecha(fecha) ? conOrden(normaliza(mod), fecha, dias.map(d => d.cod), dias) : normaliza(mod);
+    return esFecha(fecha) ? conOrden(normaliza(mod), fecha, natural(dias), dias) : normaliza(mod);
   }
 
   function conOrden(m, fecha, o, dias){
     const lun = lunesDe(fecha);
     m.cambios = m.cambios.filter(c => c.desde < lun);
-    const antes = ordenDe(m, lun, dias) || dias.map(d => d.cod);
-    if(!antes.every((x, i) => x === o[i])) m.cambios.push({desde: lun, orden: o});
+    const antes = ordenDe(m, lun, dias) || natural(dias);
+    if(!igual(antes, o)) m.cambios.push({desde: lun, orden: o});
     return m;
   }
 
   // tipoDieta(mod, fecha, sesiones, dias) -> letra del tipo de día de dieta (A a E).
   //   sesiones = {cod: "fuerza"|"carrera"}; dias = plan de días (por defecto, el de
   //   las claves de `sesiones`). Sin cambios, el tipo de siempre de ese día.
+  //   Una sesión de tipo "descanso" da tipo E.
   function tipoDieta(mod, fecha, sesiones, dias){
     const k = diaSemana(fecha), nat = TIPO_NATURAL[k];
-    if(k >= HUECOS_LIBRES || !sesiones) return nat;
+    if(FIJOS.indexOf(k) >= 0 || !sesiones) return nat;
     const plan = dias || Object.keys(sesiones).map(cod => ({cod}));
-    const o = ordenDe(mod, fecha, plan);
-    if(!o) return nat;
+    // con el plan de siempre sale lo mismo que TIPO_NATURAL; se calcula igual para
+    // que una sesión marcada como "descanso" (un plan de rutina propia que deja el día libre) coma como descanso
+    const o = ordenDe(mod, fecha, plan) || natural(plan);
+    if(o[k] === null) return k === 6 ? nat : "E";
     const t = sesiones[o[k]];
-    return t === "fuerza" ? "A" : t === "carrera" ? "B" : nat;
+    return t === "fuerza" ? "A" : t === "carrera" ? "B" : t === "descanso" ? "E" : nat;
+  }
+
+  // Músculos que carga una sesión: los de sus ejercicios principales, o la pierna si es carrera
+  function musculos(d, ej){
+    if(!d) return [];
+    if(d.tipo === "carrera") return PIERNA_CARRERA.slice();
+    const out = [];
+    (d.ej || []).forEach(x => {
+      if(PRINCIPALES.indexOf(x[0]) < 0) return;
+      ((ej && ej[x[1]] && ej[x[1]].m) || []).forEach(mu => { if(out.indexOf(mu) < 0) out.push(mu); });
+    });
+    return out;
+  }
+  // [{a, b, comunes}] de días seguidos que cargan algún músculo igual
+  function seguidos(o, porCod, ej){
+    const r = [];
+    for(let k = 0; k < 7; k++){
+      const b = (k + 1) % 7;   // el domingo va seguido del lunes de la semana siguiente
+      if(o[k] === null || o[b] === null) continue;
+      const ma = musculos(porCod[o[k]], ej), mb = musculos(porCod[o[b]], ej);
+      const c = ma.filter(x => mb.indexOf(x) >= 0);
+      if(c.length) r.push({a:k, b, comunes:c});
+    }
+    return r;
+  }
+
+  // avisos(dias, mod, fecha, ej) -> lista de frases. Vacía si el orden de esa semana es
+  //   el del plan o si no junta nada que el plan no juntara ya.
+  //   ej = {nombre: {m:[músculos]}} (los ejercicios del plan).
+  function avisos(dias, mod, fecha, ej){
+    const o = ordenDe(mod, fecha, dias || []);
+    if(!o) return [];
+    const porCod = {}; dias.forEach(d => { porCod[d.cod] = d; });
+    const nat = natural(dias), out = [];
+    const antes = seguidos(nat, porCod, ej);
+    seguidos(o, porCod, ej).forEach(p => {
+      const ya = antes.filter(q => q.a === p.a)[0];
+      const nuevos = p.comunes.filter(x => !ya || ya.comunes.indexOf(x) < 0);
+      if(!nuevos.length) return;
+      out.push(NOMBRES[p.a] + " y " + NOMBRES[p.b].toLowerCase() + " cargan seguido " + lista(nuevos)
+               + ": más fatiga en " + (nuevos.length > 1 ? "esos músculos" : "ese músculo") + ". Si lo notas, baja una serie o el peso.");
+    });
+    return out;
+  }
+  function lista(xs){
+    const t = xs.map(x => x.toLowerCase());
+    return t.length > 1 ? t.slice(0, -1).join(", ") + " y " + t[t.length - 1] : t[0];
   }
 
   return {CLAVE, NOMBRES, TIPO_NATURAL, vacio, normaliza, lee, guarda, usa, conUso,
-          ordenDe, aplicar, mover, restablecer, tipoDieta};
+          ordenDe, aplicar, enDia, mover, restablecer, tipoDieta, avisos};
 })();
 if (typeof module !== "undefined") module.exports = MODULOS;
 
@@ -5013,7 +5192,7 @@ const RUTINA = (function(){
 })();
 if(typeof module !== "undefined") module.exports = RUTINA;
 
-let fase = "F0", dia = 0;   // dia: 0-4 de lunes a viernes, -1 el fin de semana (descanso)
+let fase = "F0", dia = 0;   // dia: día de la semana (0 = lunes a 6 = domingo), -1 el fin de semana sin sesión
 
 const el = (t,c,x)=>{const n=document.createElement(t); if(c)n.className=c;
   if(x!==undefined)n.textContent=x; return n;};
@@ -5060,16 +5239,24 @@ const boton = (txt, fn, cl)=>{ const b = el("button", cl || "hq-btn", txt); b.ty
 function pintaDias(){
   const box = $("dias");
   box.replaceChildren();
-  diasEf().forEach((d,i)=>{
+  const sem = diasEf(), libres = [5,6].filter(k=>!MODULOS.enDia(sem,k));
+  if(dia >= 5 && libres.includes(dia)) dia = -1;
+  // De lunes a viernes siempre hay pestaña; sábado y domingo, solo si se les ha pasado una sesión
+  for(let i=0;i<7;i++){
+    const d = MODULOS.enDia(sem, i);
+    if(!d && i>=5) continue;
     const b = el("button","dia-btn");
     b.setAttribute("role","tab");
     b.setAttribute("aria-selected", i===dia?"true":"false");
-    b.append(el("span",null,d.dia.slice(0,3)),
-             el("small",null, d.tipo==="fuerza" ? d.n : d.tipo==="descanso" ? "Libre" : "Carrera"));
+    b.append(el("span",null,MODULOS.NOMBRES[i].slice(0,3)),
+             el("small",null, !d || d.tipo==="descanso" ? "Libre" : d.tipo==="fuerza" ? d.n : "Carrera"));
     b.addEventListener("click", ()=>{ dia=i; render(); });
     box.append(b);
-  });
+  }
+  box.style.gridTemplateColumns = box.children.length > 5 ? "repeat(4,1fr)" : "";
   const fin = $("finde");
+  fin.hidden = !libres.length;
+  if(libres.length) fin.textContent = (libres.length===2 ? "Sábado y domingo" : MODULOS.NOMBRES[libres[0]])+", descanso completo";
   fin.setAttribute("aria-selected", dia<0 ? "true":"false");
   fin.onclick = ()=>{ dia=-1; render(); };
 }
@@ -5077,14 +5264,15 @@ function pintaDias(){
 function pintaSesion(){
   const box = $("sesion");
   box.replaceChildren();
-  if(dia < 0){
+  const d = dia < 0 ? null : MODULOS.enDia(diasEf(), dia), f = E.fases[fase];
+  if(!d){
     const w = (new Date().getDay()+6)%7;
     const c = el("div","descanso");
-    c.append(el("h3",null, w>=5 ? "Hoy descanso" : "Fin de semana, descanso"));
+    c.append(el("h3",null, dia>=0 ? (dia===w ? "Hoy descanso" : MODULOS.NOMBRES[dia]+", descanso")
+      : w>=5 ? "Hoy descanso" : "Fin de semana, descanso"));
     box.append(c);
     return;
   }
-  const d = diasEf()[dia], f = E.fases[fase];
   if(d.tipo==="descanso"){
     const c = el("div","descanso");
     c.append(el("h3",null,"Día libre"), el("p","nota",d.dia), boton("Volver al plan", ()=>vuelvePlan(d.cod)));
@@ -5096,7 +5284,7 @@ function pintaSesion(){
   const izq = el("div");
   izq.append(el("h3",null, d.dia + ": " + d.n), el("p","sub", d.sub));
   // Sin tocar nada se ve la duración del plan (cuenta con las superseries); al editar, la prevista
-  let du = null; try{ du = d.editado ? RUTINA.duracion(d, RUTINA.aplicar(diasDe(hoy()), null)[dia], f.esquema) : null; }catch(e){}
+  let du = null; try{ du = d.editado ? RUTINA.duracion(d, MODULOS.enDia(RUTINA.aplicar(diasDe(hoy()), null), dia), f.esquema) : null; }catch(e){}
   const dur = du ? RUTINA.txtDur(du)
     : d.minCarrera ? (d.calMin + d.minCarrera)+" min"
     : d.cod==="J" ? f.largo[0]+"-"+f.largo[1]+" min" : d.dur;
@@ -5302,7 +5490,7 @@ function panelTiempos(d, f){
   const w = el("div","rut-panel"), g = el("div","hq-form");
   // lo que se ve sin tiempos guardados en este día: solo se guarda lo que cambies
   const sin = leeRut(); delete sin.tiempos[d.cod];
-  let base = d; try{ base = RUTINA.aplicar(diasDe(hoy()), sin)[dia]; }catch(e){}
+  let base = d; try{ base = MODULOS.enDia(RUTINA.aplicar(diasDe(hoy()), sin), dia); }catch(e){}
   const campos = [];
   const campo = (clave, txt, valor, lim, cl)=>{
     const i = entrada(valor); campos.push({clave, i, lim});
@@ -5331,7 +5519,7 @@ function panelTiempos(d, f){
     const x = Object.assign({}, d, {calMin: v.cal != null ? v.cal : base.calMin, minCarrera: v.min != null ? v.min : base.minCarrera});
     if(fuerza){ x.desc = Object.assign({}, base.desc || RUTINA.DESC); RUTINA_TIERS.forEach(t=>{ if(v[t] != null) x.desc[t] = v[t]; }); }
     let m = null, pasa = false;
-    if(fuerza){ const du = RUTINA.duracion(x, RUTINA.aplicar(diasDe(hoy()), null)[dia], f.esquema); m = RUTINA.txtDur(du); pasa = du.pasa; }
+    if(fuerza){ const du = RUTINA.duracion(x, MODULOS.enDia(RUTINA.aplicar(diasDe(hoy()), null), dia), f.esquema); m = RUTINA.txtDur(du); pasa = du.pasa; }
     else { const mm = RUTINA.minutos(x, f.esquema); if(mm != null){ m = mm+" min"; pasa = mm > RUTINA.MAX_MIN; } }
     res.textContent = m == null ? "Duración según el plan" : "Duración prevista "+m;
     if(pasa) res.textContent += ". Pasa de "+RUTINA.MAX_MIN+" min";
@@ -5492,9 +5680,12 @@ function crearPlan(r){
     const a = el("div","avi"); a.append(el("p",null,planRes.motivo), el("p",null,planRes.reajuste)); sal.append(a);
   } else if(planRes){
     const l = el("div","rut-semana");
-    planRes.semana.forEach(s=>{
+    // El plan va por código de sesión: se enseña en el día en que cae ahora cada una
+    const orden = diasDe(hoy()).map(d=>d.cod);
+    planRes.semana.slice().sort((a,b)=>orden.indexOf(a.cod)-orden.indexOf(b.cod)).forEach(s=>{
+      const d = diasDe(hoy()).find(x=>x.cod===s.cod);
       const fl = el("div");
-      fl.append(el("span",null,s.dia), el("b",null, s.p ? s.p.n : "Libre"), el("span",null, s.p ? s.min+" min" : ""));
+      fl.append(el("span",null,d ? d.dia : s.dia), el("b",null, s.p ? s.p.n : "Libre"), el("span",null, s.p ? s.min+" min" : ""));
       l.append(fl);
     });
     sal.append(l, boton("Usar este plan", ()=>{
@@ -5528,20 +5719,23 @@ const lunesDe = s=>{ const d=deIso(s); d.setDate(d.getDate()-(d.getDay()+6)%7); 
 const cortaF = s=>{ const d=deIso(s); return d.getDate()+" "+MES_C[d.getMonth()]; };
 const nfe = n=>Math.round(n).toLocaleString("es-ES");
 const esFecha = s=>typeof s==="string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
-// v3.9.4: las sesiones pueden cambiar de día (menu/modulos.js). diasDe(fecha) es el plan de esa semana,
-// con el índice igual al día de la semana (0 = lunes). El contenido de una sesión se busca por cod.
+// v3.9.4: las sesiones pueden cambiar de día (menu/modulos.js). diasDe(fecha) es el plan de esa semana.
+// Desde la v3.9.7 pueden caer en cualquier día: la de un día se busca con sesionEn (0 = lunes) y
+// nunca por índice. El contenido de una sesión se busca por cod.
 let cacheDias = {};
 function diasDe(f){
   const l = lunesDe(f);
   return cacheDias[l] || (cacheDias[l] = MODULOS.aplicar(E.dias, MODULOS.lee(), l));
 }
-const planDe = f=>({dias: diasDe(f).map(d=>({cod:d.cod, n:d.n, tipo:d.tipo}))});
+const planDe = f=>({dias: diasDe(f).map(d=>({cod:d.cod, n:d.n, tipo:d.tipo, slot:d.slot}))});
+const sesionEn = (f,k)=>MODULOS.enDia(diasDe(f), k);
 const sesionCod = cod=>E.dias.find(x=>x.cod===cod);
-const idxHoy = cod=>diasDe(hoy()).findIndex(x=>x.cod===cod);
+// Día de la semana en que cae hoy la sesión (o -1)
+const idxHoy = cod=>[0,1,2,3,4,5,6].find(k=>{ const d = sesionEn(hoy(), k); return d && d.cod===cod; }) ?? -1;
 // Sesión apuntada hoy: «Lo que toca» sigue a la sesión de hoy aunque se haya movido después
 function codApuntado(d){
-  const w = (new Date().getDay()+6)%7;
-  return d.modo==="plan" && d.sesion && w<5 ? diasDe(hoy())[w].cod : d.sesion;
+  const s = sesionEn(hoy(), (new Date().getDay()+6)%7);
+  return d.modo==="plan" && d.sesion && s ? s.cod : d.sesion;
 }
 
 function leeJ(k){ try{ const t=localStorage.getItem(k); if(t){ const d=JSON.parse(t); if(d) return d; } }catch(e){} return null; }
@@ -5601,7 +5795,7 @@ function pintaPregunta(){
   const box = $("hoyq"); box.replaceChildren();
   if(registroIlegible()){ box.append(el("p","hq-err","No se puede leer el registro: no se guarda nada.")); return; }
   const r = leeReg(), h = hoy(), d = r && r.dias && r.dias[h];
-  const w = (new Date().getDay()+6)%7, semana = diasDe(h), cod = w<5 ? semana[w].cod : null;
+  const w = (new Date().getDay()+6)%7, semana = diasDe(h), toca = sesionEn(h, w), cod = toca ? toca.cod : null;
   if(d && d.modo && !editandoQ){
     const f = el("div","hq-lin");
     f.append(el("span","et","Hoy"), el("b",null,textoDia(d)));
@@ -5619,7 +5813,8 @@ function pintaPregunta(){
     b.addEventListener("click", fn); ops.append(b);
   };
   const m = d && d.modo;
-  op("Lo que toca", cod ? semana[w].n : "Fin de semana", m==="plan", ()=>guardaDia({modo:"plan", sesion:cod}));
+  // un día entre semana que se ha quedado sin sesión (v3.9.7) ya tiene su botón «Descanso»
+  if(toca || w>=5) op("Lo que toca", toca ? toca.n : "Fin de semana", m==="plan", ()=>guardaDia({modo:"plan", sesion:cod}));
   op("Otro entreno", "del plan", subQ==="otro" || m==="otro_plan", ()=>{ subQ = "otro"; pintaPregunta(); });
   op("Otra actividad", null, subQ==="otra" || m==="otra", ()=>{ subQ = "otra"; pintaPregunta(); });
   op("Descanso", null, m==="descanso", ()=>guardaDia({modo:"descanso", sesion:null}));
@@ -5787,7 +5982,8 @@ function sesionDeTipo(t, f){
   const k = (deIso(f).getDay()+6)%7, mod = MODULOS.lee();
   const tipos = E.dias.reduce((o,d)=>{ o[d.cod] = d.tipo; return o; }, {});
   const orden = MODULOS.ordenDe(mod, f, E.dias);
-  if(t === MODULOS.tipoDieta(mod, f, tipos, E.dias)) return orden && k<5 ? orden[k] : undefined;
+  // el sábado la comida es la del turno: aunque le pases una sesión, no cuenta en la dieta
+  if(t === MODULOS.tipoDieta(mod, f, tipos, E.dias)) return orden ? (k===5 ? null : orden[k]) : undefined;
   const nat = (orden || ["L","M","X","J","V"])[k];
   return t==="A" ? (nat==="L"||nat==="X" ? nat : "L") : t==="B" ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
 }
@@ -5842,10 +6038,12 @@ function marcasDia(f, h, ctx){
   const m = {fuerza:!!ctx.ses[f], carrera:!!ctx.car[f], otra: !!(dd && dd.modo==="otra" && dd.act), descanso: !!(dd && dd.modo==="descanso"),
              falta:false, prev:null, ajuste:false, dieta:dietaDe(f, h, ctx)};
   const hecho = m.fuerza || m.carrera || m.otra;
-  if(k<5 && !hecho && !m.descanso){
-    if(f >= h) m.prev = diasDe(f)[k].tipo==="carrera" ? "pc" : "pf";
+  const toca = sesionEn(f, k);
+  if(toca && !hecho && !m.descanso){
+    if(f >= h) m.prev = toca.tipo==="carrera" ? "pc" : "pf";
     else if(esFecha(r.inicio)){
-      const det = adhDe(lunesDe(f), ctx).detalle[k];
+      // el detalle sigue el orden del plan que se le pasa, no el día de la semana
+      const det = adhDe(lunesDe(f), ctx).detalle[diasDe(f).indexOf(toca)];
       if(det && det.prevista && det.valor===0) m.falta = true;
     }
   }
@@ -5921,7 +6119,7 @@ function detalleDia(f, r, h, ctx){
   }
   if(dd && dd.modo==="otra" && dd.act) linea("Otra: "+(dd.act.nombre||"actividad")+", "+dd.act.min+" min, "+dd.act.int);
   if(dd && dd.modo==="descanso") linea("Descanso");
-  if(m.falta) linea("Tocaba "+diasDe(f)[k].n+" y no se hizo.");
+  if(m.falta) linea("Tocaba "+sesionEn(f,k).n+" y no se hizo.");
   if(m.dieta){
     linea("Dieta: "+nfe(m.dieta.kc)+" de "+nfe(m.dieta.obj)+" kcal, proteína "+nfe(m.dieta.p)+" de "+nfe(m.dieta.objP)+" g"+
           (m.dieta.estado ? ", "+({ok:"cumplida", corta:"corta", pasada:"pasada"})[m.dieta.estado] : ""));
@@ -5983,11 +6181,11 @@ function pintaApuntar(c, f, r){
       else{
         apTipo = tipo;
         if(tipo==="entreno"){
-          const toca = k<5 ? diasDe(f)[k] : null;
+          const toca = sesionEn(f, k);
           const nat = toca && toca.tipo==="fuerza" ? toca.cod : E.dias.find(x=>x.tipo==="fuerza").cod;
           apNuevaSesion(r, f, nat); apDur = "";
         } else {
-          const toca = k<5 ? diasDe(f)[k].cod : null;
+          const s = sesionEn(f, k), toca = s ? s.cod : null;
           apCar = {tipo: toca==="M" ? "Calidad" : toca==="J" ? "Tirada larga" : "Rodaje", km:"", min:""};
         }
       }
@@ -6128,7 +6326,7 @@ function pintaCambio(c, f, r, h, ctx, dd){
     }
     c.append(fila); return;
   }
-  const k = (deIso(f).getDay()+6)%7, semana = diasDe(f), cod = k<5 ? semana[k].cod : null;
+  const k = (deIso(f).getDay()+6)%7, semana = diasDe(f), suya = sesionEn(f, k), cod = suya ? suya.cod : null;
   const pasado = f < h, sinSes = !(ctx.ses[f]||[]).length && !(ctx.car[f]||[]).length;
   const manual = pasado && sinSes ? {hecho:true} : {};
   const cuerpo = el("div","hq");
@@ -6141,7 +6339,9 @@ function pintaCambio(c, f, r, h, ctx, dd){
     b.setAttribute("aria-pressed", activo ? "true":"false");
     b.addEventListener("click", fn); ops.append(b);
   };
-  op("Lo que toca", cod ? semana[k].n : "Fin de semana", m==="plan", ()=>guardaCambio(f, Object.assign({modo:"plan", sesion:cod}, manual)));
+  const libre = !suya && k<5;
+  op("Lo que toca", suya ? suya.n : libre ? "Descanso" : "Fin de semana", m==="plan",
+     ()=>guardaCambio(f, libre ? {modo:"descanso", sesion:null} : Object.assign({modo:"plan", sesion:cod}, manual)));
   op("Otro entreno", "del plan", cambSub==="otro" || m==="otro_plan", ()=>{ cambSub = "otro"; pintaCalendario(); });
   op("Otra actividad", null, cambSub==="otra" || m==="otra", ()=>{ cambSub = "otra"; pintaCalendario(); });
   op("Descanso", null, m==="descanso", ()=>guardaCambio(f, {modo:"descanso", sesion:null}));
@@ -6171,7 +6371,7 @@ function pintaV26(){
 window.addEventListener("gd:peso", ()=>{ if(!silencio) pintaV26(); });
 window.addEventListener("gd:registro", ()=>{ if(!silencio) pintaV26(); });
 
-// ---- v3.9.4: cambiar las sesiones de día (lunes a viernes), desde esta semana
+// ---- v3.9.4: cambiar las sesiones de día (cualquiera, desde la v3.9.7), desde esta semana
 let moverSel = null, moverMsg = "";
 function guardaOrden(mod){
   moverSel = null;
@@ -6185,10 +6385,11 @@ function pintaMover(){
   // el sábado y el domingo, la semana que viene.
   const w = (new Date().getDay()+6)%7, finde = w >= 5;
   const h = finde ? sumaDias(lunesDe(hoy()), 7) : hoy(), desde = finde ? 0 : w;
-  box.append(el("p","nota","Toca dos días para intercambiarlos. Vale "+(finde ? "desde el lunes que viene" : "desde hoy")+" y las semanas siguientes, hasta que vuelvas al plan. De lunes a jueves la comida sigue a la sesión."));
-  diasDe(h).forEach((d,i)=>{
+  box.append(el("p","nota","Toca dos días para intercambiarlos, también el fin de semana. Vale "+(finde ? "desde el lunes que viene" : "desde hoy")+" y las semanas siguientes, hasta que vuelvas al plan. La comida de cada día sigue a su entreno; viernes y sábado mantienen la del turno."));
+  MODULOS.NOMBRES.forEach((nombre,i)=>{
+    const d = sesionEn(h, i);
     const b = el("button","hq-op"); b.type = "button";
-    b.append(document.createTextNode(d.dia), el("small",null,d.n));
+    b.append(document.createTextNode(nombre), el("small",null, d ? d.n : "Descanso"));
     b.setAttribute("aria-pressed", moverSel===i ? "true":"false");
     if(i < desde){ b.disabled = true; box.append(b); return; }
     b.addEventListener("click", ()=>{
@@ -6200,18 +6401,23 @@ function pintaMover(){
   if(MODULOS.ordenDe(MODULOS.lee(), h, E.dias)){
     const v = el("button","hq-btn","Volver al plan"); v.type = "button";
     // Si algún día ya pasado de esta semana va movido, volver al plan vale desde el lunes que viene
+    // desde es como mucho viernes: hasta ahí el plan pone E.dias[i] en el día i
     const o = MODULOS.ordenDe(MODULOS.lee(), h, E.dias), limpio = o.slice(0, desde).every((c,i)=>c===E.dias[i].cod);
     const f = limpio ? h : sumaDias(lunesDe(h), 7);
     v.addEventListener("click", ()=>guardaOrden(MODULOS.restablecer(MODULOS.lee(), f, E.dias)));
     box.append(v);
   }
+  MODULOS.avisos(E.dias, MODULOS.lee(), h, E.ej).forEach(t=>{
+    const c = el("div","avi"); c.append(el("p",null,t)); box.append(c);
+  });
+  box.append(el("p","nota","Las sesiones siguen siendo las mismas: solo cambian de día."));
   if(moverMsg) box.append(el("p","nota",moverMsg));
 }
 window.addEventListener("gd:modulos", ()=>{ cacheDias = {}; render(); });
 
 function render(){ pintaMover(); pintaFases(); pintaDias(); pintaSesion(); pintaKm(); pintaMis(); pintaV26(); }
 
-// Al abrir: el día de hoy (sábado y domingo, descanso) y el bloque que toca hoy
+// Al abrir: el día de hoy (sábado y domingo sin sesión, descanso) y el bloque que toca hoy
 // según la fecha de inicio del Registro (misma cuenta que menu/a6.js). Sin fecha
 // o fuera del ciclo, el bloque que dejaste elegido a mano.
 function faseDeHoy(){
@@ -6229,7 +6435,7 @@ try{
   const f = lee("e_fase"); if(f && E.fases[f]) fase = f;
 }catch(e){}
 try{ const h = faseDeHoy(); if(h) fase = h; }catch(e){}
-{ const w = (new Date().getDay()+6)%7; dia = w < 5 ? w : -1;
+{ const w = (new Date().getDay()+6)%7; dia = w < 5 || sesionEn(hoy(), w) ? w : -1;
   try{ const r = leeReg(), d = r && r.dias && r.dias[hoy()]; const i = d && (d.modo==="plan" || d.modo==="otro_plan") ? idxHoy(codApuntado(d)) : -1; if(i>=0) dia = i; }catch(e){} }
 pintaZonas(); pintaVariantes(); render();
 
@@ -6935,35 +7141,42 @@ return {KEY, CADA_MIN, lee, conectado, toca, leer, mezclar, sincronizar, pendien
 if(typeof window!=="undefined") window.Garmin = Garmin;      /* El entreno (menu/a4.js) también pregunta por las repetidas */
 if(typeof module!=="undefined") module.exports = Garmin;
 
-// Dieta y entreno modulares (v3.9.4). Sin pantalla: solo la cuenta.
-// La verificación está en menu/ver_modulos.py.
+// Dieta y entreno modulares (v3.9.4; cualquier día de la semana desde la v3.9.7).
+// Sin pantalla: solo la cuenta. La verificación está en menu/ver_modulos.py.
 //
 // Qué hace:
 //   1. Dice qué partes de la app usa cada persona: entreno y dieta, solo entreno
 //      o solo dieta (usa).
-//   2. Permite mover las sesiones entre los días de lunes a viernes, desde una
-//      semana en adelante; las semanas anteriores siguen con el orden que tenían
-//      (aplicar, mover, restablecer).
+//   2. Permite mover las sesiones a cualquier día de la semana, también al sábado
+//      y al domingo, desde una semana en adelante. Nunca se pierde una sesión: solo
+//      cambian de día, así que la semana sigue teniendo las mismas. Las semanas
+//      anteriores siguen con el orden que tenían (aplicar, mover, restablecer).
 //   3. Dice qué tipo de día de dieta toca cada fecha según la sesión que cae ese
-//      día (tipoDieta): de lunes a jueves, fuerza es tipo A y carrera tipo B; el
-//      viernes, el sábado y el domingo no cambian porque manda el turno o el descanso.
+//      día (tipoDieta): fuerza es tipo A, carrera tipo B y sin sesión tipo E
+//      (descanso). El viernes y el sábado no cambian porque manda el turno.
+//   4. Avisa cuando el orden nuevo carga el mismo músculo en días seguidos y el
+//      plan no lo hacía (avisos). El domingo y el lunes también cuentan como seguidos.
 // Reglas fijas:
 //   Nunca modifica lo que recibe: mover, restablecer y conUso devuelven una copia.
 //   Quien llama decide si la guarda en localStorage (clave modulos_v1).
 //   Sin nada guardado todo queda como en el plan: mismo orden y misma dieta.
-//   Si lo guardado no encaja con el plan (otro número de sesiones, códigos que no
-//   existen), se ignora y se usa el plan tal cual.
+//   Si lo guardado no encaja con el plan (códigos repetidos o que no existen), se
+//   ignora y se usa el plan tal cual.
 //   Las fechas son texto AAAA-MM-DD.
 // Formato guardado: {v:1, uso:"ambos"|"entreno"|"dieta",
-//                    cambios:[{desde:"AAAA-MM-DD" (un lunes), orden:["L","X","M","J","V"]}]}
-//   orden[i] es el código de la sesión que se hace el día i (0 = lunes).
+//                    cambios:[{desde:"AAAA-MM-DD" (un lunes), orden:[7 códigos o null]}]}
+//   orden[i] es el código de la sesión que se hace el día i (0 = lunes, 6 = domingo)
+//   o null si ese día no hay sesión. Los guardados de la v3.9.4 tienen 5 huecos y se
+//   leen como si sábado y domingo fueran null.
 
 const MODULOS = (function(){
   const CLAVE = "modulos_v1";
   const USOS = ["ambos", "entreno", "dieta"];
   const NOMBRES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
   const TIPO_NATURAL = ["A", "B", "A", "B", "C", "D", "E"];   // tipo de día de dieta, 0 = lunes
-  const HUECOS_LIBRES = 4;   // de lunes a jueves la dieta sigue a la sesión; viernes en adelante, no
+  const FIJOS = [4, 5];   // viernes y sábado: manda el turno, la dieta no sigue a la sesión
+  const PIERNA_CARRERA = ["Cuádriceps", "Isquios", "Gemelo"];   // lo que carga una carrera
+  const PRINCIPALES = ["T1", "T2"];   // los ejercicios que cuentan para la fatiga
 
   const esFecha = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
   const z2 = n => String(n).padStart(2, "0");
@@ -6972,8 +7185,12 @@ const MODULOS = (function(){
   const diaSemana = s => (deIso(s).getDay() + 6) % 7;
   const lunesDe = s => { const d = deIso(s); d.setDate(d.getDate() - diaSemana(s)); return iso(d); };
   const clon = o => JSON.parse(JSON.stringify(o));
+  const slotDe = (d, i) => (typeof d.slot === "number") ? d.slot : i;
 
   function vacio(){ return {v:1, uso:"ambos", cambios:[]}; }
+
+  // 7 huecos: lo que venga con menos se completa con null
+  function siete(o){ const r = o.slice(0, 7); while(r.length < 7) r.push(null); return r; }
 
   // Lo guardado, limpio: nunca falla, como mucho devuelve el vacío
   function normaliza(mod){
@@ -6982,8 +7199,9 @@ const MODULOS = (function(){
     if(USOS.indexOf(mod.uso) >= 0) m.uso = mod.uso;
     if(Array.isArray(mod.cambios)){
       mod.cambios.forEach(c => {
-        if(c && esFecha(c.desde) && Array.isArray(c.orden) && c.orden.every(x => typeof x === "string"))
-          m.cambios.push({desde: lunesDe(c.desde), orden: c.orden.slice()});
+        if(c && esFecha(c.desde) && Array.isArray(c.orden) && c.orden.length <= 7
+           && c.orden.every(x => x === null || typeof x === "string"))
+          m.cambios.push({desde: lunesDe(c.desde), orden: siete(c.orden)});
       });
       m.cambios.sort((a, b) => a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0);
     }
@@ -7002,76 +7220,145 @@ const MODULOS = (function(){
   function usa(mod, parte){ const u = normaliza(mod).uso; return u === "ambos" || u === parte; }
   function conUso(mod, uso){ const m = normaliza(mod); if(USOS.indexOf(uso) >= 0) m.uso = uso; return m; }
 
-  // true si orden es una reordenación exacta de los códigos del plan
-  function encaja(orden, dias){
-    if(!Array.isArray(orden) || orden.length !== dias.length) return false;
-    const a = orden.slice().sort(), b = dias.map(d => d.cod).sort();
-    return a.every((x, i) => x === b[i]);
+  // El orden de siempre: cada sesión en su día
+  function natural(dias){
+    const o = siete([]);
+    dias.forEach((d, i) => { const k = slotDe(d, i); if(k >= 0 && k < 7) o[k] = d.cod; });
+    return o;
   }
 
-  // Orden que vale la semana de `fecha`, o null si es el del plan
+  // true si orden pone cada sesión del plan exactamente una vez
+  function encaja(orden, dias){
+    if(!Array.isArray(orden) || orden.length !== 7) return false;
+    const a = orden.filter(x => x !== null).sort(), b = dias.map(d => d.cod).sort();
+    return a.length === b.length && a.every((x, i) => x === b[i]);
+  }
+  const igual = (a, b) => a.every((x, i) => x === b[i]);
+
+  // Orden de 7 huecos que vale la semana de `fecha`, o null si es el del plan
   function ordenDe(mod, fecha, dias){
     const m = normaliza(mod), lun = esFecha(fecha) ? lunesDe(fecha) : null;
     let o = null;
     m.cambios.forEach(c => { if(!lun || c.desde <= lun) o = c.orden; });
     if(!o || !encaja(o, dias)) return null;
-    return dias.every((d, i) => d.cod === o[i]) ? null : o;
+    return igual(o, natural(dias)) ? null : o.slice();
   }
 
-  // aplicar(dias, mod, fecha) -> copia de dias con las sesiones en su día de esa semana.
-  //   Cada sesión conserva su código (cod) y su contenido; cambia `dia` (el nombre
-  //   del día en que cae) y se añade `natural` con el código del día de siempre.
-  //   Sin fecha, vale el último cambio guardado.
+  // aplicar(dias, mod, fecha) -> copia de dias. Sin cambios, igual que el plan.
+  //   Con cambios, las sesiones van ordenadas por el día en que caen y cada una lleva
+  //   `slot` (0 = lunes a 6 = domingo), `dia` (el nombre de ese día) y `natural`
+  //   (el código de la sesión que ese día tenía en el plan, o null). Conserva su
+  //   código (cod) y su contenido. Sin fecha, vale el último cambio guardado.
   function aplicar(dias, mod, fecha){
     const base = clon(dias || []);
     const o = ordenDe(mod, fecha, base);
     if(!o) return base;
-    return o.map((cod, i) => {
+    const nat = natural(base), out = [];
+    o.forEach((cod, k) => {
+      if(cod === null) return;
       const d = clon(base.filter(x => x.cod === cod)[0]);
-      d.natural = base[i].cod;
-      if(i < NOMBRES.length) d.dia = NOMBRES[i];
-      return d;
+      d.slot = k; d.dia = NOMBRES[k]; d.natural = nat[k];
+      out.push(d);
     });
+    return out;
   }
 
-  // mover(mod, fecha, i, j, dias) -> copia con las sesiones de los días i y j
-  //   (0 = lunes, hasta 4 = viernes) intercambiadas desde la semana de `fecha`.
+  // enDia(diasAplicados, k) -> la sesión que cae el día k (0 = lunes) o null
+  function enDia(dias, k){
+    const ds = dias || [];
+    for(let i = 0; i < ds.length; i++) if(slotDe(ds[i], i) === k) return ds[i];
+    return null;
+  }
+
+  // mover(mod, fecha, i, j, dias) -> copia con lo que hay los días i y j
+  //   (0 = lunes, 6 = domingo) intercambiado desde la semana de `fecha`. Un día sin
+  //   sesión también vale: así se pasa una sesión a un día libre.
   function mover(mod, fecha, i, j, dias){
-    const m = normaliza(mod), n = (dias || []).length;
-    if(!esFecha(fecha) || !(i >= 0 && i < n && j >= 0 && j < n) || i === j) return m;
-    const o = (ordenDe(m, fecha, dias) || dias.map(d => d.cod)).slice();
+    const m = normaliza(mod);
+    if(!esFecha(fecha) || !(i >= 0 && i < 7 && j >= 0 && j < 7) || i === j || !(dias || []).length) return m;
+    const o = ordenDe(m, fecha, dias) || natural(dias);
     const t = o[i]; o[i] = o[j]; o[j] = t;
     return conOrden(m, fecha, o, dias);
   }
 
   // restablecer(mod, fecha, dias) -> copia con el orden del plan desde la semana de `fecha`
   function restablecer(mod, fecha, dias){
-    return esFecha(fecha) ? conOrden(normaliza(mod), fecha, dias.map(d => d.cod), dias) : normaliza(mod);
+    return esFecha(fecha) ? conOrden(normaliza(mod), fecha, natural(dias), dias) : normaliza(mod);
   }
 
   function conOrden(m, fecha, o, dias){
     const lun = lunesDe(fecha);
     m.cambios = m.cambios.filter(c => c.desde < lun);
-    const antes = ordenDe(m, lun, dias) || dias.map(d => d.cod);
-    if(!antes.every((x, i) => x === o[i])) m.cambios.push({desde: lun, orden: o});
+    const antes = ordenDe(m, lun, dias) || natural(dias);
+    if(!igual(antes, o)) m.cambios.push({desde: lun, orden: o});
     return m;
   }
 
   // tipoDieta(mod, fecha, sesiones, dias) -> letra del tipo de día de dieta (A a E).
   //   sesiones = {cod: "fuerza"|"carrera"}; dias = plan de días (por defecto, el de
   //   las claves de `sesiones`). Sin cambios, el tipo de siempre de ese día.
+  //   Una sesión de tipo "descanso" da tipo E.
   function tipoDieta(mod, fecha, sesiones, dias){
     const k = diaSemana(fecha), nat = TIPO_NATURAL[k];
-    if(k >= HUECOS_LIBRES || !sesiones) return nat;
+    if(FIJOS.indexOf(k) >= 0 || !sesiones) return nat;
     const plan = dias || Object.keys(sesiones).map(cod => ({cod}));
-    const o = ordenDe(mod, fecha, plan);
-    if(!o) return nat;
+    // con el plan de siempre sale lo mismo que TIPO_NATURAL; se calcula igual para
+    // que una sesión marcada como "descanso" (un plan de rutina propia que deja el día libre) coma como descanso
+    const o = ordenDe(mod, fecha, plan) || natural(plan);
+    if(o[k] === null) return k === 6 ? nat : "E";
     const t = sesiones[o[k]];
-    return t === "fuerza" ? "A" : t === "carrera" ? "B" : nat;
+    return t === "fuerza" ? "A" : t === "carrera" ? "B" : t === "descanso" ? "E" : nat;
+  }
+
+  // Músculos que carga una sesión: los de sus ejercicios principales, o la pierna si es carrera
+  function musculos(d, ej){
+    if(!d) return [];
+    if(d.tipo === "carrera") return PIERNA_CARRERA.slice();
+    const out = [];
+    (d.ej || []).forEach(x => {
+      if(PRINCIPALES.indexOf(x[0]) < 0) return;
+      ((ej && ej[x[1]] && ej[x[1]].m) || []).forEach(mu => { if(out.indexOf(mu) < 0) out.push(mu); });
+    });
+    return out;
+  }
+  // [{a, b, comunes}] de días seguidos que cargan algún músculo igual
+  function seguidos(o, porCod, ej){
+    const r = [];
+    for(let k = 0; k < 7; k++){
+      const b = (k + 1) % 7;   // el domingo va seguido del lunes de la semana siguiente
+      if(o[k] === null || o[b] === null) continue;
+      const ma = musculos(porCod[o[k]], ej), mb = musculos(porCod[o[b]], ej);
+      const c = ma.filter(x => mb.indexOf(x) >= 0);
+      if(c.length) r.push({a:k, b, comunes:c});
+    }
+    return r;
+  }
+
+  // avisos(dias, mod, fecha, ej) -> lista de frases. Vacía si el orden de esa semana es
+  //   el del plan o si no junta nada que el plan no juntara ya.
+  //   ej = {nombre: {m:[músculos]}} (los ejercicios del plan).
+  function avisos(dias, mod, fecha, ej){
+    const o = ordenDe(mod, fecha, dias || []);
+    if(!o) return [];
+    const porCod = {}; dias.forEach(d => { porCod[d.cod] = d; });
+    const nat = natural(dias), out = [];
+    const antes = seguidos(nat, porCod, ej);
+    seguidos(o, porCod, ej).forEach(p => {
+      const ya = antes.filter(q => q.a === p.a)[0];
+      const nuevos = p.comunes.filter(x => !ya || ya.comunes.indexOf(x) < 0);
+      if(!nuevos.length) return;
+      out.push(NOMBRES[p.a] + " y " + NOMBRES[p.b].toLowerCase() + " cargan seguido " + lista(nuevos)
+               + ": más fatiga en " + (nuevos.length > 1 ? "esos músculos" : "ese músculo") + ". Si lo notas, baja una serie o el peso.");
+    });
+    return out;
+  }
+  function lista(xs){
+    const t = xs.map(x => x.toLowerCase());
+    return t.length > 1 ? t.slice(0, -1).join(", ") + " y " + t[t.length - 1] : t[0];
   }
 
   return {CLAVE, NOMBRES, TIPO_NATURAL, vacio, normaliza, lee, guarda, usa, conUso,
-          ordenDe, aplicar, mover, restablecer, tipoDieta};
+          ordenDe, aplicar, enDia, mover, restablecer, tipoDieta, avisos};
 })();
 if (typeof module !== "undefined") module.exports = MODULOS;
 
@@ -7422,10 +7709,11 @@ function esqAj(f, t){
   return marcaSemana() ? [Math.max(1, p[0]-1), p[1], String(p[2]).replace(/\d+/g, n=>String(+n+1))] : p;
 }
 // v3.9.4: las sesiones pueden cambiar de día (menu/modulos.js). semana(fecha) es el plan de esa semana
-// (índice 0 = lunes); diaDe devuelve el índice en R.dias de la sesión que cae ese día, o null.
+// (cada sesión en su día, que puede ser cualquiera); diaDe devuelve el índice en R.dias de la sesión
+// que cae ese día, o null.
 const semana = s=>MODULOS.aplicar(R.dias, MODULOS.lee(), s);
 const idxCod = cod=>R.dias.findIndex(x=>x.cod===cod);
-function diaDe(s){ const w=(deIso(s).getDay()+6)%7; return w<5 ? idxCod(semana(s)[w].cod) : null; }
+function diaDe(s){ const d = MODULOS.enDia(semana(s), (deIso(s).getDay()+6)%7); return d ? idxCod(d.cod) : null; }
 // v3.9.5: rutina propia y tiempos de la pestaña El entreno (rutina_v1, aquí solo se lee)
 function leeRut(){ try{ return RUTINA.valida(JSON.parse(localStorage.getItem("rutina_v1"))); }catch(e){ return RUTINA.vacia(); } }
 // Primero el orden de la semana (MODULOS) y encima tu rutina
@@ -7652,7 +7940,7 @@ function vEntrenar(box){
   const w = semanaDe(h);
   if(w !== null && w > R.semanas)
     card.append(el("p","nota","Has terminado las "+R.semanas+" semanas del ciclo. Elige arriba con qué bloque sigues; si quieres empezar otro ciclo entero, pon la fecha de inicio de hoy."));
-  if(diaDe(h)===null) card.append(el("p","nota","Hoy es fin de semana y el plan no entrena. Si aun así vas a recuperar una sesión, elige cuál."));
+  if(diaDe(h)===null) card.append(el("p","nota",((deIso(h).getDay()+6)%7 >= 5 ? "Hoy es fin de semana y el plan no entrena." : "Hoy no toca ninguna sesión.")+" Si aun así vas a recuperar una sesión, elige cuál."));
 
   card.append(el("h3",null,d.dia+": "+d.n), el("p","nota",d.sub));
   if(d.tipo==="fuerza"){

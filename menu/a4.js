@@ -619,7 +619,8 @@ function pintaPregunta(){
     b.addEventListener("click", fn); ops.append(b);
   };
   const m = d && d.modo;
-  op("Lo que toca", toca ? toca.n : w>=5 ? "Fin de semana" : "Descanso", m==="plan", ()=>guardaDia({modo:"plan", sesion:cod}));
+  // un día entre semana que se ha quedado sin sesión (v3.9.7) ya tiene su botón «Descanso»
+  if(toca || w>=5) op("Lo que toca", toca ? toca.n : "Fin de semana", m==="plan", ()=>guardaDia({modo:"plan", sesion:cod}));
   op("Otro entreno", "del plan", subQ==="otro" || m==="otro_plan", ()=>{ subQ = "otro"; pintaPregunta(); });
   op("Otra actividad", null, subQ==="otra" || m==="otra", ()=>{ subQ = "otra"; pintaPregunta(); });
   op("Descanso", null, m==="descanso", ()=>guardaDia({modo:"descanso", sesion:null}));

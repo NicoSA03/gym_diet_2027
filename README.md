@@ -277,15 +277,18 @@ Una otra actividad del mismo tipo que la sesión prevista cuenta entera; de otro
 
 **El peso:** la regla de «Cuándo tocar las calorías» de la sección «Peso de la semana» la comprueba la app sola con la media de 7 días y te propone los ±100 kcal. Compara las tres últimas semanas (21 días) y necesita al menos 10 pesajes en total y 3 en cada semana; si no, no propone nada. Tras aplicar un ajuste, no propone otro hasta pasados 14 días.
 
-### Cambiar días y qué usas (v3.9.4)
+### Cambiar días y qué usas (v3.9.4, cualquier día desde la v3.9.7)
 
-**Cambiar días.** En **El entreno**, el desplegable «Cambiar días» lista las sesiones de lunes a viernes: tocas un día y luego otro y se intercambian. Entre semana vale desde hoy (los días ya pasados no se pueden tocar); el sábado y el domingo, desde el lunes que viene. Las semanas anteriores se siguen viendo con el orden que tenían, así que el historial, el calendario y la adherencia no cambian. «Volver al plan» deshace el cambio.
+**Cambiar días.** En **El entreno**, el desplegable «Cambiar días» lista los 7 días con su sesión (o «Descanso»): tocas un día y luego otro y se intercambian, también con el sábado o el domingo (v3.9.7). Nunca se pierde una sesión: la semana sigue teniendo las mismas, solo cambian de día. Entre semana vale desde hoy (los días ya pasados no se pueden tocar); el sábado y el domingo, desde el lunes que viene. Las semanas anteriores se siguen viendo con el orden que tenían, así que el historial, el calendario y la adherencia no cambian. «Volver al plan» deshace el cambio.
 
-La comida sigue a la sesión de lunes a jueves: un día con fuerza es tipo A y uno con carrera, tipo B. El viernes, el sábado y el domingo no cambian de tipo porque manda el turno o el descanso. Si ese día ya habías marcado una toma o elegido el tipo a mano en Menús, se respeta lo marcado.
+La comida de cada día es la asignada a su entreno: un día con fuerza es tipo A, uno con carrera tipo B y uno sin sesión tipo E (descanso). El viernes (C) y el sábado (D) mantienen la dieta del turno.
+
+**Aviso de fatiga** (v3.9.7): si el orden nuevo carga el mismo músculo en días seguidos y el plan no lo hacía (también domingo y lunes), el desplegable lo avisa y propone bajar una serie o el peso. Los músculos son los de los ejercicios T1 y T2 de cada sesión; una carrera carga cuádriceps, isquios y gemelo (`MODULOS.avisos`). Si ese día ya habías marcado una toma o elegido el tipo a mano en Menús, se respeta lo marcado.
 
 **Qué usas.** En **Usuario**, la tarjeta «Qué usas» tiene «Entreno y dieta» (lo de siempre), «Solo entreno» (oculta Menús y Compra) y «Solo dieta» (oculta El entreno y Registro). Usuario siempre se ve. No borra nada: solo oculta pestañas.
 
-Las dos cosas se guardan en el móvil en la clave `modulos_v1` (`{v:1, uso, cambios:[{desde, orden}]}`), sin tocar ninguna otra. Sin esa clave la app es exactamente la de siempre. La lógica está en `menu/modulos.js` (`MODULOS.aplicar`, `mover`, `restablecer`, `tipoDieta`) y se comprueba con `menu/ver_modulos.py`.
+Las dos cosas se guardan en el móvil en la clave `modulos_v1` (`{v:1, uso, cambios:[{desde, orden}]}`; `orden` tiene 7 huecos, de lunes a domingo, con el código de la sesión o `null`, y los guardados con 5 de la v3.9.4 se siguen leyendo), sin tocar ninguna otra. Sin esa clave la app es exactamente la de siempre. La lógica está en `menu/modulos.js` (`MODULOS.aplicar`, `enDia`, `mover`, `restablecer`, `tipoDieta`, `avisos`) y se comprueba con `menu/ver_modulos.py`. El reajuste (`menu/plazos.js` y `plazos.py`) acepta en cada sesión del plan un campo `slot` con el día en que cae.
+
 ### A tu medida: tiempos, rutina propia y plan según métricas (v3.9.5)
 
 Todo se hace en el móvil, en **El entreno**, y se guarda en una clave aparte (`rutina_v1`). Tu plan y tus registros no cambian: sin nada guardado ahí la app es la de siempre, y «Volver al plan» o «Los de siempre» lo deshacen.
@@ -745,6 +748,7 @@ Cosas que conviene saber:
 | v3.9.4 | Dieta y entreno modulares: el plan sale del código a `datos/plan_entreno.json` y `datos/plan_dieta.json` (la app generada es idéntica); «Cambiar días» en El entreno mueve sesiones entre lunes y viernes y la comida de lunes a jueves sigue a la sesión; «Qué usas» en Usuario deja usar solo entreno o solo dieta. Clave nueva del móvil: `modulos_v1` (sección 3) |
 | v3.9.5 | A tu medida, en El entreno: editar los tiempos de cada día (calentamiento, descansos y minutos de carrera) con la duración prevista y aviso a partir de 80 min; crear rutinas propias y ponerlas en un día (se ven y se registran así); y crear un plan con 4 datos (días, minutos, objetivo y nivel) o un «Imposible» con qué reajustar. Todo en la clave `rutina_v1`; sin ella la app es la de siempre. Lógica en `menu/rutina.js`, verificada con `menu/ver_rutina.py` |
 | v3.9.6 | Menús: **Editar plato** en uno del plan deja crear tu versión o **cambiar el original** en este móvil (`platos_plan_v1`), con vuelta a la receta del plan; las kcal del día y del entreno no cambian. La **hora** de cada toma, opcional, puede ser distinta según el día de la semana (`horario_v1.d`); sin nada apuntado salen las horas ideales del plan |
+| v3.9.7 | «Cambiar días» con los 7 días: una sesión se puede pasar a cualquier día, también sábado o domingo, sin perder ninguna. La comida de cada día es la de su entreno (fuerza A, carrera B, sin sesión E; viernes y sábado, la del turno) y la app avisa de más fatiga si junta el mismo músculo en días seguidos. Reajuste con `slot` por sesión (`menu/plazos.js` y `plazos.py`); lo guardado con la v3.9.4 se sigue leyendo |
 
 
 ## 12. Conectar el reloj (v3.0)
@@ -857,4 +861,4 @@ Hoy no hay cuentas: la app es un archivo estático en GitHub Pages y todo se gua
 - Con otra cuenta no se ve nada de la primera.
 - Salir de la cuenta no borra lo guardado en el móvil.
 
-*Versión del sistema: v3.9.4, diciembre de 2026. Ciclo de 39 semanas sin fechas fijas; peso y tiempos de partida en `datos/perfil.json`.*
+*Versión del sistema: v3.9.7, diciembre de 2026. Ciclo de 39 semanas sin fechas fijas; peso y tiempos de partida en `datos/perfil.json`.*
