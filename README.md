@@ -1,6 +1,8 @@
 # Plan de entreno y dieta
 
-Todo el sistema cabe en **un único archivo, `planificacion_dieta_gym.html`**, que funciona igual en el PC y en el móvil, sin Claude y sin cargar otros archivos. Además se publica como **app instalable en Android** (una PWA) desde GitHub Pages: icono propio, pantalla completa y funciona sin internet. Tiene seis pestañas:
+La [aplicación principal](https://nicosa03.github.io/gym_diet_2027/) abre el inicio personalizable con la rutina y las calorías del día. **Más** da acceso a las demás secciones y a la [interfaz anterior](https://nicosa03.github.io/gym_diet_2027/?clasica=1). Ambas leen el mismo diario del dispositivo. [Detalles del frontend](frontend/principal/README.md).
+
+Todo el sistema cabe en **un único archivo, `planificacion_dieta_gym.html`**, que funciona igual en el PC y en el móvil, sin Claude y sin cargar otros archivos. Además se publica como **app instalable en Android** (una PWA) desde GitHub Pages: icono propio, pantalla completa y funciona sin internet. Las secciones del plan son:
 
 | Pestaña | Para qué |
 |---|---|

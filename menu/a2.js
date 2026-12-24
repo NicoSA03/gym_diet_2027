@@ -389,6 +389,16 @@ function pintaTomas(){
     fila.addEventListener("click", ()=>{ abierta = abierta===b ? null : b; buscando=null; eligiendo=null; render(); });
     art.append(fila);
     if(abierta===b) art.append(calculadora(b));
+    else if(document.documentElement.hasAttribute("data-v4")){
+      const lista=el("div","m-lista");
+      const filas=ingredientes(st,r);
+      for(const [nombre,gramos] of filas){
+        const linea=el("div");
+        linea.append(el("span",null,nombre),el("b",null,Number(gramos).toLocaleString("es-ES",{maximumFractionDigits:1})+" g"));
+        lista.append(linea);
+      }
+      art.append(lista);
+    }
     box.append(art);
   });
 }
@@ -1383,9 +1393,10 @@ window.addEventListener("gd:plazos", ()=>{ render(); });
 window.addEventListener("gd:modulos", ()=>{ render(); });
 window.addEventListener("gd:rutina", ()=>{ ajMemo = {}; render(); });   // v3.9.8: la comida sigue a la rutina
 
-function render(){ regC = null; ajMemo = {}; modC = null; pintaCabecera(); pintaResumen(); pintaAjustes(); pintaTomas(); pintaMisPlatos(); pintaProductos(); pintaSemana(); }
+function render(){ regC = null; ajMemo = {}; modC = null; pintaCabecera(); pintaResumen(); pintaAjustes(); pintaTomas(); pintaMisPlatos(); pintaProductos(); pintaSemana(); document.dispatchEvent(new Event("gd:menu")); }
 compacta();
 render();
+
 
 // v4.1.1: puente de solo lectura para el frontend 4.0 (docs/v4/). No guarda nada:
 // devuelve lo mismo que pinta esta pestaña para un día (por defecto, hoy).
@@ -1396,10 +1407,30 @@ window.GD.menus = {
     const ts = tomas(f).map(b=>{
       const st = estado(f, b), r = st.ok ? null : calcula(f, b), m = st.ok ? (st.m || [0,0,0,0]) : r.tot;
       return {b, n:M.nombres[b], hora:horaDe(b, f), platos:nombrePlatos(b, st), kcal:Math.round(m[0]),
-        prot:Math.round(m[1]), grasa:Math.round(m[2]), hc:Math.round(m[3]), hecha:!!st.ok};
+        prot:Math.round(m[1]), grasa:Math.round(m[2]), hc:Math.round(m[3]), hecha:!!st.ok, items:ingredientes(st,r)};
     });
     const o = objDia(f).map(Math.round);
     return {fecha:f, tipo:tipoDia(f), nombreTipo:(M.tipos[tipoDia(f)] || {}).n || "", fase:faseDia(f),
       obj:{kcal:o[0], prot:o[1], grasa:o[2], hc:o[3]}, tomas:ts};   // en el orden del plan, que ya es el del día (una toma tras medianoche va al final)
   }
 };
+
+function ingredientes(st,r){
+  return st.ok ? st.it.map(([n,g,,fijo])=>[n,fijo??g]) : r.its.map((it,i)=>[it.n,r.g[i]]);
+}
+document.addEventListener("gd:conectar", e=>{
+  e.detail.menu = {
+    fecha:()=>fecha, hoy, sumaDias,
+    elegir(f,b=null){
+      fecha=f; abierta=b; buscando=null; eligiendo=null; render();
+    },
+    registrado:f=>totalesDia(f).n>0,
+    resumen(){
+      const {obj,tomas}=window.GD.menus.dia(fecha);
+      const meals=tomas.map(t=>({code:t.b,label:t.n,name:t.platos,time:t.hora,
+        kcal:t.kcal,items:t.items,ok:t.hecha}));
+      const [k,p,g,c]=totalesDia(fecha).comido.map(Math.round);
+      return {meals,eaten:meals.map(m=>m.ok),goals:[obj.kcal,obj.prot,obj.hc,obj.grasa],logged:[k,p,c,g]};
+    }
+  };
+});

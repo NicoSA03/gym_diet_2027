@@ -205,7 +205,7 @@ function pintaPerfil(){
   }
   c.append(el("p","nota","Se guarda solo en este móvil. La cuenta con correo llegará más adelante."));
   box.append(c);
-  box.append(tarjetaUso());
+  if(!document.documentElement.hasAttribute("data-v4")) box.append(tarjetaUso());
   const km = D.carrera.reduce((a,x)=>a+(x.km||0),0);
   const ult = D.peso.length ? D.peso[D.peso.length-1].kg : null;
   const st = el("div","r-stats");
@@ -995,3 +995,27 @@ window.addEventListener("gd:modulos", ()=>{ selDia = null; render(); });
 const enMarco = (()=>{ try{ return window.top !== window; }catch(e){ return true; } })();
 if(!enMarco) garminSync(false);
 document.addEventListener("visibilitychange", ()=>{ if(!enMarco && document.visibilityState==="visible") garminSync(false); });
+
+// Comparte el registro en memoria con la interfaz 4.0, sin duplicar el almacenamiento.
+document.addEventListener("gd:conectar", e=>{
+  const planDia=f=>MODULOS.enDia(diasEf(f),(deIso(f).getDay()+6)%7);
+  e.detail.registro={
+    dia(f){
+      const d=window.GD.entreno.dia(f), activa=D.activa;
+      return {tipo:d.tipo||'descanso',nombre:d.n||'Descanso',detalle:d.sub||'',dur:d.dur||'',
+        ejercicios:d.ej?.length||0,semana:semanaDe(f),semanas:R.semanas,
+        hecho:d.hecha,activa:activa?.fecha===f,pendiente:!!activa};
+    },
+    abrir(destino, iniciar=false){
+      modo=VISTAS_MODO.usuario.includes(destino)?'usuario':'registro';
+      vista=destino; editaPerfil=false;
+      if(destino==="entrenar" && !D.activa){
+        const d=planDia(hoy());
+        selDia=d?idxCod(d.cod):null;
+        selFase=faseHoy();
+        if(iniciar && d?.tipo==="fuerza" && selDia>=0){ empezar(selFase,selDia); return; }
+      }
+      render();
+    }
+  };
+});

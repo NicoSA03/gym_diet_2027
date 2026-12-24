@@ -257,6 +257,8 @@ def construir():
 </body>
 </html>
 """
+    from interfaz import integrar
+    doc, firma = integrar(doc, firma)
     import os
     os.makedirs('salida', exist_ok=True); os.makedirs('docs', exist_ok=True)
     destino = 'salida/planificacion_dieta_gym.html'
