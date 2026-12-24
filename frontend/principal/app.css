@@ -228,3 +228,62 @@ nav button span{width:100%;max-width:48px}
  .hero .heroActions .primary{padding-inline:13px;font-size:.88rem}
  .heroActions{gap:10px}
 }
+
+.childHeading{justify-content:flex-start;gap:6px;margin-left:-10px}
+.childHeading h1{font-size:clamp(1.38rem,4vw,1.9rem);overflow-wrap:anywhere}
+.childHeading .glyph{transform:rotate(180deg)}
+aside footer .side{width:100%}
+nav button{font-size:.77rem}
+.profileHome{width:min(100%,900px);margin-inline:auto}
+.profileGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);margin-top:var(--gap);align-items:start}
+.profileGroup h2{font-size:.96rem;letter-spacing:-.02em;margin:4px 0 9px 5px}
+.profileRows{background:var(--card);border-radius:var(--r);border:1px solid var(--rule);padding:0 15px}
+.profileRows .row{padding:10px 0;min-height:54px;color:var(--ink);text-decoration:none;font-size:.94rem;gap:10px}
+.profileRows .row strong{font-weight:550}
+.profileRows .tile{height:28px;width:25px}
+.profileRows .tile .glyph{width:21px;height:21px}
+.profileRows .row>.glyph,.identity>.glyph{opacity:.52}
+.profileRows .row:hover,.identity:hover{color:var(--accent)}
+.profileRows .row:focus-visible,.identity:focus-visible{outline-offset:0;border-radius:6px}
+.profileRows .row small{font-size:.79rem}
+
+.identity{display:flex;width:100%;padding:17px 0;gap:13px;border-radius:0}
+.identity .grow{min-width:0}
+.identity strong,.identity small{display:block;overflow-wrap:anywhere}
+.identity strong{font-size:1.13rem;letter-spacing:-.03em}
+.identity small{margin-top:4px;font-size:.84rem}
+.avatar{display:grid;place-items:center;flex:none;width:48px;height:48px;font-weight:700;color:var(--on-tint);background:var(--tint);border-radius:50%}
+.profileStats{border-top:1px solid var(--rule);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;padding:16px 0}
+.profileStats div{display:flex;flex-direction:column-reverse;text-align:center;gap:4px;justify-content:center;overflow-wrap:anywhere}
+.profileStats div+div{border-left:1px solid var(--rule)}
+.profileStats dt{font-size:.78rem;color:var(--muted)}
+.profileStats dd{font-weight:700;letter-spacing:-.02em;margin:0;font-size:1.08rem}
+@media(max-width:735px){
+ .profileGrid{grid-template-columns:1fr;gap:19px;margin-top:19px}
+ .profileHome{max-width:560px}
+}
+@media(max-width:370px){
+
+ .profileStats dt{font-size:.72rem}
+ .profileStats dd{font-size:.94rem}
+ .profileRows .row{font-size:.9rem}
+}
+
+.profileHighlights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.profileHome>.identity{padding:0 4px 17px}
+.goalCard{background:var(--hero);color:white;padding:18px 20px;border-radius:var(--r)}
+.goalCard label{font-size:.87rem;font-weight:600;color:var(--pop)}
+.goalChoice{position:relative;margin:0 0 11px}
+.goalChoice select{display:block;width:100%;appearance:none;background:transparent;color:inherit;font-weight:740;font-size:1.55rem;letter-spacing:-.04em;border:0;padding:4px 24px 4px 0;border-radius:4px;cursor:pointer}
+.goalChoice option{color:var(--ink);background:var(--card);font-size:1rem}
+.goalChoice .glyph{position:absolute;top:50%;right:0;transform:translateY(-50%) rotate(90deg);filter:invert(1);pointer-events:none}
+.goalCard .primary{padding:11px 17px;border-radius:24px;color:var(--on-pop);background:var(--pop)}
+.goalCard .primary .glyph{filter:invert(var(--pop-invert))}
+.goalCard :focus-visible{outline-color:white}
+.evolution{padding:12px 17px 15px}
+.evolution .cardhead{margin-bottom:0}
+.evolution>small{display:block;font-size:.81rem}
+.evolution .profileStats{margin-top:11px;padding:13px 0 2px}
+.evolution .profileStats+small{margin-top:8px}
+@media(max-width:735px){.profileHighlights{grid-template-columns:1fr}}
+@media(max-width:370px){.goalChoice select{font-size:1.29rem}.evolution{padding-inline:10px}}

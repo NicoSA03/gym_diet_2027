@@ -2,9 +2,9 @@
 
 La dirección principal de GitHub Pages sirve `docs/index.html`. Al generar la aplicación, `menu/standalone.py` llama a `menu/interfaz.py` e incorpora los estilos, iconos, colores y componentes compartidos de esta carpeta. El fichero `live.js` conecta el inicio con el diario, el registro y las rutinas de la aplicación. La PWA conserva las claves de almacenamiento existentes. Las preferencias de la interfaz se guardan en `gymdiet_4_prefs`.
 
-Para abrir la interfaz anterior usa `?clasica=1`. Desde Más se puede abrir también la simulación Mi semana de `/v4/?view=week`. Los formularios de registro, peso, reloj y menús siguen siendo los originales. Para comprobar una actualización, registra una toma y una serie en un perfil de prueba, recarga la página y comprueba que las kcal y el volumen se mantienen, también sin conexión.
+Para abrir la interfaz anterior usa `?clasica=1`. Desde Perfil se puede abrir también la simulación Mi semana de `/v4/?view=week`. Los formularios de registro, peso, reloj y menús siguen siendo los originales. Para comprobar una actualización, registra una toma y una serie en un perfil de prueba, recarga la página y comprueba que las kcal y el volumen se mantienen, también sin conexión.
 
-En **Hoy → Cambiar** puedes elegir otra sesión del plan, una actividad propia o descanso. **Entreno → Usar hoy** confirma una sesión que estabas consultando. Al comenzar una sesión distinta también se actualiza la elección. La sesión en curso tiene prioridad para que puedas continuarla. El cálculo de las comidas conserva el criterio de la calculadora y requiere un peso registrado para ajustar el objetivo. La barra inferior mantiene **Perfil** a la derecha independientemente del acceso rápido configurado.
+En **Inicio → Cambiar** puedes elegir otra sesión del plan, una actividad propia o descanso. **Entreno → Usar hoy** confirma una sesión que estabas consultando. Al comenzar una sesión distinta también se actualiza la elección. La sesión en curso tiene prioridad para que puedas continuarla. El cálculo de las comidas conserva el criterio de la calculadora y requiere un peso registrado para ajustar el objetivo. La barra es fija con Inicio, Entreno, Menús y Perfil. Perfil reúne el objetivo, el resumen de actividad de los últimos siete días, el último peso, los ajustes de entrenamiento y las secciones secundarias. Las cuatro opciones del objetivo se comparten con Reloj. Cambiarlo no sustituye la rutina sin pulsar «Usar este plan».
 
 ## Prototipo local de Gym Diet 4.0
 
@@ -21,7 +21,7 @@ Abre [comparar.html](comparar.html) para recorrer cuatro propuestas o [index.htm
 
 El selector del comparador cambia la pantalla en las cuatro propuestas. Cada ejemplo funciona de forma independiente. Para conservar una pareja, abre la aplicación individual y pulsa Personalizar. Pulsa la muestra o el nombre del fondo y del acento para elegir tus colores. Se muestra el nombre español más cercano y se conserva el tono exacto. Puedes intercambiarlos, guardar varias parejas y volver a aplicarlas. La app deriva el resto de los colores para mantener legibles los controles. El comparador conserva los cambios solo mientras la vista permanece abierta.
 
-Entreno y alimentación permanecen disponibles juntos. Puedes elegir qué aparece primero, el diseño de Hoy, el tamaño del texto, la densidad y el acceso rápido.
+Entreno y alimentación permanecen disponibles juntos. Puedes elegir qué aparece primero, el diseño de Inicio, el tamaño del texto, la densidad.
 
 ## Alcance
 
@@ -39,15 +39,15 @@ Se mantienen separados los archivos de la vista previa y el generador que produc
 | --- | --- |
 | El entreno y Registro de series | Entreno, Empezar |
 | Menús y registro de comidas | Menús, elegir una comida |
-| Compra | Menús o Más, Compra |
+| Compra | Menús o Perfil, Lista de la compra |
 | Peso y evolución | Progreso |
-| Perfil, historial y reloj | Más, con una entrada por función |
-| Cómo funciona y La teoría | Más, Guía |
-| Calendario | Más, Calendario o la semana de Hoy |
+| Perfil, historial y reloj | Perfil, con una entrada por función |
+| Cómo funciona y La teoría | Perfil, Ayuda |
+| Calendario | Perfil, Calendario y rutinas |
 
 ## Recursos
 
-Iconos PNG transparentes de [Google Material Icons](https://github.com/google/material-design-icons), estilo Rounded, 48 dp a doble resolución. Licencia [Apache 2.0](icons/LICENSE). Los archivos se renombran para la interfaz y el color se aplica por CSS. Los recursos están guardados localmente para poder usar la demo sin conexión.
+Iconos PNG transparentes de [Google Material Icons](https://github.com/google/material-design-icons), estilo Rounded, 48 dp a doble resolución. Licencia [Apache 2.0](../icons/LICENSE). Los archivos se renombran para la interfaz y el color se aplica por CSS. Los recursos están guardados localmente para poder usar la demo sin conexión.
 
 | Archivo | Original en Google Material Icons |
 | --- | --- |

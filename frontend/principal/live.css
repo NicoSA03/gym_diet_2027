@@ -46,3 +46,19 @@ html[data-v4].gd-big{font-size:18px}
  #gd4 .r-top .r-x{grid-row:2;grid-column:4;height:28px;justify-self:end}
  #gd4 .r-top .r-btn{grid-row:1;grid-column:4;font-size:13px}
 }
+
+#gd4 #r-tabs[hidden],#gd4 #r-perfil[hidden],#gd4 #r-inicio-p[hidden]{display:none}
+#gd4[data-page="account"] #s-registro{max-width:680px;margin-inline:auto}
+#gd4 .u-cab>div{min-width:0;overflow-wrap:anywhere}
+
+#gd4[data-page="plan"] #s-entreno .wrap>:not(section:has(#mis)),
+#gd4[data-page="plan"] #mis>summary,
+#gd4[data-page="plan"] #mis-cuerpo>:not(.editor-plan),
+#gd4[data-page="plan"] .editor-plan>summary,
+#gd4[data-page="plan"] #s-entreno .sec-head{display:none}
+#gd4[data-page="plan"] #s-entreno section{padding:0}
+#gd4[data-page="plan"] #mis{max-width:680px;margin:0 auto;padding-block:15px}
+#gd4[data-page="plan"] #mis .hq-form{margin:0}
+#gd4[data-page="plan"] #mis .hq-form label{color:var(--ink-2)}
+#gd4[data-page="plan"] .editor-plan{padding:0;border:0}
+#gd4[data-page="plan"] .hq-form :is(input,select){max-width:100%;min-width:0;width:100%}

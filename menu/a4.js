@@ -356,6 +356,7 @@ function panelTiempos(d, f){
 const RUTINA_TIERS = ["T1","T2","T3","TF"];
 const filaNueva = ()=>({t:"T2", n:"", s:"3", r:"8-12", rir:"2"});
 const borradorNuevo = ()=>({n:"", tipo:"fuerza", cal:"10", tabata:"", ej:[filaNueva()], min:"45", texto:""});
+let objetivoPerfil=null;
 let bor = borradorNuevo(), abCrear = false, abPlan = false, misMsg = "", planM = {dias:"", min:"", objetivo:"", nivel:"", material:""}, planRes = null;
 const OBJ_TXT = {musculo:"Ganar músculo", fuerza:"Ganar fuerza", carrera:"Correr mejor", salud:"Salud y forma"};
 const NIV_TXT = {inicio:"Empiezo", medio:"Intermedio", avanzado:"Avanzado"};
@@ -468,6 +469,7 @@ function crearRutina(){
 }
 function crearPlan(r){
   const d = plegable("Crear plan con mis datos", abPlan, a=>{ abPlan = a; });
+  d.classList.add("editor-plan");
   const g = el("div","hq-form"), sal = el("div","rut-plan full");
   const cambia = (clave, nodo, evento)=>{
     nodo.addEventListener(evento, ()=>{ planM[clave] = nodo.value.trim(); planRes = null; sal.replaceChildren(); });
@@ -499,6 +501,7 @@ function crearPlan(r){
     sal.append(l, boton("Usar este plan", ()=>{
       if(!guardaRut(RUTINA.usarPlan(leeRut(), planRes.semana, planRes.m.material))) return;
       planRes = null; editaT = null; render();
+      document.dispatchEvent(new Event("gd:planAplicado"));
     }, "hq-btn prim"));
   }
   // v3.9.8: el último plan con gimnasio y el último sin gimnasio quedan guardados para cambiar de uno a otro
@@ -609,6 +612,14 @@ function guardaDia(d){
 // Reutiliza la pregunta diaria también desde el inicio y el registro.
 document.addEventListener("gd:conectar", e=>{
   e.detail.actividad={
+    ajustes(objetivo){
+      const sugerido=objetivo==="5k"?"carrera":objetivo==="ganar"?"musculo":"";
+      if(objetivo!==objetivoPerfil){
+        planM.objetivo=sugerido; planRes=null; objetivoPerfil=objetivo;
+      }
+      abPlan=true; pintaMis();
+      document.getElementById("mis").open=true;
+    },
     editar(){
       editandoQ=true; subQ=null; pintaPregunta();
       document.getElementById("hoyq").scrollIntoView({block:"start"});

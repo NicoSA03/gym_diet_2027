@@ -175,13 +175,14 @@ function pintaTabs(){
 // Tarjeta de perfil de la pestaña Usuario: nombre y correo solo se guardan en este móvil
 function pintaPerfil(){
   const box = document.getElementById("r-perfil"); box.replaceChildren();
-  box.hidden = modo!=="usuario";
-  if(modo!=="usuario") return;
+  box.hidden = modo!=="usuario" || (actividadDia && vista!=="cuenta");
+  if(box.hidden) return;
   const u = usrLee(), c = el("div","r-card u-perfil");
   const cab = el("div","u-cab");
   const ini = (u.nombre.trim() || u.correo.trim() || "").charAt(0).toUpperCase();
   const dt = el("div"); dt.append(el("b",null,u.nombre.trim() || "Tu perfil"), el("span",null,u.correo.trim() || "Sin correo"));
-  cab.append(el("div","u-ini",ini || "?"), dt);
+  if(ini || !actividadDia) cab.append(el("div","u-ini",ini || "?"));
+  cab.append(dt);
   c.append(cab);
   if(editaPerfil){
     const w = el("div","r-form");
@@ -203,9 +204,10 @@ function pintaPerfil(){
     b.addEventListener("click", ()=>{ editaPerfil = true; render(); });
     c.append(b);
   }
-  c.append(el("p","nota","Se guarda solo en este móvil. La cuenta con correo llegará más adelante."));
+  c.append(el("p","nota","Estos datos se guardan en este dispositivo."));
   box.append(c);
-  if(!document.documentElement.hasAttribute("data-v4")) box.append(tarjetaUso());
+  if(actividadDia) return;
+  box.append(tarjetaUso());
   const km = D.carrera.reduce((a,x)=>a+(x.km||0),0);
   const ult = D.peso.length ? D.peso[D.peso.length-1].kg : null;
   const st = el("div","r-stats");
@@ -258,11 +260,13 @@ document.getElementById("r-ini").addEventListener("change", function(){
 
 function render(){
   pintaTabs(); paraReloj(); pintaInicio(); pintaPerfil();
-  document.getElementById("r-inicio-p").hidden = modo!=="usuario";
+  document.getElementById("r-inicio-p").hidden = actividadDia ? vista!=="cuenta" : modo!=="usuario";
+  document.getElementById("r-tabs").hidden = !!actividadDia;
   document.getElementById("r-pie").hidden = !(modo==="usuario" && vista==="progreso");
   const box = document.getElementById("r-vista"); box.replaceChildren(); garTecleo = false;
+  if(vista==="cuenta") return;
   ({entrenar:vEntrenar, cuerpo:vCuerpo, progreso:vProgreso, historial:vHistorial, reloj:vReloj})[vista](box);
-  if(modo==="usuario") guias(box);
+  if(modo==="usuario" && !actividadDia) guias(box);
 }
 window.addEventListener("gd:rutina", ()=>render());
 document.addEventListener("gd:modo", e=>{
@@ -1025,6 +1029,30 @@ document.addEventListener("visibilitychange", ()=>{ if(!enMarco && document.visi
 document.addEventListener("gd:conectar", e=>{
   actividadDia=e.detail.actividad;
   e.detail.registro={
+    perfil(){
+      const u=usrLee(), objetivo=manualLee().objetivo;
+      const inicio=deIso(hoy()); inicio.setDate(inicio.getDate()-6);
+      const desde=iso(inicio),hasta=hoy();
+      const reciente=f=>f>=desde&&f<=hasta;
+      const sesiones=D.sesiones.filter(s=>reciente(s.fecha));
+      const carreras=D.carrera.filter(c=>reciente(c.f));
+      const pesos=D.peso.filter(p=>p.f<=hasta).slice().sort((a,b)=>a.f.localeCompare(b.f));
+      const peso=pesos.at(-1)?.kg;
+      const anterior=pesos.at(-2)?.kg;
+      const cambio=peso!=null&&anterior!=null?Math.round((peso-anterior)*10)/10:null;
+      return {nombre:u.nombre.trim(),correo:u.correo.trim(),sesiones:sesiones.length+carreras.length,
+        km:nf(carreras.reduce((sum,c)=>sum+Number(c.km||0),0)),peso:peso==null?null:nf(peso),
+        cambio:cambio===null?'':(cambio>0?'+':'')+nf(cambio)+' kg desde el pesaje anterior',
+        objetivo:Object.hasOwn(OBJ_TXT,objetivo)?objetivo:'',opciones:OBJ_TXT};
+    },
+    objetivo(valor){
+      if(valor&&!Object.hasOwn(OBJ_TXT,valor))return false;
+      const datos=manualLee();
+      if(valor)datos.objetivo=valor;
+      else delete datos.objetivo;
+      manualGuarda(datos);
+      return (manualLee().objetivo||'')===valor;
+    },
     dia(f){
       const d=window.GD.entreno.dia(f), activa=D.activa;
       if(activa?.fecha===f){
@@ -1037,7 +1065,7 @@ document.addEventListener("gd:conectar", e=>{
         hecho:d.hecha,activa:activa?.fecha===f,pendiente:!!activa};
     },
     abrir(destino, iniciar=false){
-      modo=VISTAS_MODO.usuario.includes(destino)?'usuario':'registro';
+      modo=destino==="cuenta"||VISTAS_MODO.usuario.includes(destino)?"usuario":"registro";
       vista=destino; editaPerfil=false;
       if(destino==="entrenar" && !D.activa){
         const plan=window.GD.entreno.dia(hoy());

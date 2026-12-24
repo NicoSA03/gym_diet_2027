@@ -60,10 +60,14 @@ function progress(){
  <div class="between"><small>Semana 8</small><small>Semana 15</small></div>`)+summary(),history()+card(row('go:watch','watch','Gestionar reloj','Garmin y archivos de actividad')))
 }
 function guide(){
- let faq=[['¿Dónde empiezo?','En Hoy, pulsa una fecha. Desde Entreno puedes empezar una sesión y guardar cada serie. En Menús, abre una comida para cambiarla o registrarla.'],['¿Dónde está el registro?','La sesión se apunta dentro de Entreno. Para revisar días anteriores, entra en Más y abre Historial. También puedes fijar Registro en la barra inferior.'],['¿Cómo cambio las vistas?','En Apariencia elige un inicio, la sección prioritaria y el acceso rápido. Siempre puedes volver a los ajustes iniciales.'],['¿Qué significa RIR?','Indica las repeticiones que crees que podrías hacer al terminar la serie. RIR 2 significa que te quedarían dos.'],['¿Cómo funciona el plan?','El plan de ejemplo dura 39 semanas. El bloque de fuerza ocupa las semanas 13 a 17. El calendario muestra una semana de prueba.'],['¿Cómo se lee el balance?','El balance compara las calorías ingeridas con el objetivo diario. Si lo superas, verás el exceso con el signo +. Las barras comparan los gramos anotados con el objetivo de ejemplo.'],['¿Qué se guarda?','Solo se recuerdan las preferencias visuales de esta vista previa en este dispositivo. Los registros de ejemplo se reinician al recargar la página.']];
+ let faq=[['¿Dónde empiezo?','En Hoy, pulsa una fecha. Desde Entreno puedes empezar una sesión y guardar cada serie. En Menús, abre una comida para cambiarla o registrarla.'],['¿Dónde está el registro?','La sesión se apunta dentro de Entreno. Para revisar días anteriores, entra en Perfil y abre Historial.'],['¿Cómo cambio las vistas?','En Apariencia elige un inicio, la sección prioritaria y el acceso rápido. Siempre puedes volver a los ajustes iniciales.'],['¿Qué significa RIR?','Indica las repeticiones que crees que podrías hacer al terminar la serie. RIR 2 significa que te quedarían dos.'],['¿Cómo funciona el plan?','El plan de ejemplo dura 39 semanas. El bloque de fuerza ocupa las semanas 13 a 17. El calendario muestra una semana de prueba.'],['¿Cómo se lee el balance?','El balance compara las calorías ingeridas con el objetivo diario. Si lo superas, verás el exceso con el signo +. Las barras comparan los gramos anotados con el objetivo de ejemplo.'],['¿Qué se guarda?','Solo se recuerdan las preferencias visuales de esta vista previa en este dispositivo. Los registros de ejemplo se reinician al recargar la página.']];
  return card(faq.map(([q,a],i)=>`<details ${!i?'open':''}><summary>${q}</summary><p>${a}</p></details>`).join(''))
 }
-function profile(){return card(head('Mi plan')+row('go:calendar','calendar','Fuerza','Bloque 2 / Semana 15 de 39')+row('go:style','style','Apariencia',pairName(cfg.pair))+row('go:watch','watch','Reloj','Conexiones')+row('go:guide','guide','Ayuda y teoría'))}
+function profile(){
+ return '<div class="profileGrid">'+profileGroup('Seguimiento',profileRow('progress')+profileRow('history')+profileRow('record'))+
+   profileGroup('Configuración',profileRow('style')+profileRow('watch'))+
+   profileGroup('Mi plan',profileRow('calendar')+profileRow('shop'))+profileGroup('Ayuda',profileRow('guide'))+'</div>';
+}
 function watch(){return card(head('Garmin Connect')+'<p class="sub">Simulación sin conexión a tu cuenta. En esta vista previa no se solicitan claves.</p>'+row('sync','watch','Simular sincronización','Ver cómo se importaría una carrera')+row('files','record','Importación manual','FIT, CSV, GPX, TCX y XML'))}
 function section(){
  switch(page){
@@ -78,8 +82,7 @@ function section(){
  case 'guide':return guide();
  case 'user':return profile();
  case 'watch':return watch();
- case 'more':return links(extra());
- case 'style':return grid(card(options()),card(head('Vista previa')+'<p class="sub">Toca una opción para probarla. Elige Hoy para ver el resultado en pantalla completa.</p>'+btn('go:today','Ver mi inicio '+icon('arr')))+hero()+nutrition());
+ case 'style':return grid(card(options()),card(head('Vista previa')+'<p class="sub">Toca una opción para probarla. Elige Inicio para ver el resultado en pantalla completa.</p>'+btn('go:today','Ver mi inicio '+icon('arr')))+hero()+nutrition());
  }
 }
 function paint(){

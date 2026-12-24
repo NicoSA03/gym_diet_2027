@@ -1,7 +1,7 @@
 'use strict';
-const defaults={layout:'balance',big:false,dense:false,macros:true,progress:true,first:'train',shortcut:'progress',start:'today'};
+const defaults={layout:'balance',big:false,dense:false,macros:true,progress:true,first:'train',start:'today'};
 
-const names={today:'Hoy',train:'Entreno',food:'Menús',progress:'Progreso',more:'Más',shop:'Compra',history:'Historial',guide:'Guía',user:'Perfil',calendar:'Calendario',watch:'Reloj',record:'Registro',style:'Apariencia'};
+const names={today:'Inicio',train:'Entreno',food:'Menús',progress:'Progreso',shop:'Compra',history:'Historial',guide:'Guía',user:'Perfil',calendar:'Calendario',watch:'Reloj',record:'Registro',style:'Apariencia'};
 const paths={run:'M17 4A1.5 1.5 0 1 1 14 4A1.5 1.5 0 1 1 17 4M5 11 8 7 13 8 16 12H21M13 8 10 14 15 16 13 22M10 14 6 19H2',leaf:'M4 21 16 9M6 18Q-1 5 21 3Q20 24 6 18Z'};
 const icon=(k,s=22)=>`<img class="glyph" alt="" aria-hidden="true" width="${s}" height="${s}" src="${iconUrl(k)}">`;
 const logo='<svg width="35" height="32" viewBox="0 0 35 32" aria-hidden="true"><g fill="currentColor" transform="skewX(-20)"><rect x="9" y="12" width="7" height="16" rx="3"/><rect x="18" y="4" width="7" height="24" rx="3"/><rect x="27" y="8" width="7" height="16" rx="3"/></g></svg>';
@@ -25,8 +25,16 @@ const fmt=n=>n.toLocaleString('de-DE');
 const days=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
 
 
-function core(){return ['today','train','food',cfg.shortcut,'more']}
-function extra(){return ['progress','record','history','calendar','shop','watch','guide','style'].filter(k=>!core().includes(k))}
+function core(){return ['today','train','food','user']}
+function profileGroup(title,rows){
+ return '<section class="profileGroup"><h2>'+title+'</h2><div class="profileRows">'+rows+'</div></section>';
+}
+function profileRow(key,label=names[key],glyph=key){
+ return row('go:'+key,glyph,label);
+}
+function profileLink(href,label,glyph,note=''){
+ return `<a class="row" href="${href}"><span class="tile">${icon(glyph)}</span><strong class="grow">${label}</strong>${note?'<small>'+note+'</small>':''}${icon('right',17)}</a>`;
+}
 
 function grid(a,b){return b?`<div class="grid"><div class="stack">${a}</div><div class="stack">${b}</div></div>`:`<div class="stack">${a}</div>`}
 function home(){
@@ -45,10 +53,9 @@ const links=keys=>card(keys.map(k=>row('go:'+k,k,names[k],desc[k])).join(''));
 function options(){
  const entries=core().filter(k=>['today','train','food'].includes(k));
  return `<div class="stack options">${pairOptions()}
- <div><h3>Diseño de Hoy</h3>${segment('opt:layout',{balance:'Resumen',agenda:'Agenda',focus:'Enfoque'},cfg.layout)}</div>
+ <div><h3>Diseño de Inicio</h3>${segment('opt:layout',{balance:'Resumen',agenda:'Agenda',focus:'Enfoque'},cfg.layout)}</div>
  ${cfg.layout!=='agenda'?`<div><h3>Mostrar primero</h3>${segment('opt:first',{train:'Entreno',food:'Menús'},cfg.first)}</div>`:''}
  <div><h3>Al abrir la app</h3>${segment('opt:start',Object.fromEntries(entries.map(k=>[k,names[k]])),cfg.start)}</div>
- <div><h3>Acceso rápido</h3>${segment('opt:shortcut',{progress:'Progreso',shop:'Compra',record:'Registro'},cfg.shortcut)}</div>
  <div>${toggle('flip:big','Texto grande',cfg.big)}${toggle('flip:dense','Vista compacta',cfg.dense)}${toggle('flip:macros','Mostrar macros',cfg.macros)}${toggle('flip:progress','Resumen semanal',cfg.progress)}</div>
  <div class="between wrap">${btn('reset',icon('restore',17)+'Restablecer')}${btn('copy','Copiar mi selección','secondary')}</div></div>`
 }
@@ -57,9 +64,10 @@ const dlg=$('dialog');
 dlg.addEventListener('close',()=>{if(!dlg.open)dlg.replaceChildren()});
 
 function navigation(primary){
- const navButton=(k,side)=>btn('go:'+k,(side?icon(k):'<span>'+icon(k,22)+'</span>')+names[k],side?'side':'',page===k||(!side&&k==='more'&&page!=='user'&&!primary.includes(page))?'aria-current="page"':'');
- $('aside').innerHTML='<div class="brand">'+logo+'Gym Diet</div>'+primary.map(k=>navButton(k,true)).join('')+'<hr>'+extra().filter(k=>!['style','user'].includes(k)).map(k=>navButton(k,true)).join('')+'<footer class="stack" style="gap:2px">'+navButton('style',true)+navButton('user',true)+'</footer>';
- $('nav').innerHTML=[...primary,'user'].map(k=>navButton(k,false)).join('');
+ const active=primary.includes(page)?page:'user';
+ const navButton=(k,side)=>btn('go:'+k,(side?icon(k):'<span>'+icon(k,22)+'</span>')+names[k],side?'side':'',active===k?'aria-current="page"':'');
+ $('aside').innerHTML='<div class="brand">'+logo+'Gym Diet</div>'+primary.slice(0,-1).map(k=>navButton(k,true)).join('')+'<footer>'+navButton('user',true)+'</footer>';
+ $('nav').innerHTML=primary.map(k=>navButton(k,false)).join('');
 }
 
 function modal(title,body,stay=false){
@@ -72,7 +80,7 @@ function toast(text){const t=$('#toast');clearTimeout(noticeTimer);t.textContent
 
 function selection(){
  const a={balance:'Resumen',focus:'Enfoque',agenda:'Agenda'};
- return ['Gym Diet v4.0',pairName(cfg.pair),a[cfg.layout],'Primero '+names[cfg.first],'Inicio en '+names[cfg.start],'Acceso a '+names[cfg.shortcut],cfg.big?'Texto grande':'Texto normal',cfg.dense?'Compacto':'Espaciado',cfg.macros?'Con macros':'Sin macros',cfg.progress?'Con resumen semanal':'Sin resumen semanal'].join(' / ')
+ return ['Gym Diet v4.0',pairName(cfg.pair),a[cfg.layout],'Primero '+names[cfg.first],'Inicio en '+names[cfg.start],cfg.big?'Texto grande':'Texto normal',cfg.dense?'Compacto':'Espaciado',cfg.macros?'Con macros':'Sin macros',cfg.progress?'Con resumen semanal':'Sin resumen semanal'].join(' / ')
 }
 function settings(stay=false){modal('Personalizar',options()+btn('apply','Ver mi inicio','primary full'),stay)}
 

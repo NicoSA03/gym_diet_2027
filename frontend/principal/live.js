@@ -11,7 +11,7 @@ const key='gymdiet_4_prefs';
 let cfg={...defaults},page,noticeTimer,model,weekDays,day,selected;
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(key))||{})}catch{}
 initPairs(cfg);
-if(!['progress','record','shop'].includes(cfg.shortcut))cfg.shortcut='progress';
+delete cfg.shortcut;
 const persist=()=>{try{localStorage.setItem(key,JSON.stringify(cfg))}catch{toast('Cambios solo para esta sesión')}};
 const current=()=>model, dailyTotals=current, mealValues=m=>[m.kcal];
 const display=n=>Number(n).toLocaleString('es-ES',{maximumFractionDigits:1});
@@ -58,24 +58,44 @@ function agenda(){
     row(selected===menu.hoy()&&!d.activa?'changeDay':'go:calendar',d.tipo==='descanso'?'leaf':d.tipo==='fuerza'?'train':'run',esc(d.nombre),esc([d.dur,d.detalle].filter(Boolean).join(' · ')))+
     model.meals.map((m,i)=>[m.time<'05:00'?'z'+m.time:m.time,i]).sort().map(([,i])=>mealRow(i)).join(''));
 }
-const sections={train:'registro',food:'menus',shop:'compra',calendar:'entreno',guide:'info',theory:'teoria',
-  history:'usuario',user:'usuario',progress:'usuario',watch:'usuario',body:'registro'};
-const tabs={train:'entrenar',history:'historial',progress:'progreso',user:'progreso',watch:'reloj',body:'cuerpo'};
+const sections={train:'registro',food:'menus',shop:'compra',plan:'entreno',calendar:'entreno',guide:'info',theory:'teoria',
+  history:'usuario',account:'usuario',progress:'usuario',watch:'usuario',body:'registro'};
+const tabs={train:'entrenar',history:'historial',progress:'progreso',account:'cuenta',watch:'reloj',body:'cuerpo'};
 const native=document.querySelector('body > main');
-const classic=()=>'<a class="text" href="?clasica=1">Abrir interfaz anterior</a>';
+function profile(){
+  const {nombre,correo,sesiones,km,peso,cambio,objetivo,opciones}=registro.perfil();
+  const initials=nombre.split(/\s+/).slice(0,2).map(p=>p.charAt(0)).join('').toUpperCase();
+  const identity=btn('go:account',`<span class="avatar">${initials?esc(initials):icon('user',25)}</span>
+    <span class="grow"><strong>${esc(nombre||'Datos personales')}</strong><small>${esc(correo||'Nombre, correo y fecha de inicio')}</small></span>${icon('right',17)}`,'identity');
+  const choices=Object.entries(opciones).map(([v,label])=>`<option value="${v}" ${objetivo===v?'selected':''}>${esc(label)}</option>`).join('');
+  const goal=`<section class="goalCard"><label for="profileGoal">Mi objetivo</label>
+    <div class="goalChoice"><select id="profileGoal"><option value="">Elegir objetivo</option>${choices}</select>${icon('right',19)}</div>
+    ${btn('go:plan',icon('style',17)+'Ajustar mi plan','primary')}</section>`;
+  const stats=[[sesiones,'Sesiones'],[km+' km','Distancia'],[peso===null?'—':peso+' kg','Último peso']];
+  const evolution=card(head('Mi evolución',btn('go:progress','Progreso'+icon('right',15)))+
+    '<small>Últimos 7 días</small><dl class="profileStats">'+stats.map(([value,label])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')+'</dl>'+
+    (cambio?'<small>'+esc(cambio)+'</small>':''),'evolution');
+  const simulator=/^https?:$/.test(location.protocol)?profileLink('v4/?view=week','Mi semana','week','Simulación'):'';
+  return '<div class="profileHome">'+identity+'<div class="profileHighlights">'+goal+evolution+'</div><div class="profileGrid">'+
+    profileGroup('Seguimiento',profileRow('history')+profileRow('body','Peso y carrera','record'))+
+    profileGroup('Configuración',profileRow('style')+profileRow('watch','Reloj y conexiones'))+
+    profileGroup('Mi plan',profileRow('calendar','Calendario y rutinas')+profileRow('shop','Lista de la compra')+profileRow('record','Registro rápido')+simulator)+
+    profileGroup('Ayuda',profileRow('guide','Cómo funciona')+profileRow('theory','La teoría','food')+profileLink('?clasica=1','Interfaz anterior','restore'))+
+    '</div></div>';
+}
 function content(){
   switch(page){
     case 'today':return home();
     case 'food':return '<div id="balance">'+nutrition()+'</div>';
     case 'train':return card(row('go:calendar','calendar','Plan y rutinas','Ver semana, ejercicios y tiempos'));
-    case 'more':return links(extra())+card(row('go:body','record','Peso y carrera')+row('go:theory','guide','La teoría')+(/^https?:$/.test(location.protocol)?'<a class="text" href="v4/?view=week">Mi semana · Simulación</a><br>':'')+classic());
+    case 'user':return profile();
+    case 'plan':return '<p class="sub">Elige cómo quieres entrenar y revisa la semana antes de pulsar «Usar este plan».</p>';
     case 'record':return links(['train','food','history'])+card(row('go:body','record','Peso y carrera'));
-    case 'guide':return card(row('go:theory','guide','La teoría'));
-    case 'style':return grid(card(options()),hero()+nutrition());
+    case 'style':return '<div class="profileHome">'+card(options())+'</div>';
     default:return '';
   }
 }
-Object.assign(names,{body:'Peso y carrera',theory:'La teoría'});
+Object.assign(names,{plan:'Ajustar mi plan',account:'Datos personales',guide:'Cómo funciona',body:'Peso y carrera',theory:'La teoría'});
 function paint(){
   refresh();
   applyPair(cfg.pair);
@@ -85,9 +105,11 @@ function paint(){
   navigation(core());
   const daily=page==='today'||page==='food';
   const title=page==='today'&&selected!==menu.hoy()?days[day]:names[page];
-  const sub=daily?days[day]+', '+pretty(selected):desc[page]||'Gym Diet 4.0';
-  $('#overview').innerHTML=`<header class="heading"><div><h1>${title}</h1><div class="sub">${sub}</div></div>
-    <div class="actions">${btn('custom',icon('style',18)+'Personalizar','pill desktop')}${ib('custom','style','Personalizar').replace('class="icon"','class="icon mobile"')}${ib('quick','plus','Registrar')}</div></header>
+  const child=!core().includes(page);
+  const back=child?ib('go:user','right','Volver a Perfil'):'';
+  const actions=child||page==='user'?'':ib('quick','plus','Registrar');
+  const date=daily?'<div class="sub">'+days[day]+', '+pretty(selected)+'</div>':'';
+  $('#overview').innerHTML=`<header class="heading${child?' childHeading':''}">${back}<div><h1>${title}</h1>${date}</div>${actions}</header>
     ${daily?week():''}<div class="stack">${content()}</div>`;
   $('slot').hidden=!sections[page];
   document.title=names[page]+' | Gym Diet 4.0';
@@ -95,14 +117,22 @@ function paint(){
 function go(k,start=false){
   if(!Object.hasOwn(names,k))return;
   volverTrasCambio=null;
+  host.dataset.page=k;
   dlg.close(); $('#toast').textContent='';page=k;
   if(sections[k]){
     const target=sections[k]==='usuario'?'registro':sections[k];
     native.querySelectorAll('.app-sec').forEach(el=>el.classList.toggle('on',el.id==='s-'+target));
     if(tabs[k])registro.abrir(tabs[k],start);
+    if(k==='plan')actividad.ajustes(registro.perfil().objetivo);
   }
   paint();$('main').focus({preventScroll:true});window.scrollTo(0,0);
 }
+uiRoot.addEventListener('change',e=>{
+  if(e.target.id!=='profileGoal')return;
+  const ok=registro.objetivo(e.target.value);
+  if(!ok)e.target.value=registro.perfil().objetivo;
+  toast(ok?'Objetivo guardado':'No se pudo guardar el objetivo');
+});
 uiRoot.addEventListener('click',async e=>{
   const button=e.target.closest('button[data-a]');
   if(!button)return;
@@ -119,7 +149,6 @@ uiRoot.addEventListener('click',async e=>{
       menu.elegir(selected,meal.code);go('food');
       native.querySelector('.m-toma.abierta')?.scrollIntoView({block:'start'});return;
     }
-    case 'custom':if(page==='style'){$('#picker0').focus();return}return settings();
     case 'opt':case 'flip':case 'reset':{
       if(a==='reset')cfg={...defaults,pair:[...seedPairs.menta],saved:cfg.saved};
       else cfg[k]=a==='flip'?!cfg[k]:v;
@@ -132,7 +161,7 @@ uiRoot.addEventListener('click',async e=>{
   }
 });
 function updateMenu(){
-  if(page==='food'||page==='today'||page==='style')paint();
+  if(page==='food'||page==='today'||page==='user')paint();
 }
 function jump(e){
   const a=e.target.closest('[data-ir]');
@@ -146,6 +175,9 @@ try{
   go(registro.dia(menu.hoy()).pendiente?'train':['today','food','train'].includes(cfg.start)?cfg.start:'today');
   native.parentNode.insertBefore(host,native);host.append(native);
   document.addEventListener('gd:menu',updateMenu);
+  document.addEventListener('gd:planAplicado',()=>{
+    if(page==='plan'){go('user');toast('Plan actualizado')}
+  });
   document.addEventListener('gd:editarActividad',cambiarActividad);
   document.addEventListener('gd:actividad',()=>{
     if(selected!==menu.hoy())menu.elegir(menu.hoy());
