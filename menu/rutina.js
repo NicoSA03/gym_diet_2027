@@ -17,7 +17,8 @@
 //      tiempos:{L:{cal:12, desc:{T1:150,T2:90,T3:60,TF:45}}, M:{min:50}},
 //      propias:{id:{n, tipo:"fuerza"|"carrera", cal, tabata, ej:[{t,n,s,r,rir}], min, texto}},
 //      dia:{L:id, M:"-"}     ("-" = ese día descanso)
-//      antes:{...}|null}     (el reparto de días previo al último plan generado, para deshacer)
+//      antes:{...}|null,     (el reparto de días previo al último plan generado, para deshacer)
+//      planes:{gimnasio:[5 días], casa:[5 días]}}   (el último plan de cada tipo, v3.9.8)
 
 const RUTINA = (function(){
   const TIERS = ["T1","T2","T3","TF"];
@@ -26,8 +27,8 @@ const RUTINA = (function(){
   const TRABAJO = 35;      // segundos que dura una serie
   const CAMBIO = 30;       // segundos para pasar de un ejercicio a otro
   const TABATA_MIN = 6;    // tabata 20-20: 5:20 de reloj y montarlo
-  const MAX_MIN = 80;      // tope de la sesión, abdominales incluidos
-  const LIM = {cal:[0,30], desc:[15,300], min:[10,180], s:[1,10], rir:[0,5]};
+  const MAX_MIN = 80;      // tope de una sesión de fuerza, abdominales incluidos (solo avisa; la carrera no lo tiene)
+  const LIM = {cal:[0,30], desc:[15,300], min:[10,300], s:[1,10], rir:[0,5]};   // carrera hasta 5 h: una media o una maratón caben
   const DIAS_COD = ["L","M","X","J","V"];
   const NOMBRE_DIA = {L:"Lunes", M:"Martes", X:"Miércoles", J:"Jueves", V:"Viernes"};
 
@@ -36,7 +37,7 @@ const RUTINA = (function(){
   const num = (x, [a, b]) => { const n = Number(x); return Number.isFinite(n) && n >= a && n <= b ? Math.round(n) : null; };
   const txt = (x, max) => String(x == null ? "" : x).replace(/\s+/g, " ").trim().slice(0, max);
 
-  function vacia(){ return {v:1, tiempos:{}, propias:{}, dia:{}, antes:null}; }
+  function vacia(){ return {v:1, tiempos:{}, propias:{}, dia:{}, antes:null, planes:{}}; }
 
   // Limpia lo que venga del móvil: lo que no se entiende se descarta, nunca da error.
   function valida(o){
@@ -60,6 +61,13 @@ const RUTINA = (function(){
       if(DIAS_COD.indexOf(c) >= 0 && (v === "-" || propio(r.propias, v))) r.dia[c] = v;
     });
     if(o.antes && typeof o.antes === "object") r.antes = clon(o.antes);
+    // Los dos últimos planes generados (con gimnasio y sin él), para cambiar de uno a otro
+    MATERIAL.forEach(k => {
+      const sem = o.planes && o.planes[k];
+      if(!Array.isArray(sem) || sem.length !== DIAS_COD.length) return;
+      const limpio = sem.map((x, i) => ({cod: DIAS_COD[i], dia: NOMBRE_DIA[DIAS_COD[i]], p: x && x.p ? validaPropia(x.p) : null, min: x && x.min || 0}));
+      if(limpio.some(x => x.p)) r.planes[k] = limpio;
+    });
     return r;
   }
 
@@ -144,6 +152,19 @@ const RUTINA = (function(){
   }
   const txtDur = x => x ? (x.min === x.max ? "≈ " + x.min : x.min + "-" + x.max) + " min" : "";
 
+  // tiposSesion(sesiones, rut) -> copia de {cod: tipo} con tu rutina encima, para la comida (v3.9.8).
+  //   La comida va con el entreno: si en un día pones una carrera propia, ese día come como
+  //   carrera; si un plan generado lo deja libre, vale "descanso". sesiones es M.sesiones.
+  function tiposSesion(sesiones, rut){
+    const r = valida(rut), out = Object.assign({}, sesiones || {});
+    Object.keys(out).forEach(cod => {
+      const a = r.dia[cod];
+      if(a === "-") out[cod] = "descanso";
+      else if(a && propio(r.propias, a)) out[cod] = r.propias[a].tipo;
+    });
+    return out;
+  }
+
   // ---------------------------------------------------------------- plan según métricas
   // Solo pide lo que usa. Peso, altura o edad no cambian la rutina, así que no se piden.
   const PREGUNTAS = {
@@ -151,7 +172,9 @@ const RUTINA = (function(){
     min:      {txt:"Minutos por sesión", rango:[35,120]},
     objetivo: {txt:"Objetivo", ops:["musculo","fuerza","carrera","salud"]},
     nivel:    {txt:"Nivel", ops:["inicio","medio","avanzado"]},
+    material: {txt:"Dónde entrenas", ops:["gimnasio","casa"]},
   };
+  const MATERIAL = ["gimnasio","casa"];
   // Cuántas sesiones de fuerza y de carrera según objetivo y días
   const REPARTO = {
     musculo: {2:[2,0], 3:[3,0], 4:[3,1], 5:[3,2]},
@@ -168,6 +191,8 @@ const RUTINA = (function(){
     carrera:{T1:"8-10",T2:"10-12",T3:"12-15", TF:"15-20"},
     salud:  {T1:"8-10",T2:"10-12",T3:"12-15", TF:"15-20"},
   };
+  // Sin gimnasio (peso corporal, banda y mancuernas ligeras) hacen falta más repeticiones
+  const REPS_CASA = {T1:"10-15", T2:"12-15", T3:"15-20", TF:"15-25"};
   const RIR = {inicio:3, medio:2, avanzado:1};
   const MIN_EJ = 3;        // menos de tres ejercicios ya no es una sesión de cuerpo entero
   const MIN_SERIES = 2;
@@ -185,14 +210,14 @@ const RUTINA = (function(){
       return {ok:false, motivo:"Imposible con " + m.dias + " días por semana.", reajuste:"Elige entre 2 y 5 días: el plan entrena de lunes a viernes."};
     if(!(min >= MIN_MIN))
       return {ok:false, motivo:"Imposible en menos de " + MIN_MIN + " minutos.", reajuste:"Sube a " + MIN_MIN + " minutos o más por sesión."};
-    if(PREGUNTAS.objetivo.ops.indexOf(m.objetivo) < 0 || PREGUNTAS.nivel.ops.indexOf(m.nivel) < 0)
-      return {ok:false, faltan:["objetivo","nivel"].filter(k => PREGUNTAS[k].ops.indexOf(m[k]) < 0)};
-    return {ok:true, m:{dias, min: Math.min(min, 120), objetivo:m.objetivo, nivel:m.nivel}};
+    const malas = ["objetivo","nivel","material"].filter(k => PREGUNTAS[k].ops.indexOf(m[k]) < 0);
+    if(malas.length) return {ok:false, faltan:malas};
+    return {ok:true, m:{dias, min: Math.min(min, 120), objetivo:m.objetivo, nivel:m.nivel, material:m.material}};
   }
 
   // Una sesión de fuerza a partir de un día de fuerza del plan, recortada para caber en min.
   function sesionFuerza(base, m, cod){
-    const ser = SERIES[m.nivel], reps = REPS[m.objetivo], rir = RIR[m.nivel];
+    const ser = SERIES[m.nivel], reps = m.material === "casa" ? REPS_CASA : REPS[m.objetivo], rir = RIR[m.nivel];
     const p = {n: base.n, tipo:"fuerza", cal:10, tabata: base.tabata || null,
       ej: base.ej.map(([t, n]) => ({t, n, s: ser[t], r: reps[t], rir: t === "TF" ? Math.max(rir, 2) : rir}))};
     const dura = () => minutos(aplicar([{cod, tipo:"fuerza", calMin:p.cal, ej:[]}], {v:1, propias:{x:p}, dia:{[cod]:"x"}})[0]);
@@ -203,14 +228,17 @@ const RUTINA = (function(){
     return {p, min: dura()};
   }
 
-  // generarPlan(metricas, dias) -> {ok:true, semana:[...]} o {ok:false, faltan|motivo, reajuste}
+  // generarPlan(metricas, dias, casa) -> {ok:true, semana:[...]} o {ok:false, faltan|motivo, reajuste}
   //   dias: E.dias del plan (de ahí salen las sesiones de fuerza de cuerpo entero A, B y C).
+  //   casa: E.casa, las tres sesiones sin gimnasio (se usan si material es "casa").
   //   semana: [{cod, dia, p}] con p una rutina propia lista para guardar, o p:null si es descanso.
-  function generarPlan(metricas, dias){
+  function generarPlan(metricas, dias, casa){
     const c = compruebaMetricas(metricas); if(!c.ok) return c;
     const m = c.m, [nF, nC] = REPARTO[m.objetivo][m.dias], huecos = HUECOS[m.dias];
-    const bases = (dias || []).filter(d => d.tipo === "fuerza" && d.ej && d.ej.length);
-    if(nF && !bases.length) return {ok:false, motivo:"Imposible: no hay sesiones de fuerza en el plan.", reajuste:"Revisa el plan de entreno."};
+    const bases = (m.material === "casa" ? (casa || []) : (dias || []).filter(d => d.tipo === "fuerza"))
+      .filter(d => d && d.ej && d.ej.length);
+    if(nF && !bases.length) return {ok:false, motivo:"Imposible: no hay sesiones de fuerza " + (m.material === "casa" ? "sin gimnasio" : "en el plan") + ".",
+      reajuste: m.material === "casa" ? "Elige gimnasio o añade sesiones de casa al plan." : "Revisa el plan de entreno."};
     // Alternar: la que más hay va primero, sin dos iguales seguidas si se puede
     const tipos = []; let f = nF, k = nC;
     while(f + k){ const toca = (f >= k) ? (tipos[tipos.length-1] === "fuerza" && k ? "carrera" : "fuerza") : (tipos[tipos.length-1] === "carrera" && f ? "fuerza" : "carrera");
@@ -238,7 +266,8 @@ const RUTINA = (function(){
 
   // usarPlan(rut, semana) -> copia de la rutina con el plan generado puesto en los días.
   // Guarda el reparto anterior en `antes` para poder deshacerlo.
-  function usarPlan(rut, semana){
+  //   material ("gimnasio" o "casa") guarda además ese plan en planes[material] para volver a él.
+  function usarPlan(rut, semana, material){
     const r = valida(rut);
     const antes = {dia: clon(r.dia), propias: clon(r.propias)};
     Object.keys(r.propias).forEach(id => { if(id.indexOf("gen_") === 0) delete r.propias[id]; });
@@ -249,7 +278,8 @@ const RUTINA = (function(){
       if(p){ r.propias[id] = p; r.dia[s.cod] = id; }
     });
     r.antes = antes;
-    return r;
+    if(MATERIAL.indexOf(material) >= 0) r.planes[material] = clon(semana);
+    return valida(r);
   }
 
   function deshacerPlan(rut){
@@ -264,7 +294,7 @@ const RUTINA = (function(){
     return valida(r);
   }
 
-  return {vacia, valida, validaPropia, aplicar, minutos, duracion, txtDur, descansos, faltan, compruebaMetricas,
-          generarPlan, usarPlan, deshacerPlan, PREGUNTAS, DESC, MAX_MIN, LIM};
+  return {vacia, valida, validaPropia, aplicar, minutos, duracion, txtDur, descansos, tiposSesion, faltan, compruebaMetricas,
+          generarPlan, usarPlan, deshacerPlan, PREGUNTAS, MATERIAL, DESC, MAX_MIN, LIM};
 })();
 if(typeof module !== "undefined") module.exports = RUTINA;

@@ -2,7 +2,7 @@
 import sys, json; sys.path.insert(0,'menu')
 from entreno import (FASES, EJ, DIAS, VARIANTES, REGLAS, SEGUIMIENTO, TABATA,
                      TABATA_REGLA, ESTRUCTURA, GENERICO, GRUPO, TEST_5K, OBJETIVO_5K, seg,
-                     calendario, SEMANAS, arranque, zonas, vdot, PESO)
+                     calendario, SEMANAS, arranque, zonas, vdot, PESO, CASA)
 
 from ejercicios import EJS, GIF_URL
 
@@ -24,6 +24,7 @@ PAY = {
                gif=EJS.get(k, {}).get("gif", ""))
         for k, v in EJ.items()},
  "gif_url": GIF_URL,
+ "casa": CASA,
  "tabata": {k: dict(n=v["n"], dur=v["dur"], a=list(v["a"]), b=list(v["b"]),
                     como=v["como"], sube=[list(s) for s in v["sube"]], regla=v.get("regla","")) for k, v in TABATA.items()},
  "tabata_regla": TABATA_REGLA,

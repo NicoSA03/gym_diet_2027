@@ -326,7 +326,7 @@ function panelTiempos(d, f){
     if(fuerza){ x.desc = Object.assign({}, base.desc || RUTINA.DESC); RUTINA_TIERS.forEach(t=>{ if(v[t] != null) x.desc[t] = v[t]; }); }
     let m = null, pasa = false;
     if(fuerza){ const du = RUTINA.duracion(x, MODULOS.enDia(RUTINA.aplicar(diasDe(hoy()), null), dia), f.esquema); m = RUTINA.txtDur(du); pasa = du.pasa; }
-    else { const mm = RUTINA.minutos(x, f.esquema); if(mm != null){ m = mm+" min"; pasa = mm > RUTINA.MAX_MIN; } }
+    else { const mm = RUTINA.minutos(x, f.esquema); if(mm != null) m = mm+" min"; }   // la carrera no tiene tope
     res.textContent = m == null ? "Duración según el plan" : "Duración prevista "+m;
     if(pasa) res.textContent += ". Pasa de "+RUTINA.MAX_MIN+" min";
     res.classList.toggle("pasa", pasa);
@@ -356,9 +356,10 @@ function panelTiempos(d, f){
 const RUTINA_TIERS = ["T1","T2","T3","TF"];
 const filaNueva = ()=>({t:"T2", n:"", s:"3", r:"8-12", rir:"2"});
 const borradorNuevo = ()=>({n:"", tipo:"fuerza", cal:"10", tabata:"", ej:[filaNueva()], min:"45", texto:""});
-let bor = borradorNuevo(), abCrear = false, abPlan = false, misMsg = "", planM = {dias:"", min:"", objetivo:"", nivel:""}, planRes = null;
+let bor = borradorNuevo(), abCrear = false, abPlan = false, misMsg = "", planM = {dias:"", min:"", objetivo:"", nivel:"", material:""}, planRes = null;
 const OBJ_TXT = {musculo:"Ganar músculo", fuerza:"Ganar fuerza", carrera:"Correr mejor", salud:"Salud y forma"};
 const NIV_TXT = {inicio:"Empiezo", medio:"Intermedio", avanzado:"Avanzado"};
+const MAT_TXT = {gimnasio:"Con gimnasio", casa:"Sin gimnasio (casa o viaje)"};
 
 function pintaMis(){
   const box = document.getElementById("mis-cuerpo"); box.replaceChildren();
@@ -413,9 +414,9 @@ function crearRutina(){
   const g = el("div","hq-form");
   const res = el("p","rut-prev full");
   const vivo = ()=>{
-    const m = durBorrador();
-    res.textContent = m == null ? "" : "Duración prevista ≈ "+m+" min"+(m > RUTINA.MAX_MIN ? ". Pasa de "+RUTINA.MAX_MIN+" min" : "");
-    res.classList.toggle("pasa", m > RUTINA.MAX_MIN);
+    const m = durBorrador(), pasa = bor.tipo==="fuerza" && m > RUTINA.MAX_MIN;   // el tope de 80 min es solo de fuerza
+    res.textContent = m == null ? "" : "Duración prevista ≈ "+m+" min"+(pasa ? ". Pasa de "+RUTINA.MAX_MIN+" min" : "");
+    res.classList.toggle("pasa", pasa);
   };
   const liga = (obj, clave, nodo)=>{ nodo.value = obj[clave]; nodo.addEventListener("input", ()=>{ obj[clave] = nodo.value; vivo(); }); return nodo; };
   g.append(campoR("Nombre", liga(bor, "n", Object.assign(entrada("", "text"), {maxLength:40})), "full"));
@@ -476,9 +477,10 @@ function crearPlan(r){
   g.append(campoR("Días por semana", cambia("dias", elige(P.dias.ops.map(n=>[String(n), String(n)]), planM.dias), "change")),
            campoR("Minutos por sesión", cambia("min", Object.assign(entrada(planM.min), {placeholder:"35 a 120"}), "input")),
            campoR("Objetivo", cambia("objetivo", elige(P.objetivo.ops.map(k=>[k, OBJ_TXT[k]]), planM.objetivo), "change"), "full"),
-           campoR("Nivel", cambia("nivel", elige(P.nivel.ops.map(k=>[k, NIV_TXT[k]]), planM.nivel), "change"), "full"));
+           campoR("Nivel", cambia("nivel", elige(P.nivel.ops.map(k=>[k, NIV_TXT[k]]), planM.nivel), "change"), "full"),
+           campoR("Dónde entrenas", cambia("material", elige(P.material.ops.map(k=>[k, MAT_TXT[k]]), planM.material), "change"), "full"));
   g.append(boton("Generar", ()=>{
-    try{ planRes = RUTINA.generarPlan(planM, E.dias); }catch(e){ planRes = {ok:false, motivo:"No se ha podido generar.", reajuste:""}; }
+    try{ planRes = RUTINA.generarPlan(planM, E.dias, E.casa); }catch(e){ planRes = {ok:false, motivo:"No se ha podido generar.", reajuste:""}; }
     pintaMis();
   }, "hq-btn prim full"), sal);
   if(planRes && planRes.faltan) sal.append(el("p","nota","Falta: "+planRes.faltan.map(k=>P[k].txt).join(", ")));
@@ -495,10 +497,16 @@ function crearPlan(r){
       l.append(fl);
     });
     sal.append(l, boton("Usar este plan", ()=>{
-      if(!guardaRut(RUTINA.usarPlan(leeRut(), planRes.semana))) return;
+      if(!guardaRut(RUTINA.usarPlan(leeRut(), planRes.semana, planRes.m.material))) return;
       planRes = null; editaT = null; render();
     }, "hq-btn prim"));
   }
+  // v3.9.8: el último plan con gimnasio y el último sin gimnasio quedan guardados para cambiar de uno a otro
+  RUTINA.MATERIAL.forEach(k=>{
+    if(r.planes && r.planes[k]) g.append(boton("Usar mi plan "+(k==="casa" ? "sin gimnasio" : "con gimnasio"), ()=>{
+      if(guardaRut(RUTINA.usarPlan(leeRut(), r.planes[k], k))){ editaT = null; render(); }
+    }, "hq-btn full"));
+  });
   if(r.antes) g.append(boton("Deshacer plan", ()=>{
     guardaRut(RUTINA.deshacerPlan(leeRut())); render();
   }, "hq-btn full"));

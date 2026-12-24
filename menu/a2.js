@@ -117,7 +117,9 @@ function faseDia(f){ const d=dia(f); return (d && d.fase) || faseDe(f); }
 // v3.9.4: si las sesiones se han movido de día, el tipo de dieta sigue a la sesión (MODULOS)
 let modC = null;
 function modulos(){ return modC || (modC = MODULOS.lee()); }
-function tipoAuto(f){ return MODULOS.tipoDieta(modulos(), f, M.sesiones); }
+// v3.9.8: la comida sigue al entreno también con tu rutina propia (rutina_v1, la escribe El entreno)
+function sesionesRut(){ try{ return RUTINA.tiposSesion(M.sesiones, JSON.parse(localStorage.getItem("rutina_v1"))); }catch(e){ return M.sesiones; } }
+function tipoAuto(f){ return MODULOS.tipoDieta(modulos(), f, sesionesRut()); }
 function tipoDia(f){ const d=dia(f); return (d && d.tipo) || tipoAuto(f); }
 function tomas(f){ return M.tipos[tipoDia(f)].tomas; }
 // v2.6: los avisos de plazos tocan el objetivo de dos formas. Las kcal extra del bloque
