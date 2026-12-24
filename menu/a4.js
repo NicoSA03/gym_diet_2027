@@ -789,6 +789,8 @@ function extraDesde(r, bloque, f){
   return ent + (Array.isArray(r.ajustes) ? r.ajustes : []).reduce((s,a)=>
     (a && !a.deshecho && a.que==="kcal" && a.bloque===bloque && typeof a.f==="string" && a.f<=f && a.antes && a.despues) ? s+(a.despues.kcal-a.antes.kcal) : s, 0);
 }
+// Tipo de día de dieta de esa fecha sin entreno: viernes G, sábado D y el resto E (v3.9.9)
+function sinEntreno(f){ const k = (deIso(f).getDay()+6)%7; return k===4 ? "G" : k===5 ? "D" : "E"; }
 function kcTipo(fase, tipo){ const o = MO.obj[fase+"|"+tipo], t = MO.tipos[tipo]; return o && t ? t.tomas.reduce((a,b)=>a+(o[b]?o[b][0]:0), 0) : 0; }
 // Sesión prevista de un día (undefined = la que toca por fecha en el plan): la que cae ese día si
 // las sesiones se han movido, u otra si el tipo del día se cambió a mano en Menús. Igual que en a2.js
@@ -826,7 +828,8 @@ function dietaDe(f, h, ctx){
     let fac = 1;
     if(ctx.r.dias && ctx.r.dias[f]){
       try{
-        const plan = {kcal:base0+ex, kcalE:kcTipo(d.fase,"E")+ex, kcalD:kcTipo(d.fase,"D")+ex};
+        // v3.9.9: cancelar el entreno no baja de lo que come ese mismo día sin entreno (viernes G, sábado D)
+        const plan = {kcal:base0+ex, kcalE:Math.min(kcTipo(d.fase, sinEntreno(f))+ex, base0+ex), kcalD:kcTipo(d.fase,"D")+ex};
         const ses = sesionDeTipo(d.tipo, f); if(ses !== undefined) plan.sesion = ses;
         const a = PLAZOS.dietaDelDia(ctx.r, f, plan, pesoDe(ctx.r, f)); if(a && a.factor) fac = a.factor;
       }catch(e){}

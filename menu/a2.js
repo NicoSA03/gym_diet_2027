@@ -127,6 +127,8 @@ function tomas(f){ return M.tipos[tipoDia(f)].tomas; }
 // hacer hoy (pregunta de El entreno) escala solo las tomas que aún no has comido.
 let regC = null, ajMemo = {};
 function regCache(){ if(regC===null) regC = registro() || false; return regC || null; }
+// Tipo de día de dieta de esa fecha sin entreno: viernes G, sábado D y el resto E (v3.9.9)
+function sinEntreno(f){ const k = (deIso(f).getDay()+6)%7; return k===4 ? "G" : k===5 ? "D" : "E"; }
 function kcTipo(fase, tipo){ const o = M.obj[fase+"|"+tipo]; return o ? M.tipos[tipo].tomas.reduce((a,b)=>a+(o[b]?o[b][0]:0), 0) : 0; }
 // kcal extra de los avisos de peso aplicados y no deshechos, desde el día en que se aplicaron
 // Semana dentro del bloque (1 = la primera) si el bloque del día sale de la fecha de inicio; si no, null
@@ -175,7 +177,9 @@ function ajusteDia(f){
     const r = regCache();
     if(r && r.dias && r.dias[f]){
       const fase = faseDia(f), ex = extraKcal(f);
-      const plan = {kcal: kcTipo(fase, tipoDia(f))+ex, kcalE: kcTipo(fase,"E")+ex, kcalD: kcTipo(fase,"D")+ex};
+      const base = kcTipo(fase, tipoDia(f))+ex;
+      // v3.9.9: cancelar el entreno no baja de lo que come ese mismo día sin entreno (viernes G, sábado D)
+      const plan = {kcal: base, kcalE: Math.min(kcTipo(fase, sinEntreno(f))+ex, base), kcalD: kcTipo(fase,"D")+ex};
       const ses = sesionDeTipo(tipoDia(f), f); if(ses !== undefined) plan.sesion = ses;
       const a = PLAZOS.dietaDelDia(r, f, plan, pesoDe(f));
       if(a && a.factor !== 1) res = a;
