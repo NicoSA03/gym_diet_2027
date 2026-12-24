@@ -1,11 +1,11 @@
 'use strict';
 // Prototipo aislado. Solo persiste la apariencia, nunca los apuntes de la sesión.
 const $ = s=>document.querySelector(s), key='gymdiet_preview_4_prefs';
-const defaults={theme:'menta',layout:'balance',mode:'both',big:false,dense:false,macros:true,progress:true,first:'train',shortcut:'progress',start:'today'};
+const defaults={theme:'noche',layout:'agenda',mode:'both',big:false,dense:false,macros:true,progress:true,first:'train',shortcut:'progress',start:'today'};
 let cfg={...defaults};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(key))||{})}catch{}
 const themes={menta:['Menta','#128268'],noche:['Noche','#323b23'],arena:['Arena','#c35f3a'],azul:['Océano','#3966da']};
-const names={today:'Hoy',train:'Entreno',food:'Menús',progress:'Progreso',more:'Más',shop:'Compra',history:'Historial',guide:'Guía',user:'Perfil',calendar:'Calendario',watch:'Reloj',record:'Registro',style:'Apariencia'};
+const names={today:'Hoy',train:'Entreno',food:'Menús',progress:'Progreso',more:'Más',shop:'Compra',history:'Historial',guide:'Guía',user:'Perfil',calendar:'Calendario',watch:'Reloj',record:'Registro',style:'Apariencia',week:'Mi semana'};
 const paths={run:'M17 4A1.5 1.5 0 1 1 14 4A1.5 1.5 0 1 1 17 4M5 11 8 7 13 8 16 12H21M13 8 10 14 15 16 13 22M10 14 6 19H2',leaf:'M4 21 16 9M6 18Q-1 5 21 3Q20 24 6 18Z'};
 const icon=(k,s=22)=>`<img class="glyph" alt="" aria-hidden="true" width="${s}" height="${s}" src="icons/${k}.png">`;
 const logo='<svg width="35" height="32" viewBox="0 0 35 32" aria-hidden="true"><g fill="currentColor" transform="skewX(-20)"><rect x="9" y="12" width="7" height="16" rx="3"/><rect x="18" y="4" width="7" height="24" rx="3"/><rect x="27" y="8" width="7" height="16" rx="3"/></g></svg>';
@@ -48,10 +48,10 @@ if(example) cfg={...defaults,theme:example[0],layout:example[1],first:example[2]
 const previewPage=Object.hasOwn(names,query.get('view'))?query.get('view'):cfg.start;
 let day=2,page=previewPage,metric='strength',sub=0,restUntil=0,restDay=-1,noticeTimer;
 const current=()=>records[day],session=()=>plan[day],hasTrain=()=>cfg.mode!=='food',hasFood=()=>cfg.mode!=='train';
-const type=()=>!session()[2]?'leaf':[1,3].includes(day)?'run':'train';
+const kindOf=i=>!plan[i][2]?'leaf':plan[i][4]||([1,3].includes(i)?'run':'train'),type=()=>kindOf(day);
 
 function core(){return ['today',...(hasTrain()?['train']:[]),...(hasFood()?['food']:[]),...((cfg.shortcut==='shop'&&!hasFood())?['progress']:[cfg.shortcut]),'more']}
-function extra(){return ['progress','record','history','calendar',...(hasFood()?['shop']:[]),'watch','user','guide','style'].filter(k=>!core().includes(k))}
+function extra(){return ['week','progress','record','history','calendar',...(hasFood()?['shop']:[]),'watch','user','guide','style'].filter(k=>!core().includes(k))}
 function week(){return '<div class="week" role="group" aria-label="Semana del 14 al 20 de diciembre">'+days.map((d,i)=>btn('day:'+i,`<span>${['L','M','X','J','V','S','D'][i]}</span><b>${14+i}</b><span class="dot ${(hasTrain()?records[i].done:records[i].eaten.every(Boolean))?'done':''}"></span>`,'',`aria-label="${d} ${14+i}" aria-pressed="${i===day}"`)).join('')+'</div>'}
 function hero(){
  const [name,desc,time,ex]=session(),r=current();
@@ -85,6 +85,7 @@ function summary(){
  <div class="flex" style="gap:6px;margin-top:8px">${records.slice(0,hasTrain()?5:7).map(r=>`<div class="grow">${bar(hasTrain()?Number(r.done)*100:r.eaten.filter(Boolean).length/6*100)}</div>`).join('')}</div>`)
 }
 function agenda(){
+ if(typeof mine!=='undefined'&&mine)return agendaMine();
  const entries=hasFood()?baseMeals.map((v,i)=>[current().times[i],mealRow(i,true)]):[];
  if(hasTrain())entries.push(['07:00',btn('go:train',`<span class="time">07:00</span><span class="grow"><b>${session()[0]}</b><small>${session()[1]}</small></span>${current().done?tick(true):icon('right',17)}`,'row')]);
  return card(head('Agenda',btn('go:calendar',icon('calendar',19),'text','aria-label="Calendario"'))+entries.sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]).join(''),'timeline')
@@ -107,11 +108,11 @@ function exercises(){
 }
 function completed(i){const sets=current().sets[i];return sets&&sets.every(s=>s.ok)}
 function training(){
- return grid(hero()+card(head('Mi plan')+row('go:calendar','calendar','Semana 15','B2 / Fuerza')+row('routine','style','Adaptar mi rutina','Ejercicios y duración')+row('go:guide','guide','Guía de entrenamiento','Series, descansos y RIR')),exercises()+(current().active?btn('finish','Finalizar sesión','primary full'):''))
+ return grid(hero()+card(head('Mi plan')+row('go:calendar','calendar','Semana 15','B2 / Fuerza')+row('go:week','week','Montar mi semana','Preguntas y semana a tu medida')+row('routine','style','Adaptar mi rutina','Ejercicios y duración')+row('go:guide','guide','Guía de entrenamiento','Series, descansos y RIR')),exercises()+(current().active?btn('finish','Finalizar sesión','primary full'):''))
 }
 function shop(){return card(head('Lista de la compra',`<small>${groceries.size} de ${shopping.length}</small>`)+bar(groceries.size*100/shopping.length)+shopping.map((n,i)=>btn('buy:'+i,tick(groceries.has(i))+`<span class="grow">${groceries.has(i)?'<s>'+n+'</s>':n}</span>`,'row',`aria-pressed="${groceries.has(i)}"`)).join(''))}
 function calendar(){
- return card(head('Semana 15','<small>Bloque 2</small>')+days.map((n,i)=>row('pick:'+i,hasTrain()?(plan[i][2]?[1,3].includes(i)?'run':'train':'leaf'):'food',n+' '+(14+i),hasTrain()?plan[i][0]:records[i].eaten.filter(Boolean).length+' comidas',hasTrain()&&records[i].done?tick(true):icon('right',17))).join(''))
+ return card(head('Semana 15','<small>Bloque 2</small>')+days.map((n,i)=>row('pick:'+i,hasTrain()?kindOf(i):'food',n+' '+(14+i),hasTrain()?plan[i][0]:records[i].eaten.filter(Boolean).length+' comidas',hasTrain()&&records[i].done?tick(true):icon('right',17))).join(''))
 }
 function history(){
  const items=records.map((r,i)=>hasTrain()&&r.done?row('view:'+i,'train',plan[i][0],days[i]+' '+(14+i)+' de diciembre'):hasFood()&&r.eaten.some(Boolean)?row('log:'+i,'food',r.eaten.filter(Boolean).length+' comidas',days[i]+' '+(14+i)+' de diciembre'):'');
@@ -129,7 +130,7 @@ function progress(){
  ${pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.5" fill="var(--accent)"/>`).join('')}</svg>
  <div class="between"><small>Semana 8</small><small>Semana 15</small></div>`)+summary(),history()+card(row('go:watch','watch','Gestionar reloj','Garmin y archivos de actividad')))
 }
-const desc={record:'Anotar una sesión o una comida',history:'Sesiones y comidas registradas',watch:'Garmin e importación manual',user:'Plan y preferencias',progress:'Evolución y estadísticas',guide:'Cómo funciona y teoría',calendar:'Tu semana de un vistazo',shop:'Productos de la semana',style:'Temas, secciones y tamaño del texto',food:'Registrar una comida',train:'Ejercicios, tiempos y series'};
+const desc={record:'Anotar una sesión o una comida',history:'Sesiones y comidas registradas',watch:'Garmin e importación manual',user:'Plan y preferencias',progress:'Evolución y estadísticas',guide:'Cómo funciona y teoría',calendar:'Tu semana de un vistazo',shop:'Productos de la semana',style:'Temas, secciones y tamaño del texto',week:'Preguntas que montan tu semana',food:'Registrar una comida',train:'Ejercicios, tiempos y series'};
 const links=keys=>card(keys.map(k=>row('go:'+k,k,names[k],desc[k])).join(''));
 function guide(){
  let faq=[['¿Dónde empiezo?','En Hoy, pulsa una fecha. Desde Entreno puedes empezar una sesión y guardar cada serie. En Menús, abre una comida para cambiarla o registrarla.'],['¿Dónde está el registro?','La sesión se apunta dentro de Entreno. Para revisar días anteriores, entra en Más y abre Historial. También puedes fijar Registro en la barra inferior.'],['¿Cómo cambio las vistas?','En Apariencia elige un inicio, los módulos visibles y el acceso rápido. Siempre puedes volver a los ajustes iniciales.'],['¿Qué significa RIR?','Indica las repeticiones que crees que podrías hacer al terminar la serie. RIR 2 significa que te quedarían dos.'],['¿Cómo funciona el plan?','El plan de ejemplo dura 39 semanas. El bloque de fuerza ocupa las semanas 13 a 17. El calendario muestra una semana de prueba.'],['¿Cómo se lee el anillo?','El número central muestra la energía que queda por registrar en el día. Las barras comparan los gramos anotados con el objetivo de ejemplo.'],['¿Qué se guarda?','Solo se recuerdan las preferencias visuales de esta vista previa en este dispositivo. Los registros de ejemplo se reinician al recargar la página.']];
@@ -162,6 +163,7 @@ function section(){
  case 'user':return profile();
  case 'watch':return watch();
  case 'more':return links(extra());
+ case 'week':return typeof weekView==='function'?weekView():'';
  case 'style':return grid(card(options()),card(head('Vista previa')+'<p class="sub">Toca una opción para probarla. Elige Hoy para ver el resultado en pantalla completa.</p>'+btn('go:today','Ver mi inicio '+icon('arr')))+(hasTrain()?hero():'')+(hasFood()?nutrition():''));
  }
 }
@@ -223,6 +225,7 @@ function focusAgain(action){
  [...scope.querySelectorAll('button')].find(el=>el.dataset.a===action&&el.offsetWidth)?.focus({preventScroll:true})
 }
 document.addEventListener('input',e=>{
+ if(weekInput(e))return;
  const {j,k}=e.target.dataset;
  if(j!=null)current().sets[sub][j][k]=e.target.value
 });
@@ -230,6 +233,7 @@ document.addEventListener('click',async e=>{
  const button=e.target.closest('button[data-a]');
  if(!button)return;
  const action=button.dataset.a,[a,k,v]=action.split(':'),i=Number(k),r=current();
+ if(weekClick(a,k,v))return;
  switch(a){
  case 'go':return go(k);
  case 'close':dlg.close();return;
@@ -282,7 +286,7 @@ document.addEventListener('click',async e=>{
    let j=a==='view'?i:day,rec=records[j];
    return modal(plan[j][0],`<small>${days[j]} ${14+j} de diciembre</small><div>${plan[j][3].map((n,l)=>{
      let done=(rec.sets[l]||[]).filter(s=>s.ok);
-     return '<div class="row"><span class="grow"><b>'+n+'</b><small>'+(done.length?done.map(s=>s.a+([1,3].includes(j)?' km en '+s.b+' min':' kg × '+s.b)).join(', '):j<2?'Completado':'Sin registro')+'</small></span></div>'
+     return '<div class="row"><span class="grow"><b>'+n+'</b><small>'+(done.length?done.map(s=>s.a+(kindOf(j)==='run'?' km en '+s.b+' min':' kg × '+s.b)).join(', '):j<2?'Completado':'Sin registro')+'</small></span></div>'
    }).join('')}</div>${btn('close','Cerrar','secondary')}`);
  }
  case 'routine':{

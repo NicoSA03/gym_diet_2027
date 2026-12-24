@@ -13,6 +13,10 @@ Abre [comparar.html](comparar.html) para recorrer cuatro propuestas o [index.htm
 
 En el comparador, el selector superior cambia las cuatro vistas. Cada una admite navegación independiente. Al abrir una opción en otra pestaña, pulsa el icono de ajustes y luego «Ver mi inicio» para guardar las preferencias. En la vista individual se guardan automáticamente. «Copiar mi selección» permite compartir la combinación que se quiere conservar.
 
+## Mi semana (v4.1)
+
+En Entreno, «Montar mi semana», o en Más, «Mi semana»: siete pantallas de preguntas y la semana montada, con el detalle de cada día al tocarlo. «Usar esta semana» la pone en Hoy (agenda, sesiones y kcal). La cuenta es `../menu/semana.js`, así que esta carpeta se abre desde el repositorio completo. Sin guardar: al recargar se reinicia. Diseño de inicio: Agenda con el tema Noche (la opción B).
+
 ## Alcance
 
 Esta propuesta de frontend se basa en la v3.9.6. Usa una semana ficticia y cantidades ilustrativas. La sesión, las series, las comidas, la compra y sus cambios se simulan en memoria. Al recargar se reinician. Los horarios y nombres de platos son editables, sin recálculo nutricional. El reloj muestra ejemplos sin conectar con Garmin. El único dato persistente es la apariencia en `gymdiet_preview_4_prefs`. No carga claves, perfiles ni registros de la app publicada.
@@ -65,3 +69,4 @@ Iconos PNG transparentes de [Google Material Icons](https://github.com/google/ma
 | train.png | [places/fitness_center](https://github.com/google/material-design-icons/blob/master/png/places/fitness_center/materialiconsround/48dp/2x/round_fitness_center_black_48dp.png) |
 | user.png | [social/person](https://github.com/google/material-design-icons/blob/master/png/social/person/materialiconsround/48dp/2x/round_person_black_48dp.png) |
 | watch.png | [hardware/watch](https://github.com/google/material-design-icons/blob/master/png/hardware/watch/materialiconsround/48dp/2x/round_watch_black_48dp.png) |
+| week.png | [notification/event_note](https://github.com/google/material-design-icons/blob/master/png/notification/event_note/materialiconsround/48dp/2x/round_event_note_black_48dp.png) |
