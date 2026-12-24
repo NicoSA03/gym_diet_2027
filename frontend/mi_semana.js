@@ -77,7 +77,7 @@ function resultado(){
  return `<div class="stack">${card(`<span class="label">${icon('week',16)} ${n} sesiones / ${s.patron==='vacaciones'?'Vacaciones':'Rutina'}</span><div class="stat">${fmt(s.kcalReposo)} kcal</div><small>en reposo (${s.metodo==='katch'?'con tu % de grasa':'por peso, altura, edad y sexo'})</small>`+
   (s.avisos.length?s.avisos.map(a=>`<p class="note">${esc(a)}</p>`).join(''):''))}
  ${card(head('Tu semana')+s.semana.map((d,i)=>row('wver:'+i,TIPO_IC[d.tipo],d.dia+'  '+(d.sesion?d.sesion.hora+' '+d.sesion.n:SEMANA.TIPOS[d.tipo]),SEMANA.TIPOS[d.tipo]+(d.sesion?' / '+d.sesion.min+' min':'')+' / '+fmt(d.kcal)+' kcal')).join(''),'timeline')}
- ${btn('wuse',mine?'Usar esta semana (sustituye la anterior)':'Usar esta semana','primary full')}${btn('wgo:0','Cambiar respuestas','secondary full')}
+ ${typeof real==='function'&&real()?'<p class="note">Vista previa: todavía no cambia tu plan. Tu Hoy sigue siendo el de la app.</p>':btn('wuse',mine?'Usar esta semana (sustituye la anterior)':'Usar esta semana','primary full')}${btn('wgo:0','Cambiar respuestas','secondary full')}
  ${mine?btn('wundo','Volver al plan de antes','text'):''}</div>`
 }
 function verDia(i){

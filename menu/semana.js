@@ -322,6 +322,9 @@ const SEMANA = (function(){
       return {cod:d.cod, dia:NOMBRE[d.cod], tipo, trabajo:o.horario[d.cod].map(([a, b]) => [aHora(a), aHora(b)]),
         sesion: s ? {n:s.n, sub:s.sub, clase:s.clase, min:s.min, hora:s.hora, t:s.t} : null, kcal, comidas:comidas(o, d, s, kcal)};
     });
+    const pocas = semana.filter(d => d.comidas.length < 3);
+    if(pocas.length) return {ok:false, motivo:"Imposible: el " + pocas[0].dia.toLowerCase() + " no caben 3 comidas separadas al menos 1 h.",
+      reajuste:"Revisa el horario de trabajo o las horas de sueño de ese día."};
     if(semana.some(d => d.comidas.some((c, k) => k && c.t - d.comidas[k - 1].t > 420))) avisos.push("Algún día pasas más de 7 h despierto sin comer: sube las comidas al día.");
     if(semana.some(d => d.comidas.length < o.comidas)) avisos.push("Algunos días solo caben " + Math.min(...semana.map(d => d.comidas.length)) + " comidas: el horario no deja más separadas al menos 1 h.");
     return {ok:true, semana, kcalReposo:r10(rep.kcal), metodo:rep.metodo, avisos, material:o.material, patron:o.patron};

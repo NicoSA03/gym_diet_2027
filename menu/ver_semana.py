@@ -125,6 +125,9 @@ S.montar({...base, comidas:6}).semana.forEach(d => ok(new Set(d.comidas.map(c =>
 const tarde = S.montar({...base, levantarse:"10:00", acostarse:"02:00", horarios:{rutina:{L:[],M:[],X:[],J:[],V:[],S:[],D:[]}}});
 tarde.semana.forEach(d => ok(d.comidas.every((c, k) => !k || c.t - d.comidas[k - 1].t >= 60), "comidas a menos de 1 h el " + d.dia));
 
+const apr = S.montar({...base});
+ok(!apr.ok || apr.semana.every(d => d.comidas.length >= 3), "un día con menos de 3 comidas no da Imposible");
+
 // 9
 const copia = JSON.stringify(base); S.montar(base); S.faltan(base);
 ok(JSON.stringify(base) === copia, "modifica lo que recibe");
