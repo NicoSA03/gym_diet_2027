@@ -37,7 +37,7 @@ FUENTE = ["db.py", "platos.py", "modelo.py", "entreno.py", "payload3.py", "paylo
           "a4_entreno.html", "a4.js", "a5_teoria.html", "a5.js",
           "payload_registro.py", "a6_registro.html", "a6.js", "pwa.py",
           "calculadora.js", "calculadora.py", "ver_calculadora.py", "plazos.js", "plazos.py", "ver_plazos.py", "conectividad.js", "garmin.js", "conectividad.py", "ver_conectividad.py", "ver_garmin.py", "escaner.js", "ejercicios.py",
-          "modulos.js", "ver_modulos.py", "rutina.js", "ver_rutina.py",
+          "modulos.js", "ver_modulos.py", "rutina.js", "ver_rutina.py", "semana.js", "ver_semana.py",
           "factores.json", "normas.json", "mis_platos.js", "importar_platos.py"]
 RAIZ_FUENTE = ["README.md", "actualizar.py", "restaurar.py", ".gitignore",
                "datos/alimentos.csv", "datos/platos.csv", "datos/ejercicios.csv", "datos/perfil_ejemplo.json",
@@ -113,7 +113,8 @@ def main():
     ok4 = paso("Verificando los plazos y el reajuste", "ver_plazos.py", obligatorio=False, silencioso=True)
     ok5 = paso("Verificando los módulos (mover días, solo entreno o dieta)", "ver_modulos.py", obligatorio=False, silencioso=True)
     ok6 = paso("Verificando la rutina propia y los tiempos", "ver_rutina.py", obligatorio=False, silencioso=True)
-    if not (ok0 and okp and ok1 and ok2 and ok3 and ok4 and ok5 and ok6) and not a.forzar:
+    ok7 = paso("Verificando Mi semana (v4.1)", "ver_semana.py", obligatorio=False, silencioso=True)
+    if not (ok0 and okp and ok1 and ok2 and ok3 and ok4 and ok5 and ok6 and ok7) and not a.forzar:
         sys.exit("\n✗ La verificación ha encontrado fallos. No se ha generado nada nuevo.\n"
                  "  Mira las líneas FALLO de arriba. Si sabes lo que haces: --forzar")
 

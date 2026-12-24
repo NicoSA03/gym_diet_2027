@@ -1386,3 +1386,20 @@ window.addEventListener("gd:rutina", ()=>{ ajMemo = {}; render(); });   // v3.9.
 function render(){ regC = null; ajMemo = {}; modC = null; pintaCabecera(); pintaResumen(); pintaAjustes(); pintaTomas(); pintaMisPlatos(); pintaProductos(); pintaSemana(); }
 compacta();
 render();
+
+// v4.1.1: puente de solo lectura para el frontend 4.0 (docs/v4/). No guarda nada:
+// devuelve lo mismo que pinta esta pestaña para un día (por defecto, hoy).
+window.GD = window.GD || {};
+window.GD.menus = {
+  dia(f){
+    f = f || hoy(); regC = null; ajMemo = {}; modC = null;
+    const ts = tomas(f).map(b=>{
+      const st = estado(f, b), r = st.ok ? null : calcula(f, b), m = st.ok ? (st.m || [0,0,0,0]) : r.tot;
+      return {b, n:M.nombres[b], hora:horaDe(b, f), platos:nombrePlatos(b, st), kcal:Math.round(m[0]),
+        prot:Math.round(m[1]), grasa:Math.round(m[2]), hc:Math.round(m[3]), hecha:!!st.ok};
+    });
+    const o = objDia(f).map(Math.round);
+    return {fecha:f, tipo:tipoDia(f), nombreTipo:(M.tipos[tipoDia(f)] || {}).n || "", fase:faseDia(f),
+      obj:{kcal:o[0], prot:o[1], grasa:o[2], hc:o[3]}, tomas:ts};   // en el orden del plan, que ya es el del día (una toma tras medianoche va al final)
+  }
+};

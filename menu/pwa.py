@@ -103,6 +103,9 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   const r = e.request;
   if (r.method !== "GET") return;
+  // v4.1.1: la vista previa del frontend 4.0 (carpeta v4/) va siempre a la red y nunca
+  // sustituye a la copia guardada de la app
+  if (r.mode === "navigate" && new URL(r.url).pathname.indexOf("/v4/") >= 0) return;
   if (r.mode === "navigate") {
     // la página: primero la red (así ves la versión nueva), y si no hay en 3 s, la copia guardada
     const red = fetch(r).then(res => {

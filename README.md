@@ -70,6 +70,8 @@ gym_diet_2027/
 │   ├── ver_modulos.py   ← verificación de modulos.js
 │   ├── rutina.js        ← tiempos editables, rutina propia y plan según métricas (sección 3, A tu medida)
 │   ├── ver_rutina.py    ← verificación de rutina.js con casos fijos (necesita Node)
+│   ├── semana.js        ← v4.1: monta la semana a partir de las preguntas de «Mi semana» (sección 3)
+│   ├── ver_semana.py    ← verificación de semana.js con horarios de ejemplo (necesita Node)
 │   ├── escaner.js       ← la cámara que lee códigos de barras en Menús (sección 5, Mis productos)
 │   ├── ejercicios.py    ← carga datos/ejercicios.csv para El entreno y la verificación
 │   ├── ver_alimentos.py ← verificación de la base de datos y lista de datos que faltan
@@ -87,6 +89,7 @@ gym_diet_2027/
     ├── catalogo.json    ← los alimentos de las tres tiendas (se actualiza solo cada lunes)
     ├── manifest.webmanifest, sw.js, icon-192.png, icon-512.png
     ├── vendor/quagga.min.js ← lector de códigos para iPhone y PC (Quagga2, MIT; licencia al lado)
+    ├── v4/              ← el frontend 4.0 conectado a tus datos (lo copia standalone.py desde frontend/)
 └── obsoleto/            ← lo que la app ya no usa, guardado por versión (mira su LEEME.md)
 ```
 
@@ -310,6 +313,20 @@ Con «Cambiar días» (v3.9.4), tus tiempos y tu rutina van con la sesión: si m
 La cuenta está en `menu/rutina.js` (objeto `RUTINA`, sin pantalla): descansos por defecto los del Registro (`DESC`), 35 s por serie, 30 s de cambio de ejercicio y 6 min de tabata. Límite conocido: con un plan de menos de 5 días, los avisos de semana floja (sección «Cuando fallas») siguen esperando 5 sesiones.
 
 El Registro no limita la duración de nada: una carrera de 21 km o una actividad de varias horas se apuntan igual.
+
+### Mi semana: preguntas que montan la semana (v4.1)
+
+Vista nueva del frontend 4.0 (`frontend/`), en **Entreno, Montar mi semana** o en **Más, Mi semana**. Pensada para cualquier usuario: hace unas preguntas, una pantalla cada vez, y monta la semana de lunes a domingo.
+
+- **Obligatorias**: horario de trabajo de cada día (libre, una franja o partido; vale de noche) en dos patrones, Rutina y Vacaciones; objetivo (mantener la forma, deportista híbrido o perder grasa); días (2 a 7) y minutos; gimnasio o casa; nivel; hora de levantarse y de acostarse; peso, altura, edad y sexo.
+- **Opcionales**: cuándo prefieres entrenar, si en el trabajo estás sentado, de pie o con esfuerzo físico, minutos de ida al trabajo, comidas al día (3 a 6), lo que no comes, molestias, km que corres (solo híbrido) y % de grasa.
+- **Cómo se monta**: calcula los huecos libres de cada día (sin trabajo, sin sueño, ni la primera hora tras levantarse ni las 2 antes de dormir) y marca cada día como turno con entreno, turno sin entreno, libre con entreno o descanso. Reparte las sesiones (mantener: 2 de fuerza; híbrido: mitad y mitad con series y tirada larga; perder grasa: 3 de fuerza y el resto cardio en Z2), separando las de fuerza. Con un turno de noche, duerme al salir y entrena despierto.
+- **Kcal**: gasto en reposo con Mifflin-St Jeor (o Katch-McArdle si se da el % de grasa), por la actividad del día y lo que gasta la sesión. Perder grasa resta como mucho 300 kcal o el 10 %, nunca por debajo del reposo. Con menos de 18 años o un IMC por debajo de 18,5 no resta nada y aconseja consultar con un profesional. Sin % de grasa avisa de que se puede medir con una báscula de bioimpedancia, por ejemplo en una farmacia.
+- **Comidas**: desayuno al levantarse, cena 2 h y media antes de dormir, comida en medio, y antes y después del entreno si caben; ninguna durante la sesión. Si no cabe, «Imposible» y qué reajustar.
+
+**Con tus datos (v4.1.1).** `python3 actualizar.py` copia el frontend a `docs/v4/`. Abierto ahí, Hoy enseña tu día real (sesión, tomas, kcal y lo registrado) sin escribir nada; los botones abren la app de siempre en Menús o El entreno. Las demás vistas siguen con datos de ejemplo hasta conectarlas una a una.
+
+«Usar esta semana» la pone en Hoy y «Volver al plan de antes» la quita. Las respuestas se guardarán en la clave `semana_v1`; en la vista previa viven en memoria. Tu plan y tus datos no cambian. La cuenta está en `menu/semana.js` (`SEMANA.montar`, sin pantalla). La pregunta del % de grasa y la del gimnasio en vacaciones se quitan poniendo `OPC_GRASA` u `OPC_GIM_VACACIONES` a `false`.
 
 ### El Registro
 
@@ -631,6 +648,8 @@ En el pie del archivo aparece `versión xxxxxxxx`: una huella de todo su conteni
 - Plan según métricas: pide lo que falta, da «Imposible» con su reajuste y, con 2 a 5 días y 35 a 90 min, cabe en todos los objetivos y niveles. Usar y deshacer el plan.
 - Ninguna función cambia lo que recibe.
 
+**Mi semana** (`ver_semana.py`, necesita Node): pide las obligatorias que faltan, entrena los días pedidos fuera del trabajo y del sueño, reparto por objetivo, déficit moderado, comidas fuera del entreno, turno de noche, vacaciones sin gimnasio, «No como», «Imposible» con reajuste y no cambia lo que recibe.
+
 Si algo falla verás líneas que empiezan por `FALLO` con el motivo. Puedes ejecutar cualquiera por separado para ver el informe completo:
 
 ```bash
@@ -642,6 +661,7 @@ python3 menu/ver_calculadora.py
 python3 menu/ver_plazos.py
 python3 menu/ver_modulos.py
 python3 menu/ver_rutina.py
+python3 menu/ver_semana.py
 ```
 
 `--forzar` construye aunque haya fallos. Úsalo solo si entiendes exactamente qué falla y por qué no importa.
@@ -761,6 +781,8 @@ Cosas que conviene saber:
 | v3.9.7 | «Cambiar días» con los 7 días: una sesión se puede pasar a cualquier día, también sábado o domingo, sin perder ninguna. La comida de cada día es la de su entreno (fuerza A, carrera B, sin sesión E; viernes y sábado, la del turno) y la app avisa de más fatiga si junta el mismo músculo en días seguidos. Reajuste con `slot` por sesión (`menu/plazos.js` y `plazos.py`); lo guardado con la v3.9.4 se sigue leyendo |
 | v3.9.8 | Plan según métricas con dos variantes, con gimnasio y sin gimnasio (sesiones Casa A, B y C), y los dos planes guardados para cambiar de uno a otro; la carrera no tiene tope de 80 min (hasta 5 h); y en Menús la comida sigue a la rutina propia o al día libre del plan generado (`RUTINA.tiposSesion`) |
 | v3.9.9 | El viernes y el sábado también comen según su entreno: cuatro tipos de día nuevos, F (carrera y turno), G (turno sin entreno), H (turno de 9 h y fuerza) e I (turno de 9 h y carrera), que solo salen al mover un entreno a esos días o quitarlo. Con el plan de siempre nada cambia (`datos/plan_dieta.json`, `MODULOS.tipoDieta`) |
+| v4.1 | Sobre el frontend 4.0 (`frontend/`): «Mi semana», preguntas que montan la semana de lunes a domingo con entreno, horas, kcal y comidas para cualquier horario (también de noche y partido) y tres objetivos. Diseño de inicio: Agenda con el tema Noche (se cambia en Personalizar). Lógica en `menu/semana.js`, verificada con `menu/ver_semana.py` (sección 3) |
+| v4.1.1 | El frontend 4.0 se publica en `docs/v4/` (dirección de la app más `v4/`) y su pantalla Hoy lee tus datos reales: sesión del día, tomas con hora, platos y kcal, y lo registrado. Solo lee: abre la app en un marco oculto y usa dos puentes de lectura, `GD.menus.dia(fecha)` al final de `menu/a2.js` y `GD.entreno.dia(fecha)` al final de `menu/a4.js`. Para cambiar o registrar, abre la app de siempre en esa pestaña. La app de siempre no cambia, el modo sin conexión no guarda la carpeta `v4/` (`menu/pwa.py`) y dentro del marco oculto no se sincroniza Garmin (`menu/a6.js`). `actualizar.py` ya ejecuta `ver_semana.py` |
 
 
 ## 12. Conectar el reloj (v3.0)

@@ -1,0 +1,72 @@
+# Gym Diet 4.0
+
+Abre [comparar.html](comparar.html) para recorrer cuatro propuestas o [index.html](index.html) para elegir tus propios ajustes. Ambos archivos funcionan sin servidor. Mantén juntos los archivos de esta carpeta.
+
+## Propuestas
+
+| Opción | Inicio | Tema de ejemplo |
+| --- | --- | --- |
+| A | Resumen con el entreno primero | Menta |
+| B | Agenda por horas | Noche |
+| C | Enfoque con una prioridad y accesos rápidos | Arena |
+| D | Resumen con los menús primero | Océano |
+
+En el comparador, el selector superior cambia las cuatro vistas. Cada una admite navegación independiente. Al abrir una opción en otra pestaña, pulsa el icono de ajustes y luego «Ver mi inicio» para guardar las preferencias. En la vista individual se guardan automáticamente. «Copiar mi selección» permite compartir la combinación que se quiere conservar.
+
+## Mi semana (v4.1)
+
+En Entreno, «Montar mi semana», o en Más, «Mi semana»: siete pantallas de preguntas y la semana montada, con el detalle de cada día al tocarlo. «Usar esta semana» la pone en Hoy (agenda, sesiones y kcal). La cuenta es `../menu/semana.js`, así que esta carpeta se abre desde el repositorio completo. Sin guardar: al recargar se reinicia. Diseño de inicio: Agenda con el tema Noche (la opción B).
+
+## Alcance
+
+Esta propuesta de frontend se basa en la v3.9.6. Usa una semana ficticia y cantidades ilustrativas. La sesión, las series, las comidas, la compra y sus cambios se simulan en memoria. Al recargar se reinician. Los horarios y nombres de platos son editables, sin recálculo nutricional. El reloj muestra ejemplos sin conectar con Garmin. El único dato persistente es la apariencia en `gymdiet_preview_4_prefs`. No carga claves, perfiles ni registros de la app publicada.
+
+Se mantienen separados los archivos de la vista previa y el generador que produce `docs/`. Cuando se apruebe la distribución se podrá integrar por vistas y conectar cada control a los datos del plan vigente.
+
+## Correspondencia con la app
+
+| Función anterior | Acceso propuesto |
+| --- | --- |
+| El entreno y Registro de series | Entreno, Empezar |
+| Menús y registro de comidas | Menús, elegir una comida |
+| Compra | Menús o Más, Compra |
+| Peso y evolución | Progreso |
+| Perfil, historial y reloj | Más, con una entrada por función |
+| Cómo funciona y La teoría | Más, Guía |
+| Calendario | Más, Calendario o la semana de Hoy |
+
+## Recursos
+
+Iconos PNG transparentes de [Google Material Icons](https://github.com/google/material-design-icons), estilo Rounded, 48 dp a doble resolución. Licencia [Apache 2.0](icons/LICENSE). Los archivos se renombran para la interfaz y el color se aplica por CSS. Los recursos están guardados localmente para poder usar la demo sin conexión.
+
+| Archivo | Original en Google Material Icons |
+| --- | --- |
+| arr.png | [navigation/arrow_forward](https://github.com/google/material-design-icons/blob/master/png/navigation/arrow_forward/materialiconsround/48dp/2x/round_arrow_forward_black_48dp.png) |
+| back.png | [navigation/chevron_left](https://github.com/google/material-design-icons/blob/master/png/navigation/chevron_left/materialiconsround/48dp/2x/round_chevron_left_black_48dp.png) |
+| bolt.png | [content/bolt](https://github.com/google/material-design-icons/blob/master/png/content/bolt/materialiconsround/48dp/2x/round_bolt_black_48dp.png) |
+| bowl.png | [maps/ramen_dining](https://github.com/google/material-design-icons/blob/master/png/maps/ramen_dining/materialiconsround/48dp/2x/round_ramen_dining_black_48dp.png) |
+| calendar.png | [action/calendar_today](https://github.com/google/material-design-icons/blob/master/png/action/calendar_today/materialiconsround/48dp/2x/round_calendar_today_black_48dp.png) |
+| check.png | [navigation/check](https://github.com/google/material-design-icons/blob/master/png/navigation/check/materialiconsround/48dp/2x/round_check_black_48dp.png) |
+| clock.png | [device/access_time](https://github.com/google/material-design-icons/blob/master/png/device/access_time/materialiconsround/48dp/2x/round_access_time_black_48dp.png) |
+| close.png | [navigation/close](https://github.com/google/material-design-icons/blob/master/png/navigation/close/materialiconsround/48dp/2x/round_close_black_48dp.png) |
+| cup.png | [places/free_breakfast](https://github.com/google/material-design-icons/blob/master/png/places/free_breakfast/materialiconsround/48dp/2x/round_free_breakfast_black_48dp.png) |
+| food.png | [maps/restaurant](https://github.com/google/material-design-icons/blob/master/png/maps/restaurant/materialiconsround/48dp/2x/round_restaurant_black_48dp.png) |
+| guide.png | [maps/menu_book](https://github.com/google/material-design-icons/blob/master/png/maps/menu_book/materialiconsround/48dp/2x/round_menu_book_black_48dp.png) |
+| history.png | [action/history](https://github.com/google/material-design-icons/blob/master/png/action/history/materialiconsround/48dp/2x/round_history_black_48dp.png) |
+| leaf.png | [action/eco](https://github.com/google/material-design-icons/blob/master/png/action/eco/materialiconsround/48dp/2x/round_eco_black_48dp.png) |
+| more.png | [navigation/apps](https://github.com/google/material-design-icons/blob/master/png/navigation/apps/materialiconsround/48dp/2x/round_apps_black_48dp.png) |
+| play.png | [av/play_arrow](https://github.com/google/material-design-icons/blob/master/png/av/play_arrow/materialiconsround/48dp/2x/round_play_arrow_black_48dp.png) |
+| plus.png | [content/add](https://github.com/google/material-design-icons/blob/master/png/content/add/materialiconsround/48dp/2x/round_add_black_48dp.png) |
+| progress.png | [action/trending_up](https://github.com/google/material-design-icons/blob/master/png/action/trending_up/materialiconsround/48dp/2x/round_trending_up_black_48dp.png) |
+| record.png | [action/assignment](https://github.com/google/material-design-icons/blob/master/png/action/assignment/materialiconsround/48dp/2x/round_assignment_black_48dp.png) |
+| restore.png | [action/restore](https://github.com/google/material-design-icons/blob/master/png/action/restore/materialiconsround/48dp/2x/round_restore_black_48dp.png) |
+| right.png | [navigation/chevron_right](https://github.com/google/material-design-icons/blob/master/png/navigation/chevron_right/materialiconsround/48dp/2x/round_chevron_right_black_48dp.png) |
+| run.png | [maps/directions_run](https://github.com/google/material-design-icons/blob/master/png/maps/directions_run/materialiconsround/48dp/2x/round_directions_run_black_48dp.png) |
+| shop.png | [action/shopping_cart](https://github.com/google/material-design-icons/blob/master/png/action/shopping_cart/materialiconsround/48dp/2x/round_shopping_cart_black_48dp.png) |
+| style.png | [image/tune](https://github.com/google/material-design-icons/blob/master/png/image/tune/materialiconsround/48dp/2x/round_tune_black_48dp.png) |
+| sun.png | [image/wb_sunny](https://github.com/google/material-design-icons/blob/master/png/image/wb_sunny/materialiconsround/48dp/2x/round_wb_sunny_black_48dp.png) |
+| today.png | [action/home](https://github.com/google/material-design-icons/blob/master/png/action/home/materialiconsround/48dp/2x/round_home_black_48dp.png) |
+| train.png | [places/fitness_center](https://github.com/google/material-design-icons/blob/master/png/places/fitness_center/materialiconsround/48dp/2x/round_fitness_center_black_48dp.png) |
+| user.png | [social/person](https://github.com/google/material-design-icons/blob/master/png/social/person/materialiconsround/48dp/2x/round_person_black_48dp.png) |
+| watch.png | [hardware/watch](https://github.com/google/material-design-icons/blob/master/png/hardware/watch/materialiconsround/48dp/2x/round_watch_black_48dp.png) |
+| week.png | [notification/event_note](https://github.com/google/material-design-icons/blob/master/png/notification/event_note/materialiconsround/48dp/2x/round_event_note_black_48dp.png) |

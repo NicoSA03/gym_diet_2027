@@ -1263,3 +1263,26 @@ try{ const h = faseDeHoy(); if(h) fase = h; }catch(e){}
 { const w = (new Date().getDay()+6)%7; dia = w < 5 || sesionEn(hoy(), w) ? w : -1;
   try{ const r = leeReg(), d = r && r.dias && r.dias[hoy()]; const i = d && (d.modo==="plan" || d.modo==="otro_plan") ? idxHoy(codApuntado(d)) : -1; if(i>=0) dia = i; }catch(e){} }
 pintaZonas(); pintaVariantes(); render();
+
+// v4.1.1: puente de solo lectura para el frontend 4.0 (docs/v4/). No guarda nada.
+// dia(fecha) devuelve la sesión que toca ese día (con tus cambios de día y tu rutina) y si está hecha.
+window.GD = window.GD || {};
+window.GD.entreno = {
+  dia(f){
+    f = f || hoy();
+    const w = (deIso(f).getDay()+6)%7, r = leeReg();
+    let d = null; try{ d = MODULOS.enDia(RUTINA.aplicar(diasDe(f), leeRut()), w); }catch(e){ d = sesionEn(f, w); }
+    let fa = fase; try{ fa = faseDeHoy() || fase; }catch(e){}
+    // Hecha: una sesión de fuerza, una carrera o el día marcado como hecho, igual que el Registro
+    const hecha = !!(r && ((r.sesiones || []).some(s=>s.fecha===f) || (r.carrera || []).some(c=>c.f===f) || (r.dias && r.dias[f] && r.dias[f].hecho)));
+    if(!d || d.tipo==="descanso") return {fecha:f, fase:fa, descanso:true, hecha};
+    // La misma duración que enseña la pestaña (pintaSesion)
+    const fx = E.fases[fa]; let dur = d.dur || "";
+    try{
+      const du = d.editado ? RUTINA.duracion(d, MODULOS.enDia(RUTINA.aplicar(diasDe(f), null), w), fx.esquema) : null;
+      dur = du ? RUTINA.txtDur(du) : d.minCarrera ? (d.calMin + d.minCarrera)+" min" : d.cod==="J" ? fx.largo[0]+"-"+fx.largo[1]+" min" : d.dur;
+    }catch(e){}
+    return {fecha:f, fase:fa, cod:d.cod, n:d.n, sub:d.sub || "", tipo:d.tipo, dur:dur || "",
+      ej:(d.ej || []).map(e=>Array.isArray(e) ? e[1] : e.n).filter(Boolean), hecha};
+  }
+};
