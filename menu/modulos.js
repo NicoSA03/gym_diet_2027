@@ -211,7 +211,9 @@ const MODULOS = (function(){
   }
   function lista(xs){
     const t = xs.map(x => x.toLowerCase());
-    return t.length > 1 ? t.slice(0, -1).join(", ") + " y " + t[t.length - 1] : t[0];
+    if(t.length < 2) return t[0];
+    const ult = t[t.length - 1], y = /^h?i(?![aeou])/.test(ult) ? " e " : " y ";   // «e» ante i o hi
+    return t.slice(0, -1).join(", ") + y + ult;
   }
 
   return {CLAVE, NOMBRES, TIPO_NATURAL, vacio, normaliza, lee, guarda, usa, conUso,

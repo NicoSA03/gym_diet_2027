@@ -1487,7 +1487,7 @@ body{padding-top:0;padding-bottom:calc(72px + env(safe-area-inset-bottom));font-
 </main>
 <nav class="appnav"><div class="tiras" id="appnav"></div></nav>
 <div class="sello">
-  versión 1d7ed29e, 24 de diciembre de 2026
+  versión ee7b953a, 24 de diciembre de 2026
 </div>
 <script>
 
@@ -2736,7 +2736,9 @@ const MODULOS = (function(){
   }
   function lista(xs){
     const t = xs.map(x => x.toLowerCase());
-    return t.length > 1 ? t.slice(0, -1).join(", ") + " y " + t[t.length - 1] : t[0];
+    if(t.length < 2) return t[0];
+    const ult = t[t.length - 1], y = /^h?i(?![aeou])/.test(ult) ? " e " : " y ";   // «e» ante i o hi
+    return t.slice(0, -1).join(", ") + y + ult;
   }
 
   return {CLAVE, NOMBRES, TIPO_NATURAL, vacio, normaliza, lee, guarda, usa, conUso,
@@ -4913,7 +4915,9 @@ const MODULOS = (function(){
   }
   function lista(xs){
     const t = xs.map(x => x.toLowerCase());
-    return t.length > 1 ? t.slice(0, -1).join(", ") + " y " + t[t.length - 1] : t[0];
+    if(t.length < 2) return t[0];
+    const ult = t[t.length - 1], y = /^h?i(?![aeou])/.test(ult) ? " e " : " y ";   // «e» ante i o hi
+    return t.slice(0, -1).join(", ") + y + ult;
   }
 
   return {CLAVE, NOMBRES, TIPO_NATURAL, vacio, normaliza, lee, guarda, usa, conUso,
@@ -7354,7 +7358,9 @@ const MODULOS = (function(){
   }
   function lista(xs){
     const t = xs.map(x => x.toLowerCase());
-    return t.length > 1 ? t.slice(0, -1).join(", ") + " y " + t[t.length - 1] : t[0];
+    if(t.length < 2) return t[0];
+    const ult = t[t.length - 1], y = /^h?i(?![aeou])/.test(ult) ? " e " : " y ";   // «e» ante i o hi
+    return t.slice(0, -1).join(", ") + y + ult;
   }
 
   return {CLAVE, NOMBRES, TIPO_NATURAL, vacio, normaliza, lee, guarda, usa, conUso,
