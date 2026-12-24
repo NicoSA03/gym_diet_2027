@@ -795,9 +795,16 @@ function kcTipo(fase, tipo){ const o = MO.obj[fase+"|"+tipo], t = MO.tipos[tipo]
 function sesionDeTipo(t, f){
   const k = (deIso(f).getDay()+6)%7, mod = MODULOS.lee();
   const tipos = E.dias.reduce((o,d)=>{ o[d.cod] = d.tipo; return o; }, {});
-  const orden = MODULOS.ordenDe(mod, f, E.dias);
+  const orden = MODULOS.ordenDe(mod, f, E.dias), rut = leeRut();
+  // v3.9.8: el mismo objetivo que Menús, con tu rutina encima (tipo del día y sesión que resta)
+  let conRut = tipos; try{ conRut = RUTINA.tiposSesion(tipos, rut); }catch(e){}
   // el sábado la comida es la del turno: aunque le pases una sesión, no cuenta en la dieta
-  if(t === MODULOS.tipoDieta(mod, f, tipos, E.dias)) return orden ? (k===5 ? null : orden[k]) : undefined;
+  if(t === MODULOS.tipoDieta(mod, f, conRut, E.dias)){
+    const cod = orden ? orden[k] : (k<5 ? E.dias[k].cod : null);
+    let ru; try{ ru = RUTINA.sesionDieta(cod, tipos, rut); }catch(e){}
+    if(ru !== undefined && k !== 5) return ru;
+    return orden ? (k===5 ? null : orden[k]) : undefined;
+  }
   const nat = (orden || ["L","M","X","J","V"])[k];
   return t==="A" ? (nat==="L"||nat==="X" ? nat : "L") : t==="B" ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
 }

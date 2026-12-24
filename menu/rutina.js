@@ -165,6 +165,21 @@ const RUTINA = (function(){
     return out;
   }
 
+  // sesionDieta(cod, tiposPlan, rut) -> qué sesión debe restar la comida (PLAZOS.dietaDelDia) en el
+  //   día en que cae la sesión cod, si tu rutina la cambia: null si la deja libre, cod si sigue
+  //   siendo del mismo tipo, o la primera sesión del plan de su tipo nuevo (fuerza o carrera).
+  //   undefined si la rutina no toca ese día (manda el plan).
+  function sesionDieta(cod, tiposPlan, rut){
+    const r = valida(rut), a = cod && r.dia[cod];
+    if(!a) return undefined;
+    if(a === "-") return null;
+    if(!propio(r.propias, a)) return undefined;
+    const t = r.propias[a].tipo, plan = tiposPlan || {};
+    if(plan[cod] === t) return cod;
+    const otra = Object.keys(plan).filter(c => plan[c] === t)[0];
+    return otra || null;
+  }
+
   // ---------------------------------------------------------------- plan según métricas
   // Solo pide lo que usa. Peso, altura o edad no cambian la rutina, así que no se piden.
   const PREGUNTAS = {
@@ -294,7 +309,7 @@ const RUTINA = (function(){
     return valida(r);
   }
 
-  return {vacia, valida, validaPropia, aplicar, minutos, duracion, txtDur, descansos, tiposSesion, faltan, compruebaMetricas,
+  return {vacia, valida, validaPropia, aplicar, minutos, duracion, txtDur, descansos, tiposSesion, sesionDieta, faltan, compruebaMetricas,
           generarPlan, usarPlan, deshacerPlan, PREGUNTAS, MATERIAL, DESC, MAX_MIN, LIM};
 })();
 if(typeof module !== "undefined") module.exports = RUTINA;

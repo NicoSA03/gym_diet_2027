@@ -1487,7 +1487,7 @@ body{padding-top:0;padding-bottom:calc(72px + env(safe-area-inset-bottom));font-
 </main>
 <nav class="appnav"><div class="tiras" id="appnav"></div></nav>
 <div class="sello">
-  versión c3ca38c8, 24 de diciembre de 2026
+  versión bb978002, 24 de diciembre de 2026
 </div>
 <script>
 
@@ -2913,6 +2913,21 @@ const RUTINA = (function(){
     return out;
   }
 
+  // sesionDieta(cod, tiposPlan, rut) -> qué sesión debe restar la comida (PLAZOS.dietaDelDia) en el
+  //   día en que cae la sesión cod, si tu rutina la cambia: null si la deja libre, cod si sigue
+  //   siendo del mismo tipo, o la primera sesión del plan de su tipo nuevo (fuerza o carrera).
+  //   undefined si la rutina no toca ese día (manda el plan).
+  function sesionDieta(cod, tiposPlan, rut){
+    const r = valida(rut), a = cod && r.dia[cod];
+    if(!a) return undefined;
+    if(a === "-") return null;
+    if(!propio(r.propias, a)) return undefined;
+    const t = r.propias[a].tipo, plan = tiposPlan || {};
+    if(plan[cod] === t) return cod;
+    const otra = Object.keys(plan).filter(c => plan[c] === t)[0];
+    return otra || null;
+  }
+
   // ---------------------------------------------------------------- plan según métricas
   // Solo pide lo que usa. Peso, altura o edad no cambian la rutina, así que no se piden.
   const PREGUNTAS = {
@@ -3042,7 +3057,7 @@ const RUTINA = (function(){
     return valida(r);
   }
 
-  return {vacia, valida, validaPropia, aplicar, minutos, duracion, txtDur, descansos, tiposSesion, faltan, compruebaMetricas,
+  return {vacia, valida, validaPropia, aplicar, minutos, duracion, txtDur, descansos, tiposSesion, sesionDieta, faltan, compruebaMetricas,
           generarPlan, usarPlan, deshacerPlan, PREGUNTAS, MATERIAL, DESC, MAX_MIN, LIM};
 })();
 if(typeof module !== "undefined") module.exports = RUTINA;
@@ -3204,7 +3219,13 @@ function sesionDeTipo(t, f){
   const k = (deIso(f).getDay()+6)%7;
   const orden = MODULOS.ordenDe(modulos(), f, Object.keys(M.sesiones).map(cod=>({cod})));
   // el sábado la comida es la del turno: aunque le pases una sesión, no cuenta en la dieta
-  if(t === tipoAuto(f)) return orden ? (k===5 ? null : orden[k]) : undefined;
+  if(t === tipoAuto(f)){
+    // v3.9.8: si tu rutina cambia la sesión de ese día, la comida resta la de tu rutina
+    const cod = orden ? orden[k] : (k<5 ? Object.keys(M.sesiones)[k] : null);
+    let ru; try{ ru = RUTINA.sesionDieta(cod, M.sesiones, JSON.parse(localStorage.getItem("rutina_v1"))); }catch(e){}
+    if(ru !== undefined && k !== 5) return ru;
+    return orden ? (k===5 ? null : orden[k]) : undefined;
+  }
   const nat = (orden || ["L","M","X","J","V"])[k];
   return t==="A" ? (nat==="L"||nat==="X" ? nat : "L") : t==="B" ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
 }
@@ -5396,6 +5417,21 @@ const RUTINA = (function(){
     return out;
   }
 
+  // sesionDieta(cod, tiposPlan, rut) -> qué sesión debe restar la comida (PLAZOS.dietaDelDia) en el
+  //   día en que cae la sesión cod, si tu rutina la cambia: null si la deja libre, cod si sigue
+  //   siendo del mismo tipo, o la primera sesión del plan de su tipo nuevo (fuerza o carrera).
+  //   undefined si la rutina no toca ese día (manda el plan).
+  function sesionDieta(cod, tiposPlan, rut){
+    const r = valida(rut), a = cod && r.dia[cod];
+    if(!a) return undefined;
+    if(a === "-") return null;
+    if(!propio(r.propias, a)) return undefined;
+    const t = r.propias[a].tipo, plan = tiposPlan || {};
+    if(plan[cod] === t) return cod;
+    const otra = Object.keys(plan).filter(c => plan[c] === t)[0];
+    return otra || null;
+  }
+
   // ---------------------------------------------------------------- plan según métricas
   // Solo pide lo que usa. Peso, altura o edad no cambian la rutina, así que no se piden.
   const PREGUNTAS = {
@@ -5525,7 +5561,7 @@ const RUTINA = (function(){
     return valida(r);
   }
 
-  return {vacia, valida, validaPropia, aplicar, minutos, duracion, txtDur, descansos, tiposSesion, faltan, compruebaMetricas,
+  return {vacia, valida, validaPropia, aplicar, minutos, duracion, txtDur, descansos, tiposSesion, sesionDieta, faltan, compruebaMetricas,
           generarPlan, usarPlan, deshacerPlan, PREGUNTAS, MATERIAL, DESC, MAX_MIN, LIM};
 })();
 if(typeof module !== "undefined") module.exports = RUTINA;
@@ -6327,9 +6363,16 @@ function kcTipo(fase, tipo){ const o = MO.obj[fase+"|"+tipo], t = MO.tipos[tipo]
 function sesionDeTipo(t, f){
   const k = (deIso(f).getDay()+6)%7, mod = MODULOS.lee();
   const tipos = E.dias.reduce((o,d)=>{ o[d.cod] = d.tipo; return o; }, {});
-  const orden = MODULOS.ordenDe(mod, f, E.dias);
+  const orden = MODULOS.ordenDe(mod, f, E.dias), rut = leeRut();
+  // v3.9.8: el mismo objetivo que Menús, con tu rutina encima (tipo del día y sesión que resta)
+  let conRut = tipos; try{ conRut = RUTINA.tiposSesion(tipos, rut); }catch(e){}
   // el sábado la comida es la del turno: aunque le pases una sesión, no cuenta en la dieta
-  if(t === MODULOS.tipoDieta(mod, f, tipos, E.dias)) return orden ? (k===5 ? null : orden[k]) : undefined;
+  if(t === MODULOS.tipoDieta(mod, f, conRut, E.dias)){
+    const cod = orden ? orden[k] : (k<5 ? E.dias[k].cod : null);
+    let ru; try{ ru = RUTINA.sesionDieta(cod, tipos, rut); }catch(e){}
+    if(ru !== undefined && k !== 5) return ru;
+    return orden ? (k===5 ? null : orden[k]) : undefined;
+  }
   const nat = (orden || ["L","M","X","J","V"])[k];
   return t==="A" ? (nat==="L"||nat==="X" ? nat : "L") : t==="B" ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
 }
@@ -7877,6 +7920,21 @@ const RUTINA = (function(){
     return out;
   }
 
+  // sesionDieta(cod, tiposPlan, rut) -> qué sesión debe restar la comida (PLAZOS.dietaDelDia) en el
+  //   día en que cae la sesión cod, si tu rutina la cambia: null si la deja libre, cod si sigue
+  //   siendo del mismo tipo, o la primera sesión del plan de su tipo nuevo (fuerza o carrera).
+  //   undefined si la rutina no toca ese día (manda el plan).
+  function sesionDieta(cod, tiposPlan, rut){
+    const r = valida(rut), a = cod && r.dia[cod];
+    if(!a) return undefined;
+    if(a === "-") return null;
+    if(!propio(r.propias, a)) return undefined;
+    const t = r.propias[a].tipo, plan = tiposPlan || {};
+    if(plan[cod] === t) return cod;
+    const otra = Object.keys(plan).filter(c => plan[c] === t)[0];
+    return otra || null;
+  }
+
   // ---------------------------------------------------------------- plan según métricas
   // Solo pide lo que usa. Peso, altura o edad no cambian la rutina, así que no se piden.
   const PREGUNTAS = {
@@ -8006,7 +8064,7 @@ const RUTINA = (function(){
     return valida(r);
   }
 
-  return {vacia, valida, validaPropia, aplicar, minutos, duracion, txtDur, descansos, tiposSesion, faltan, compruebaMetricas,
+  return {vacia, valida, validaPropia, aplicar, minutos, duracion, txtDur, descansos, tiposSesion, sesionDieta, faltan, compruebaMetricas,
           generarPlan, usarPlan, deshacerPlan, PREGUNTAS, MATERIAL, DESC, MAX_MIN, LIM};
 })();
 if(typeof module !== "undefined") module.exports = RUTINA;

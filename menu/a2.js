@@ -155,7 +155,13 @@ function sesionDeTipo(t, f){
   const k = (deIso(f).getDay()+6)%7;
   const orden = MODULOS.ordenDe(modulos(), f, Object.keys(M.sesiones).map(cod=>({cod})));
   // el sábado la comida es la del turno: aunque le pases una sesión, no cuenta en la dieta
-  if(t === tipoAuto(f)) return orden ? (k===5 ? null : orden[k]) : undefined;
+  if(t === tipoAuto(f)){
+    // v3.9.8: si tu rutina cambia la sesión de ese día, la comida resta la de tu rutina
+    const cod = orden ? orden[k] : (k<5 ? Object.keys(M.sesiones)[k] : null);
+    let ru; try{ ru = RUTINA.sesionDieta(cod, M.sesiones, JSON.parse(localStorage.getItem("rutina_v1"))); }catch(e){}
+    if(ru !== undefined && k !== 5) return ru;
+    return orden ? (k===5 ? null : orden[k]) : undefined;
+  }
   const nat = (orden || ["L","M","X","J","V"])[k];
   return t==="A" ? (nat==="L"||nat==="X" ? nat : "L") : t==="B" ? (nat==="M"||nat==="J" ? nat : "M") : t==="C" ? "V" : null;
 }
