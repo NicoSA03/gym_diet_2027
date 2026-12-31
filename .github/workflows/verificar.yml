@@ -37,3 +37,4 @@ jobs:
           python3 menu/ver_plazos.py
           python3 menu/ver_modulos.py
           python3 menu/ver_garmin.py
+          node --test servidor/*.test.mjs
