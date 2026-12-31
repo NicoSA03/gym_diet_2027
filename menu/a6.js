@@ -669,17 +669,19 @@ async function garminSync(aMano){
 function vGarmin(c){
   const g = Garmin.lee();
   c.append(el("h3",null,"Garmin automático"));
+  if(Garmin.avisoLocal) c.append(el("p","nota","No se pudo comprobar el almacenamiento anterior. Si ya usabas Garmin, revisa y revoca la clave antigua en Garmin Connect."));
   if(!g || garCambiar){
-    c.append(el("p","nota","Tus actividades llegan solas al abrir la app. Los pasos están en el README."));
+    c.append(el("p","nota","Al conectar, la clave pasa por el intermediario de GD plan para consultar Garmin. El registro y las medidas importadas quedan en este navegador. La clave y el acceso se olvidan al salir o recargar. Usa un dispositivo personal."));
     const f = el("div","r-form");
-    const l1 = el("label",null,"Intermediario"), i1 = el("input"); i1.type = "url"; i1.placeholder = "https://...workers.dev"; i1.defaultValue = g ? g.proxy : ""; l1.append(i1);
-    const l2 = el("label",null,"Clave personal de Garmin"), i2 = el("input"); i2.type = "password"; i2.autocomplete = "off"; l2.append(i2);
+    const l1 = el("label",null,"Intermediario"), i1 = el("input"); i1.type = "url"; i1.defaultValue = Garmin.PROXY; i1.readOnly = true; l1.append(i1);
+    const l2 = el("label",null,"Clave personal de Garmin"), i2 = el("input"); i2.type = "password"; i2.autocomplete = "off"; i2.maxLength = 8192; l2.append(i2);
     f.append(l1, l2); c.append(f);
     const b = el("button","r-btn ancho", g ? "Guardar clave" : "Conectar Garmin");
     b.addEventListener("click", ()=>{
       const err = Garmin.conectar(i1.value, i2.value);
+      i2.value = "";
       if(err){ aviso(err); return; }
-      garCambiar = false; render(); garminSync(true);
+      garCambiar = false; garTecleo = false; render(); garminSync(true);
     });
     c.append(b);
     return;
@@ -693,7 +695,7 @@ function vGarmin(c){
   const k = el("button","r-btn ancho sec","Cambiar clave");
   k.addEventListener("click", ()=>{ garCambiar = true; render(); });
   const q = el("button","r-btn ancho sec","Desconectar Garmin");
-  q.addEventListener("click", ()=>{ if(!confirm("Se borra la clave de este móvil. Tu Registro no cambia.")) return; Garmin.desconectar(); render(); });
+  q.addEventListener("click", ()=>{ if(!confirm("Se desconecta Garmin en esta página. Los datos importados permanecen en el Registro.")) return; Garmin.desconectar(); render(); });
   c.append(b, k, q);
 }
 
@@ -721,7 +723,11 @@ function vReloj(box){
   const lista = el("div","r-lista");
   fi.addEventListener("change", async ()=>{
     const lecs = [], errs = [];
-    for(const f of Array.from(fi.files)){
+    const archivos = Array.from(fi.files);
+    if(archivos.length > 50 || archivos.reduce((s,f)=>s+f.size,0)>64*1024*1024){
+      aviso("Selecciona hasta 50 archivos y 64 MB en total."); return;
+    }
+    for(const f of archivos){
       try{
         const cont = /\.fit$/i.test(f.name) ? await f.arrayBuffer() : await f.text();
         lecs.push(CN.leerArchivo(f.name, cont));
@@ -991,6 +997,7 @@ function vHistorial(box){
   const dos = el("div","r-dos");
   const ex = el("button","r-btn","Exportar copia");
   ex.addEventListener("click", ()=>{
+    aviso("Copia sin cifrar. Guárdala en un lugar privado.");
     const blob = new Blob([JSON.stringify(D,null,1)], {type:"application/json"});
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "junio2027-registro-"+hoy()+".json";
     document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
@@ -999,9 +1006,14 @@ function vHistorial(box){
   const im = el("button","r-btn sec","Importar copia"); im.addEventListener("click", ()=>inp.click());
   inp.addEventListener("change", ()=>{
     const fl = inp.files[0]; inp.value = ""; if(!fl) return;
+    if(fl.size > 16*1024*1024){ aviso("La copia supera 16 MB."); return; }
     fl.text().then(t=>{
-      const d = JSON.parse(t);
-      if(!d || d.v!==1 || !Array.isArray(d.sesiones)) throw new Error("formato");
+      const d = JSON.parse(t, (k,v)=>{
+        if(["__proto__","constructor","prototype","token","apiKey","garmin_v1"].includes(k)) throw new Error("campo");
+        return v;
+      });
+      const filas = xs => Array.isArray(xs) && xs.every(x=>x && typeof x==="object" && !Array.isArray(x));
+      if(!d || d.v!==1 || !filas(d.sesiones) || !filas(d.peso ?? []) || !filas(d.carrera ?? [])) throw new Error("formato");
       if(!confirm("La copia tiene "+d.sesiones.length+" entrenos, "+(d.peso||[]).length+" pesos y "+(d.carrera||[]).length+" carreras. Sustituye a todo lo que hay ahora en este móvil. ¿Seguir?")) return;
       D = Object.assign(vacio(), d); guarda(); render(); aviso("Copia importada");
     }).catch(()=>aviso("Ese archivo no es una copia válida del registro."));

@@ -14,11 +14,6 @@ SECCIONES = [
 ]
 
 CSS_BASE = open('menu/base.css', encoding='utf8').read()
-FUENTES = ('<link rel="preconnect" href="https://fonts.googleapis.com">\n'
- '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
- '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800'
- '&display=swap">')
-
 # Logo NK (docs/Icono@1x.png reescalado a 180x180). Va incrustado para que el HTML
 # siga siendo un archivo unico que funciona sin cargar nada de fuera.
 ICONO = ("data:image/png;base64,"
@@ -202,7 +197,7 @@ def construir():
         # cada sección busca sus elementos SOLO dentro de su propio contenedor,
         # así los identificadores repetidos entre secciones no chocan
         codigo = codigo.replace('document.getElementById(', '$(')
-        carga = open(datos, encoding='utf8').read()
+        carga = open(datos, encoding='utf8').read().replace("<", r"\u003c")
         if cod == "entreno":
             carga += ";\nconst MO = " + objetivos_menus()
         scripts.append(
@@ -222,17 +217,21 @@ def construir():
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0A0A0C">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GD plan">
-<meta name="description" content="Plan de entrenamiento y alimentación de Abraham: un ciclo de 39 semanas, repetible.">
-<title>planificacion_dieta_gym</title>
+<meta name="description" content="Organiza tus entrenamientos, comidas y registro de actividad con GD plan.">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta property="og:title" content="GD plan · Entrenamiento y alimentación">
+<meta property="og:image" content="https://nicosa03.github.io/gym_diet_2027/icon-512.png">
+<meta property="og:image:alt" content="Icono de GD plan">
+<title>GD plan · Entrenamiento y alimentación</title>
 <link rel="icon" href="{ICONO}">
 <link rel="apple-touch-icon" href="{ICONO}">
 <link rel="manifest" href="manifest.webmanifest">
-{FUENTES}
 <style>
 {CSS_BASE}
 {CSS_APP}
@@ -259,11 +258,18 @@ def construir():
 """
     from interfaz import integrar
     doc, firma = integrar(doc, firma)
+    from seguridad_web import proteger
+    doc, firma = proteger(doc, firma)
     import os
     os.makedirs('salida', exist_ok=True); os.makedirs('docs', exist_ok=True)
     destino = 'salida/planificacion_dieta_gym.html'
     open(destino, 'w', encoding='utf8').write(doc)
-    open('docs/index.html', 'w', encoding='utf8').write(doc)   # para GitHub Pages
+    from pathlib import Path
+    perfil = Path("datos/perfil.json")
+    if perfil.exists() and perfil.read_bytes() != Path("datos/perfil_ejemplo.json").read_bytes():
+        print("Perfil personal detectado. Solo se ha actualizado la copia local en salida/.")
+    else:
+        Path("docs/index.html").write_text(doc, encoding="utf8")
     print(f"planificacion_dieta_gym.html: {len(doc)//1024} KB, versión {firma}, {len(SECCIONES)} secciones")
     return destino
 

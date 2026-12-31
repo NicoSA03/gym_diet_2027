@@ -836,21 +836,13 @@ Junto al aviso devuelve los días mínimos y lo que sí se alcanza en el tiempo 
 
 **Verificación.** `python3 menu/ver_conectividad.py` comprueba nueve casos de viabilidad, nueve de datos mal metidos o en el límite, qué métricas se piden y, si Node está instalado, lee un archivo de prueba de cada formato y comprueba que el JS y el Python dan lo mismo. Debe acabar en «TODO OK: conectividad». De momento no forma parte de `actualizar.py`.
 
-### Garmin automático (v3.9.1)
+### Garmin en la rama de seguridad
 
-Las actividades de Garmin Connect llegan solas a la app, sin exportar el .FIT. Garmin no deja que una web llame a su API desde el navegador, así que hay un intermediario pequeño entre la app y Garmin.
+En Perfil → Reloj, conecta Garmin con tu propia clave. La dirección del intermediario está fijada en el código. Nunca introduzcas credenciales en vistas previas compartidas. Recargar o salir de la página obliga a volver a conectar. Mientras permanezca abierta, al regresar a la pestaña se comprueba si ha pasado media hora desde el último intento. También puedes pulsar «Sincronizar ahora».
 
-**Cómo funciona.** Al abrir la app, y cada vez que vuelves a ella, si ha pasado media hora desde la última vez, `menu/garmin.js` pide a Garmin las actividades nuevas, el pulso en reposo (última semana) y el peso (último mes). Las métricas van a la vista «Reloj» (`reloj_v1`, sumadas a lo que ya hubieras subido en archivos). Al Registro pasan solas las carreras y fuerzas desde el día en que conectas, con `origen: "reloj"`; una carrera o una fuerza ya apuntada a mano ese día no se repite, y lo que borres del Historial no vuelve a entrar. Al revés, si Garmin ya la trajo y luego la apuntas tú, la app pregunta si es la misma: si lo es, se queda solo la tuya. Lo anterior a la conexión no entra solo: se añade con «Añadir al Registro». Con un entreno en marcha, o si estás escribiendo en el Registro, lo nuevo espera a la próxima vez que abras la app. Si Garmin no trae un dato, se queda vacío.
+La clave y el token se mantienen en memoria. Al abrir la nueva versión, se intenta retirar ambos de la configuración anterior de este navegador. Comprueba los demás dispositivos y revoca en origen cualquier clave que haya podido quedar expuesta. Desconectar cancela las solicitudes pendientes. El diario, las mediciones y las sesiones importadas permanecen en el almacenamiento local. Los identificadores usados para evitar repetir importaciones se mantienen durante la conexión. Comprueba el historial al reconectar y usa un solo perfil por navegador.
 
-**Qué se guarda.** En el móvil, con la clave `garmin_v1`: la dirección del intermediario, la clave personal, el acceso de 24 horas, el día de alta, la última sincronización, las actividades de los últimos 4 meses y cuáles pasaron ya al Registro. «Desconectar Garmin» lo borra sin tocar el Registro. La clave nunca va al repositorio.
-
-**Ponerlo en marcha (una vez).**
-
-1. **Clave personal de Garmin.** En Garmin Connect (web), en los ajustes de la cuenta, «Personal API Key», crea una clave (de 30 días a 1 año) y guárdala: solo se ve una vez. Garmin avisa por correo una semana antes de que caduque.
-2. **Intermediario.** Crea una cuenta gratis en Cloudflare, entra en Workers, «Create», «Hello World», ponle un nombre (por ejemplo `garmin-gymdiet`) y despliega. Pulsa «Edit code», sustituye todo por el contenido de `servidor/garmin_worker.js` y pulsa «Deploy». Copia la dirección que termina en `.workers.dev`.
-3. **En la app.** Usuario, Reloj, Garmin: pega la dirección del intermediario y la clave, y pulsa «Conectar Garmin».
-
-El intermediario no guarda nada: reenvía la petición a Garmin y devuelve la respuesta. Solo acepta peticiones de la app publicada (`ORIGENES`: si la publicas en otra dirección, cámbiala ahí) y solo las cuatro rutas que usa. Por eso no funciona al probar una rama en raw.githack, que es una web compartida: no metas ahí tu clave. El plan gratuito de Cloudflare permite 100.000 peticiones al día; la app hace tres o cuatro por sincronización.
+El Worker de `servidor/garmin_worker.js` permite las cuatro operaciones de la aplicación. Su actualización es independiente del sitio. Probar primero el Worker con el cliente anterior y después la nueva interfaz. Las peticiones llevan autorización personal, sin cookies. La restricción de origen no sustituye la autenticación. Ver [revisión de publicación](SEGURIDAD.md).
 
 **Límites.** La clave personal es solo para tus propios datos y uso no comercial. Para vender la app a otros hará falta el programa comercial de Garmin (empresa aprobada) o un agregador. Si la clave caduca, sale el aviso en la vista Reloj y basta con crear otra y pulsar «Cambiar clave».
 

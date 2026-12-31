@@ -35,6 +35,7 @@ const ESCANER = (function(){
     quaggaCargada = new Promise((ok, mal) => {
       const s = document.createElement("script");
       s.src = "vendor/quagga.min.js";
+      s.integrity = "sha384-ZJs/WA0v1/wkDHl7QklRGGJe837hXnRR0k8lSFjjc0w2bGtl2Q1M/3JSFn9IJRFU";
       s.onload = () => Q() ? ok() : mal();
       s.onerror = () => { quaggaCargada = null; mal(); };
       document.head.append(s);

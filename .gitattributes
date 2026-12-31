@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# SRI del lector de códigos idéntico en Windows y en Pages
+docs/vendor/quagga.min.js text eol=lf

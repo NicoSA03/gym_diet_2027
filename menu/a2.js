@@ -684,7 +684,7 @@ function buscaOFFTexto(q){
   const t = setTimeout(()=>{ if(ctl) ctl.abort(); }, 10000);
   const url = "https://world.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=20"+
               "&fields=code,product_name_es,product_name,brands,nutriments&search_terms="+encodeURIComponent(q);
-  return fetch(url, ctl ? {signal:ctl.signal} : {})
+  return fetch(url, {signal:ctl?.signal, credentials:"omit", cache:"no-store", referrerPolicy:"no-referrer", redirect:"error"})
     .then(r=>r.ok ? r.json() : null)
     .then(j=>{
       clearTimeout(t);
@@ -832,7 +832,7 @@ function buscaOFF(c){
   const ctl = window.AbortController ? new AbortController() : null;
   const t = setTimeout(()=>{ if(ctl) ctl.abort(); }, 8000);
   const url = "https://world.openfoodfacts.org/api/v2/product/"+c+".json?fields=product_name_es,product_name,brands,stores_tags,nutriments";
-  return fetch(url, ctl ? {signal:ctl.signal} : {})
+  return fetch(url, {signal:ctl?.signal, credentials:"omit", cache:"no-store", referrerPolicy:"no-referrer", redirect:"error"})
     .then(r=>r.ok ? r.json() : null)
     .then(j=>{
       clearTimeout(t);
@@ -1299,13 +1299,18 @@ document.getElementById("m-exp").addEventListener("click", ()=>{
   const blob = new Blob([JSON.stringify({app:"gym_diet_2027", tipo:"diario", v:1, diario:D, extra:EXTRA, productos:prodParaGuardar(), platos:MIS_PLATOS.paraCopia(), horario:HOR, cambios:MIS_PLATOS.cambiosParaCopia()}, null, 1)], {type:"application/json"});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "diario_"+hoy()+".json";
   document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
-  aviso("Copia descargada");
+  aviso("Copia sin cifrar. Guárdala en un lugar privado.");
 });
 document.getElementById("m-imp").addEventListener("click", ()=>document.getElementById("m-imp-f").click());
 document.getElementById("m-imp-f").addEventListener("change", function(){
   const f = this.files && this.files[0]; if(!f) return;
-  f.text().then(t=>{ const j=JSON.parse(t);
-    if(!j || j.tipo!=="diario" || !j.diario || !j.diario.dias) throw 0;
+  if(f.size > 16*1024*1024){ this.value=""; aviso("La copia supera 16 MB."); return; }
+  f.text().then(t=>{ const j=JSON.parse(t,(k,v)=>{
+      if(["__proto__","constructor","prototype","token","apiKey","garmin_v1"].includes(k)) throw new Error("campo");
+      return v;
+    });
+    if(!j || j.tipo!=="diario" || !j.diario || !j.diario.dias || typeof j.diario.dias!=="object" || Array.isArray(j.diario.dias)) throw 0;
+    if(!confirm("La copia sustituirá el diario de este navegador. ¿Continuar?")) return;
     D = Object.assign(vacio(), j.diario); EXTRA = j.extra || {};
     if(j.productos){ PROD = normalizaProd(j.productos); guardaProductos(); }
     if(j.platos) MIS_PLATOS.recupera(j.platos);

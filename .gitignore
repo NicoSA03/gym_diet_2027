@@ -36,3 +36,6 @@ node_modules/
 **/service-account*.json
 **/GoogleService-Info.plist
 **/google-services.json
+
+diario_*.json
+junio2027-registro-*.json

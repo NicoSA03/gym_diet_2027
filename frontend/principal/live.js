@@ -80,7 +80,7 @@ function profile(){
     profileGroup('Seguimiento',profileRow('history')+profileRow('body','Peso y carrera','record'))+
     profileGroup('Configuración',profileRow('style')+profileRow('watch','Reloj y conexiones'))+
     profileGroup('Mi plan',profileRow('calendar','Calendario y rutinas')+profileRow('shop','Lista de la compra')+profileRow('record','Registro rápido')+simulator)+
-    profileGroup('Ayuda',profileRow('guide','Cómo funciona')+profileRow('theory','La teoría','food')+profileLink('?clasica=1','Interfaz anterior','restore'))+
+    profileGroup('Ayuda',profileLink('privacidad.html','Privacidad y condiciones','guide')+profileRow('guide','Cómo funciona')+profileRow('theory','La teoría','food')+profileLink('?clasica=1','Interfaz anterior','restore'))+
     '</div></div>';
 }
 function content(){

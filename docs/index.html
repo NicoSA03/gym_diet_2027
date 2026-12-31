@@ -2,19 +2,22 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'sha256-TYz5hhGXfeUlNnI1sDOYcAJWwMYYWZTZQLOca9yz1lE=' 'sha256-HtbnTH4LHvEsizWIkhBsNVzYjZTkwIbgOI7upCqOorI=' 'sha256-mv53HR6YgmfMpRu0HOeH0VEfqCOg6wjxKCIvoymTkvo=' 'sha256-T8bvRhznoti6DbUVuR0hhMPaJph+QKLLvQTOfFd3RdM=' 'sha256-tvvmPbmR9S0VstIiscajHwcFyVncmvb+a/B93BcS50I=' 'sha256-K2xyKf2GdPQhbHSF5Lpkjznp/ZeMa8rojFEwsSQHHpo=' 'sha256-FUwFBxg1+4Vr+T6XvuZcXfMZthOlQDzypHIk+LwNR8U=' 'sha256-muUEbkNEmskaRSOHEl+SzwE2MuJ3gh4NGnQslUYPcL4=' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://static.exercisedb.dev; media-src 'self' blob: data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https://world.openfoodfacts.org https://garmin-gymdiet.nicotenis01.workers.dev">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0A0A0C">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GD plan">
-<meta name="description" content="Plan de entrenamiento y alimentación de Abraham: un ciclo de 39 semanas, repetible.">
-<title>planificacion_dieta_gym</title>
+<meta name="description" content="Organiza tus entrenamientos, comidas y registro de actividad con GD plan.">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta property="og:title" content="GD plan · Entrenamiento y alimentación">
+<meta property="og:image" content="https://nicosa03.github.io/gym_diet_2027/icon-512.png">
+<meta property="og:image:alt" content="Icono de GD plan">
+<title>GD plan · Entrenamiento y alimentación</title>
 <link rel="icon" href="data:image/png;base64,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">
 <link rel="apple-touch-icon" href="data:image/png;base64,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">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&display=swap">
 <style>
 :root{
   --ground:#0A0A0C; --surface:#151518; --surface-2:#1F1F24;
@@ -1487,7 +1490,7 @@ body{padding-top:0;padding-bottom:calc(72px + env(safe-area-inset-bottom));font-
 </main>
 <nav class="appnav"><div class="tiras" id="appnav"></div></nav>
 <div class="sello">
-  versión 308623bb, 24 de diciembre de 2026
+  versión be35d6c2, 31 de diciembre de 2026
 </div>
 <script>
 
@@ -2243,6 +2246,7 @@ const ESCANER = (function(){
     quaggaCargada = new Promise((ok, mal) => {
       const s = document.createElement("script");
       s.src = "vendor/quagga.min.js";
+      s.integrity = "sha384-ZJs/WA0v1/wkDHl7QklRGGJe837hXnRR0k8lSFjjc0w2bGtl2Q1M/3JSFn9IJRFU";
       s.onload = () => Q() ? ok() : mal();
       s.onerror = () => { quaggaCargada = null; mal(); };
       document.head.append(s);
@@ -3752,7 +3756,7 @@ function buscaOFFTexto(q){
   const t = setTimeout(()=>{ if(ctl) ctl.abort(); }, 10000);
   const url = "https://world.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=20"+
               "&fields=code,product_name_es,product_name,brands,nutriments&search_terms="+encodeURIComponent(q);
-  return fetch(url, ctl ? {signal:ctl.signal} : {})
+  return fetch(url, {signal:ctl?.signal, credentials:"omit", cache:"no-store", referrerPolicy:"no-referrer", redirect:"error"})
     .then(r=>r.ok ? r.json() : null)
     .then(j=>{
       clearTimeout(t);
@@ -3900,7 +3904,7 @@ function buscaOFF(c){
   const ctl = window.AbortController ? new AbortController() : null;
   const t = setTimeout(()=>{ if(ctl) ctl.abort(); }, 8000);
   const url = "https://world.openfoodfacts.org/api/v2/product/"+c+".json?fields=product_name_es,product_name,brands,stores_tags,nutriments";
-  return fetch(url, ctl ? {signal:ctl.signal} : {})
+  return fetch(url, {signal:ctl?.signal, credentials:"omit", cache:"no-store", referrerPolicy:"no-referrer", redirect:"error"})
     .then(r=>r.ok ? r.json() : null)
     .then(j=>{
       clearTimeout(t);
@@ -4367,13 +4371,18 @@ $("m-exp").addEventListener("click", ()=>{
   const blob = new Blob([JSON.stringify({app:"gym_diet_2027", tipo:"diario", v:1, diario:D, extra:EXTRA, productos:prodParaGuardar(), platos:MIS_PLATOS.paraCopia(), horario:HOR, cambios:MIS_PLATOS.cambiosParaCopia()}, null, 1)], {type:"application/json"});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "diario_"+hoy()+".json";
   document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
-  aviso("Copia descargada");
+  aviso("Copia sin cifrar. Guárdala en un lugar privado.");
 });
 $("m-imp").addEventListener("click", ()=>$("m-imp-f").click());
 $("m-imp-f").addEventListener("change", function(){
   const f = this.files && this.files[0]; if(!f) return;
-  f.text().then(t=>{ const j=JSON.parse(t);
-    if(!j || j.tipo!=="diario" || !j.diario || !j.diario.dias) throw 0;
+  if(f.size > 16*1024*1024){ this.value=""; aviso("La copia supera 16 MB."); return; }
+  f.text().then(t=>{ const j=JSON.parse(t,(k,v)=>{
+      if(["__proto__","constructor","prototype","token","apiKey","garmin_v1"].includes(k)) throw new Error("campo");
+      return v;
+    });
+    if(!j || j.tipo!=="diario" || !j.diario || !j.diario.dias || typeof j.diario.dias!=="object" || Array.isArray(j.diario.dias)) throw 0;
+    if(!confirm("La copia sustituirá el diario de este navegador. ¿Continuar?")) return;
     D = Object.assign(vacio(), j.diario); EXTRA = j.extra || {};
     if(j.productos){ PROD = normalizaProd(j.productos); guardaProductos(); }
     if(j.platos) MIS_PLATOS.recupera(j.platos);
@@ -7440,7 +7449,7 @@ if(typeof module!=="undefined") module.exports = Conectividad;
    Usa la clave personal de Garmin (cada uno la crea en Garmin Connect) a través del
    intermediario de servidor/garmin_worker.js, porque Garmin no deja llamar desde el navegador.
    Sin interfaz: devuelve lecturas con el mismo formato que los lectores de Conectividad
-   ({actividades, perfil}), y quien la usa decide qué guarda. La clave solo vive en el móvil. */
+   ({actividades, perfil}), y quien la usa decide qué guarda. La clave solo vive durante la sesión de esta página. */
 var Garmin = (function(){
 "use strict";
 
@@ -7462,12 +7471,32 @@ const menosDias = (n, d)=>{ const x = d ? new Date(d) : new Date(); x.setDate(x.
 const lista = j=>Array.isArray(j) ? j : (j && typeof j==="object" ? (Object.values(j).find(Array.isArray) || []) : []);
 const n0 = x=>{ const v = Number(x); return isFinite(v) && v>0 ? v : null; };
 
-/* ---------------------------------------------------------------- configuración en el móvil */
-function lee(){ try{ const d = JSON.parse(localStorage.getItem(KEY)); return d && d.v===1 ? d : null; }catch(e){ return null; } }
-function guarda(d){ try{ if(d) localStorage.setItem(KEY, JSON.stringify(d)); else localStorage.removeItem(KEY); return true; }catch(e){ return false; } }
-function conectado(){ const d = lee(); return !!(d && d.proxy && d.clave); }
+// Este destino público identifica el intermediario, no es una credencial.
+const PROXY = "https://garmin-gymdiet.nicotenis01.workers.dev";
+let sesion = null;
+let avisoLocal = false;
+// Retirar solo las credenciales de versiones antiguas. No reutilizar la
+// dirección guardada ni mezclar el historial antiguo con una conexión nueva.
+try {
+  const antes = JSON.parse(localStorage.getItem(KEY));
+  if (antes && typeof antes === "object" && ("clave" in antes || "token" in antes)) {
+    delete antes.clave; delete antes.token; delete antes.tokenHasta; delete antes.proxy;
+    localStorage.setItem(KEY, JSON.stringify(antes));
+  }
+} catch (_) { avisoLocal = true; }
+function lee(){ return sesion; }
+function estado(){
+  const d = lee();
+  if(!d) return null;
+  const {alta,ultima,error,acts,pasados} = d;
+  return {alta,ultima,error,acts:acts.map(a=>({...a})),pasados:[...pasados]};
+}
+function vigente(d){
+  if(d !== sesion) throw new Error("La conexión de Garmin ha cambiado.");
+}
+function conectado(){ const d = lee(); return !!(d && d.clave); }
 function toca(ahora){
-  const d = lee(); if(!d || !d.proxy || !d.clave) return false;
+  const d = lee(); if(!d || !d.clave) return false;
   return !d.intento || ((ahora||Date.now()) - d.intento) / 6e4 >= CADA_MIN;
 }
 
@@ -7522,8 +7551,11 @@ function mezclar(viejas, nuevas, hoy){
 /* ---------------------------------------------------------------- red */
 async function pide(d, ruta, opc){
   let r;
-  try{ r = await fetch(d.proxy.replace(/\/+$/,"") + ruta, opc); }
+  vigente(d);
+  try{ r = await fetch(PROXY + ruta, {...opc,credentials:"omit",cache:"no-store",
+    redirect:"error",referrerPolicy:"no-referrer",signal:d.control.signal}); }
   catch(e){ throw new Error("Sin conexión con el intermediario. Revisa internet y su dirección."); }
+  vigente(d);
   if(r.status===401 || r.status===403) { const e = new Error("Garmin no acepta la clave. Revisa que no haya caducado."); e.clave = true; throw e; }
   if(r.status===429) throw new Error("Garmin pide esperar un poco. Se volverá a intentar más tarde.");
   if(!r.ok) throw new Error("Garmin respondió con error "+r.status+".");
@@ -7533,7 +7565,7 @@ async function token(d){
   if(d.token && d.tokenHasta && Date.now() < d.tokenHasta) return d.token;
   const r = await pide(d, RUTA.token, {method:"POST", headers:{Authorization:"ApiKey "+d.clave}});
   const tk = (await r.text()).trim();                  /* Garmin devuelve el acceso (JWT) como texto */
-  if(!tk) throw new Error("Garmin no ha dado acceso.");
+  if(!/^[\x21-\x7e]{1,8192}$/.test(tk)) throw new Error("Garmin no ha dado acceso.");
   d.token = tk; d.tokenHasta = Date.now() + 23*36e5;   /* dura 24 h: se renueva una hora antes */
   return tk;
 }
@@ -7551,12 +7583,11 @@ async function json(d, ruta){
 /* Trae lo nuevo de Garmin. Devuelve {lectura, nuevas, total} o lanza un error con un texto para el usuario.
    lectura tiene todas las actividades guardadas (para recalcular métricas) y el perfil leído. */
 /* si mientras tanto se desconectó o se cambió la clave, no se guarda nada de esta vuelta */
-function guardaSi(d){ const x = lee(); if(x && x.clave===d.clave && x.proxy===d.proxy){ d.pasados = x.pasados; guarda(d); } }
 async function sincronizar(){
-  const d = lee(); if(!d || !d.proxy || !d.clave) throw new Error("Garmin no está conectado.");
+  const d = lee(); if(!d || !d.clave) throw new Error("Garmin no está conectado.");
   const hoy = iso(new Date());
   const desde = d.ultima ? menosDias(REPASO, d.ultima) : menosDias(DIAS_PRIMERA);
-  d.intento = Date.now(); guarda(d);
+  d.intento = Date.now();
   try{
     let acts = [];
     for(let p=0; p<MAX_PAGINAS; p++){
@@ -7566,16 +7597,16 @@ async function sincronizar(){
     let dias = null, pesos = null;
     try{ dias = await json(d, RUTA.dias+"?startDate="+menosDias(7)+"&endDate="+hoy); }catch(e){}   /* las actividades ya han llegado: la clave vale */
     try{ pesos = await json(d, RUTA.peso(menosDias(30), hoy)); }catch(e){}
+    vigente(d);
     const l = leer(acts, dias, pesos);
     const antes = new Set((d.acts||[]).map(a=>a.id).filter(Boolean));
     const nuevas = l.actividades.filter(a=>!a.id || !antes.has(a.id)).length;
     d.acts = mezclar(d.acts, l.actividades, hoy);
     d.perfil = Object.assign({}, d.perfil, l.perfil);
     d.ultima = new Date().toISOString(); d.error = null;
-    guardaSi(d);
     return {lectura:{actividades:d.acts.map(a=>Object.assign({}, a)), perfil:Object.assign({}, d.perfil)}, nuevas, total:d.acts.length};
   }catch(e){
-    d.error = e.message || "No se pudo hablar con Garmin."; guardaSi(d);
+    d.error = e.message || "No se pudo hablar con Garmin.";
     throw e;
   }
 }
@@ -7600,7 +7631,7 @@ function pendientes(D){
 function marcar(ids){
   const d = lee(); if(!d || !ids.length) return;
   const vivos = new Set((d.acts||[]).map(a=>a.id));
-  d.pasados = Array.from(new Set((d.pasados||[]).concat(ids))).filter(x=>vivos.has(x)); guarda(d);
+  d.pasados = Array.from(new Set((d.pasados||[]).concat(ids))).filter(x=>vivos.has(x));
 }
 
 /* Al apuntar a mano: la entrada del reloj de ese día que más se parece, o null.
@@ -7640,17 +7671,28 @@ function conLoLeido(viejo, nuevo){
   return {datos, sesiones, actividades:Math.max(sesiones.length, viejo.actividades||0)};
 }
 
-/* Conecta, o cambia la clave sin perder el día de alta ni lo ya traído */
 function conectar(proxy, clave){
-  proxy = String(proxy||"").trim(); clave = String(clave||"").trim();
-  if(!/^https:\/\/[a-z0-9.-]+\.workers\.dev\/*$/i.test(proxy)) return "La dirección tiene que ser https:// y terminar en .workers.dev";
-  if(clave.length < 10) return "La clave parece incompleta.";
-  const base = {v:1, alta:iso(new Date()), ultima:null, acts:[], perfil:{}, pasados:[]};
-  return guarda(Object.assign(base, lee(), {proxy, clave, token:null, tokenHasta:null, intento:null, error:null})) ? null : "No se ha podido guardar en el móvil.";
+  if(String(proxy||"").trim().replace(/\/+$/,"") !== PROXY) return "Intermediario de Garmin no autorizado.";
+  clave = String(clave||"").trim();
+  if(!/^[\x21-\x7e]{10,8192}$/.test(clave)) return "Revisa la clave personal.";
+  const anterior = sesion;
+  desconectar();
+  const misma = anterior && anterior.clave===clave;
+  sesion = {alta:misma ? anterior.alta : iso(new Date()), ultima:null, clave, control:new AbortController(),
+    acts:misma ? anterior.acts : [], perfil:misma ? anterior.perfil : {}, pasados:misma ? anterior.pasados : []};
+  return null;
 }
-function desconectar(){ guarda(null); }
+function desconectar(){
+  const anterior = sesion;
+  sesion = null;
+  if(anterior) anterior.control.abort();
+}
+if(typeof window!=="undefined") {
+  window.addEventListener("pagehide",desconectar);
+  window.addEventListener("pageshow",e=>{ if(e.persisted) location.reload(); });
+}
 
-return {KEY, CADA_MIN, lee, conectado, toca, leer, mezclar, sincronizar, pendientes, marcar, conLoLeido, parecida, preguntaRepetida, conectar, desconectar};
+return {KEY, PROXY, avisoLocal, CADA_MIN, lee:estado, conectado, toca, leer, mezclar, sincronizar, pendientes, marcar, conLoLeido, parecida, preguntaRepetida, conectar, desconectar};
 })();
 if(typeof window!=="undefined") window.Garmin = Garmin;      /* El entreno (menu/a4.js) también pregunta por las repetidas */
 if(typeof module!=="undefined") module.exports = Garmin;
@@ -8868,17 +8910,19 @@ async function garminSync(aMano){
 function vGarmin(c){
   const g = Garmin.lee();
   c.append(el("h3",null,"Garmin automático"));
+  if(Garmin.avisoLocal) c.append(el("p","nota","No se pudo comprobar el almacenamiento anterior. Si ya usabas Garmin, revisa y revoca la clave antigua en Garmin Connect."));
   if(!g || garCambiar){
-    c.append(el("p","nota","Tus actividades llegan solas al abrir la app. Los pasos están en el README."));
+    c.append(el("p","nota","Al conectar, la clave pasa por el intermediario de GD plan para consultar Garmin. El registro y las medidas importadas quedan en este navegador. La clave y el acceso se olvidan al salir o recargar. Usa un dispositivo personal."));
     const f = el("div","r-form");
-    const l1 = el("label",null,"Intermediario"), i1 = el("input"); i1.type = "url"; i1.placeholder = "https://...workers.dev"; i1.defaultValue = g ? g.proxy : ""; l1.append(i1);
-    const l2 = el("label",null,"Clave personal de Garmin"), i2 = el("input"); i2.type = "password"; i2.autocomplete = "off"; l2.append(i2);
+    const l1 = el("label",null,"Intermediario"), i1 = el("input"); i1.type = "url"; i1.defaultValue = Garmin.PROXY; i1.readOnly = true; l1.append(i1);
+    const l2 = el("label",null,"Clave personal de Garmin"), i2 = el("input"); i2.type = "password"; i2.autocomplete = "off"; i2.maxLength = 8192; l2.append(i2);
     f.append(l1, l2); c.append(f);
     const b = el("button","r-btn ancho", g ? "Guardar clave" : "Conectar Garmin");
     b.addEventListener("click", ()=>{
       const err = Garmin.conectar(i1.value, i2.value);
+      i2.value = "";
       if(err){ aviso(err); return; }
-      garCambiar = false; render(); garminSync(true);
+      garCambiar = false; garTecleo = false; render(); garminSync(true);
     });
     c.append(b);
     return;
@@ -8892,7 +8936,7 @@ function vGarmin(c){
   const k = el("button","r-btn ancho sec","Cambiar clave");
   k.addEventListener("click", ()=>{ garCambiar = true; render(); });
   const q = el("button","r-btn ancho sec","Desconectar Garmin");
-  q.addEventListener("click", ()=>{ if(!confirm("Se borra la clave de este móvil. Tu Registro no cambia.")) return; Garmin.desconectar(); render(); });
+  q.addEventListener("click", ()=>{ if(!confirm("Se desconecta Garmin en esta página. Los datos importados permanecen en el Registro.")) return; Garmin.desconectar(); render(); });
   c.append(b, k, q);
 }
 
@@ -8920,7 +8964,11 @@ function vReloj(box){
   const lista = el("div","r-lista");
   fi.addEventListener("change", async ()=>{
     const lecs = [], errs = [];
-    for(const f of Array.from(fi.files)){
+    const archivos = Array.from(fi.files);
+    if(archivos.length > 50 || archivos.reduce((s,f)=>s+f.size,0)>64*1024*1024){
+      aviso("Selecciona hasta 50 archivos y 64 MB en total."); return;
+    }
+    for(const f of archivos){
       try{
         const cont = /\.fit$/i.test(f.name) ? await f.arrayBuffer() : await f.text();
         lecs.push(CN.leerArchivo(f.name, cont));
@@ -9190,6 +9238,7 @@ function vHistorial(box){
   const dos = el("div","r-dos");
   const ex = el("button","r-btn","Exportar copia");
   ex.addEventListener("click", ()=>{
+    aviso("Copia sin cifrar. Guárdala en un lugar privado.");
     const blob = new Blob([JSON.stringify(D,null,1)], {type:"application/json"});
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "junio2027-registro-"+hoy()+".json";
     document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
@@ -9198,9 +9247,14 @@ function vHistorial(box){
   const im = el("button","r-btn sec","Importar copia"); im.addEventListener("click", ()=>inp.click());
   inp.addEventListener("change", ()=>{
     const fl = inp.files[0]; inp.value = ""; if(!fl) return;
+    if(fl.size > 16*1024*1024){ aviso("La copia supera 16 MB."); return; }
     fl.text().then(t=>{
-      const d = JSON.parse(t);
-      if(!d || d.v!==1 || !Array.isArray(d.sesiones)) throw new Error("formato");
+      const d = JSON.parse(t, (k,v)=>{
+        if(["__proto__","constructor","prototype","token","apiKey","garmin_v1"].includes(k)) throw new Error("campo");
+        return v;
+      });
+      const filas = xs => Array.isArray(xs) && xs.every(x=>x && typeof x==="object" && !Array.isArray(x));
+      if(!d || d.v!==1 || !filas(d.sesiones) || !filas(d.peso ?? []) || !filas(d.carrera ?? [])) throw new Error("formato");
       if(!confirm("La copia tiene "+d.sesiones.length+" entrenos, "+(d.peso||[]).length+" pesos y "+(d.carrera||[]).length+" carreras. Sustituye a todo lo que hay ahora en este móvil. ¿Seguir?")) return;
       D = Object.assign(vacio(), d); guarda(); render(); aviso("Copia importada");
     }).catch(()=>aviso("Ese archivo no es una copia válida del registro."));
@@ -9991,7 +10045,7 @@ function profile(){
     profileGroup('Seguimiento',profileRow('history')+profileRow('body','Peso y carrera','record'))+
     profileGroup('Configuración',profileRow('style')+profileRow('watch','Reloj y conexiones'))+
     profileGroup('Mi plan',profileRow('calendar','Calendario y rutinas')+profileRow('shop','Lista de la compra')+profileRow('record','Registro rápido')+simulator)+
-    profileGroup('Ayuda',profileRow('guide','Cómo funciona')+profileRow('theory','La teoría','food')+profileLink('?clasica=1','Interfaz anterior','restore'))+
+    profileGroup('Ayuda',profileLink('privacidad.html','Privacidad y condiciones','guide')+profileRow('guide','Cómo funciona')+profileRow('theory','La teoría','food')+profileLink('?clasica=1','Interfaz anterior','restore'))+
     '</div></div>';
 }
 function content(){

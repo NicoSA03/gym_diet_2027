@@ -2,7 +2,7 @@
    Usa la clave personal de Garmin (cada uno la crea en Garmin Connect) a través del
    intermediario de servidor/garmin_worker.js, porque Garmin no deja llamar desde el navegador.
    Sin interfaz: devuelve lecturas con el mismo formato que los lectores de Conectividad
-   ({actividades, perfil}), y quien la usa decide qué guarda. La clave solo vive en el móvil. */
+   ({actividades, perfil}), y quien la usa decide qué guarda. La clave solo vive durante la sesión de esta página. */
 var Garmin = (function(){
 "use strict";
 
@@ -24,12 +24,32 @@ const menosDias = (n, d)=>{ const x = d ? new Date(d) : new Date(); x.setDate(x.
 const lista = j=>Array.isArray(j) ? j : (j && typeof j==="object" ? (Object.values(j).find(Array.isArray) || []) : []);
 const n0 = x=>{ const v = Number(x); return isFinite(v) && v>0 ? v : null; };
 
-/* ---------------------------------------------------------------- configuración en el móvil */
-function lee(){ try{ const d = JSON.parse(localStorage.getItem(KEY)); return d && d.v===1 ? d : null; }catch(e){ return null; } }
-function guarda(d){ try{ if(d) localStorage.setItem(KEY, JSON.stringify(d)); else localStorage.removeItem(KEY); return true; }catch(e){ return false; } }
-function conectado(){ const d = lee(); return !!(d && d.proxy && d.clave); }
+// Este destino público identifica el intermediario, no es una credencial.
+const PROXY = "https://garmin-gymdiet.nicotenis01.workers.dev";
+let sesion = null;
+let avisoLocal = false;
+// Retirar solo las credenciales de versiones antiguas. No reutilizar la
+// dirección guardada ni mezclar el historial antiguo con una conexión nueva.
+try {
+  const antes = JSON.parse(localStorage.getItem(KEY));
+  if (antes && typeof antes === "object" && ("clave" in antes || "token" in antes)) {
+    delete antes.clave; delete antes.token; delete antes.tokenHasta; delete antes.proxy;
+    localStorage.setItem(KEY, JSON.stringify(antes));
+  }
+} catch (_) { avisoLocal = true; }
+function lee(){ return sesion; }
+function estado(){
+  const d = lee();
+  if(!d) return null;
+  const {alta,ultima,error,acts,pasados} = d;
+  return {alta,ultima,error,acts:acts.map(a=>({...a})),pasados:[...pasados]};
+}
+function vigente(d){
+  if(d !== sesion) throw new Error("La conexión de Garmin ha cambiado.");
+}
+function conectado(){ const d = lee(); return !!(d && d.clave); }
 function toca(ahora){
-  const d = lee(); if(!d || !d.proxy || !d.clave) return false;
+  const d = lee(); if(!d || !d.clave) return false;
   return !d.intento || ((ahora||Date.now()) - d.intento) / 6e4 >= CADA_MIN;
 }
 
@@ -84,8 +104,11 @@ function mezclar(viejas, nuevas, hoy){
 /* ---------------------------------------------------------------- red */
 async function pide(d, ruta, opc){
   let r;
-  try{ r = await fetch(d.proxy.replace(/\/+$/,"") + ruta, opc); }
+  vigente(d);
+  try{ r = await fetch(PROXY + ruta, {...opc,credentials:"omit",cache:"no-store",
+    redirect:"error",referrerPolicy:"no-referrer",signal:d.control.signal}); }
   catch(e){ throw new Error("Sin conexión con el intermediario. Revisa internet y su dirección."); }
+  vigente(d);
   if(r.status===401 || r.status===403) { const e = new Error("Garmin no acepta la clave. Revisa que no haya caducado."); e.clave = true; throw e; }
   if(r.status===429) throw new Error("Garmin pide esperar un poco. Se volverá a intentar más tarde.");
   if(!r.ok) throw new Error("Garmin respondió con error "+r.status+".");
@@ -95,7 +118,7 @@ async function token(d){
   if(d.token && d.tokenHasta && Date.now() < d.tokenHasta) return d.token;
   const r = await pide(d, RUTA.token, {method:"POST", headers:{Authorization:"ApiKey "+d.clave}});
   const tk = (await r.text()).trim();                  /* Garmin devuelve el acceso (JWT) como texto */
-  if(!tk) throw new Error("Garmin no ha dado acceso.");
+  if(!/^[\x21-\x7e]{1,8192}$/.test(tk)) throw new Error("Garmin no ha dado acceso.");
   d.token = tk; d.tokenHasta = Date.now() + 23*36e5;   /* dura 24 h: se renueva una hora antes */
   return tk;
 }
@@ -113,12 +136,11 @@ async function json(d, ruta){
 /* Trae lo nuevo de Garmin. Devuelve {lectura, nuevas, total} o lanza un error con un texto para el usuario.
    lectura tiene todas las actividades guardadas (para recalcular métricas) y el perfil leído. */
 /* si mientras tanto se desconectó o se cambió la clave, no se guarda nada de esta vuelta */
-function guardaSi(d){ const x = lee(); if(x && x.clave===d.clave && x.proxy===d.proxy){ d.pasados = x.pasados; guarda(d); } }
 async function sincronizar(){
-  const d = lee(); if(!d || !d.proxy || !d.clave) throw new Error("Garmin no está conectado.");
+  const d = lee(); if(!d || !d.clave) throw new Error("Garmin no está conectado.");
   const hoy = iso(new Date());
   const desde = d.ultima ? menosDias(REPASO, d.ultima) : menosDias(DIAS_PRIMERA);
-  d.intento = Date.now(); guarda(d);
+  d.intento = Date.now();
   try{
     let acts = [];
     for(let p=0; p<MAX_PAGINAS; p++){
@@ -128,16 +150,16 @@ async function sincronizar(){
     let dias = null, pesos = null;
     try{ dias = await json(d, RUTA.dias+"?startDate="+menosDias(7)+"&endDate="+hoy); }catch(e){}   /* las actividades ya han llegado: la clave vale */
     try{ pesos = await json(d, RUTA.peso(menosDias(30), hoy)); }catch(e){}
+    vigente(d);
     const l = leer(acts, dias, pesos);
     const antes = new Set((d.acts||[]).map(a=>a.id).filter(Boolean));
     const nuevas = l.actividades.filter(a=>!a.id || !antes.has(a.id)).length;
     d.acts = mezclar(d.acts, l.actividades, hoy);
     d.perfil = Object.assign({}, d.perfil, l.perfil);
     d.ultima = new Date().toISOString(); d.error = null;
-    guardaSi(d);
     return {lectura:{actividades:d.acts.map(a=>Object.assign({}, a)), perfil:Object.assign({}, d.perfil)}, nuevas, total:d.acts.length};
   }catch(e){
-    d.error = e.message || "No se pudo hablar con Garmin."; guardaSi(d);
+    d.error = e.message || "No se pudo hablar con Garmin.";
     throw e;
   }
 }
@@ -162,7 +184,7 @@ function pendientes(D){
 function marcar(ids){
   const d = lee(); if(!d || !ids.length) return;
   const vivos = new Set((d.acts||[]).map(a=>a.id));
-  d.pasados = Array.from(new Set((d.pasados||[]).concat(ids))).filter(x=>vivos.has(x)); guarda(d);
+  d.pasados = Array.from(new Set((d.pasados||[]).concat(ids))).filter(x=>vivos.has(x));
 }
 
 /* Al apuntar a mano: la entrada del reloj de ese día que más se parece, o null.
@@ -202,17 +224,28 @@ function conLoLeido(viejo, nuevo){
   return {datos, sesiones, actividades:Math.max(sesiones.length, viejo.actividades||0)};
 }
 
-/* Conecta, o cambia la clave sin perder el día de alta ni lo ya traído */
 function conectar(proxy, clave){
-  proxy = String(proxy||"").trim(); clave = String(clave||"").trim();
-  if(!/^https:\/\/[a-z0-9.-]+\.workers\.dev\/*$/i.test(proxy)) return "La dirección tiene que ser https:// y terminar en .workers.dev";
-  if(clave.length < 10) return "La clave parece incompleta.";
-  const base = {v:1, alta:iso(new Date()), ultima:null, acts:[], perfil:{}, pasados:[]};
-  return guarda(Object.assign(base, lee(), {proxy, clave, token:null, tokenHasta:null, intento:null, error:null})) ? null : "No se ha podido guardar en el móvil.";
+  if(String(proxy||"").trim().replace(/\/+$/,"") !== PROXY) return "Intermediario de Garmin no autorizado.";
+  clave = String(clave||"").trim();
+  if(!/^[\x21-\x7e]{10,8192}$/.test(clave)) return "Revisa la clave personal.";
+  const anterior = sesion;
+  desconectar();
+  const misma = anterior && anterior.clave===clave;
+  sesion = {alta:misma ? anterior.alta : iso(new Date()), ultima:null, clave, control:new AbortController(),
+    acts:misma ? anterior.acts : [], perfil:misma ? anterior.perfil : {}, pasados:misma ? anterior.pasados : []};
+  return null;
 }
-function desconectar(){ guarda(null); }
+function desconectar(){
+  const anterior = sesion;
+  sesion = null;
+  if(anterior) anterior.control.abort();
+}
+if(typeof window!=="undefined") {
+  window.addEventListener("pagehide",desconectar);
+  window.addEventListener("pageshow",e=>{ if(e.persisted) location.reload(); });
+}
 
-return {KEY, CADA_MIN, lee, conectado, toca, leer, mezclar, sincronizar, pendientes, marcar, conLoLeido, parecida, preguntaRepetida, conectar, desconectar};
+return {KEY, PROXY, avisoLocal, CADA_MIN, lee:estado, conectado, toca, leer, mezclar, sincronizar, pendientes, marcar, conLoLeido, parecida, preguntaRepetida, conectar, desconectar};
 })();
 if(typeof window!=="undefined") window.Garmin = Garmin;      /* El entreno (menu/a4.js) también pregunta por las repetidas */
 if(typeof module!=="undefined") module.exports = Garmin;
