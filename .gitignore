@@ -15,3 +15,24 @@ platos_app*.csv
 
 # Métricas personales: se quedan en el PC (el repositorio es público)
 datos/perfil.json
+
+# Credenciales locales, copias de usuario y archivos importados
+.env
+.env.*
+.dev.vars*
+.wrangler/
+node_modules/
+*.pem
+*.key
+*.p12
+*.p8
+*.jks
+*.keystore
+*.log
+*.fit
+*.gpx
+*.tcx
+**/credentials*.json
+**/service-account*.json
+**/GoogleService-Info.plist
+**/google-services.json
